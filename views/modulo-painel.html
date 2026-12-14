@@ -12,11 +12,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/lateral.css">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
     <link rel="stylesheet" href="/css/acompanhamento.css">
     <link rel="stylesheet" href="/css/cadastro.css">
     <link rel="stylesheet" href="/css/teste-pratico.css">
+    <link rel="stylesheet" href="/css/caixa.css">
 </head>
 <body class="has-header">
 
@@ -55,33 +57,19 @@
         </div>
     </header>
 
-    <main class="page-container">
+    <main class="page-container page-container--larga">
 
         <section class="card card--hero">
             <h2 id="titulo">Painel de aprovação</h2>
             <p id="descricao">Carregando...</p>
         </section>
 
-        <!-- Indicadores. Quatro, e não os cinco do terceiro: aqui a decisão é
-             do cadastro inteiro, então "aprovado em parte" não existe. -->
-        <div class="kpi-grid">
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">inbox</span> Total</div>
-                <div class="kpi-value" id="kpi-total">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">schedule</span> Pendentes</div>
-                <div class="kpi-value" id="kpi-pendente">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">check_circle</span> Aprovadas</div>
-                <div class="kpi-value" id="kpi-aprovado">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">cancel</span> Reprovadas</div>
-                <div class="kpi-value" id="kpi-reprovado">—</div>
-            </div>
-        </div>
+        <!--
+            Indicadores. Os mesmos do painel do terceiro, desenhados pelo mesmo
+            módulo (public/js/caixa.js): apontam trabalho em vez de contar o
+            período, e cada um recorta a lista quando clicado.
+        -->
+        <div id="cx-topo"></div>
 
         <section class="card">
             <div class="card-header">
@@ -91,79 +79,18 @@
                         <span class="material-symbols-rounded">folder_zip</span>
                         <span id="btn-exportar-txt">Exportar documentos</span>
                     </button>
-                    <button class="badge is-info" id="btn-ordem" type="button" style="border:none;cursor:pointer"
-                            title="Alterna entre as mais recentes e a fila por ordem de chegada">
-                        <span class="material-symbols-rounded" style="font-size:16px">sort</span>
-                        <span id="btn-ordem-txt">Mais antigas primeiro</span>
-                    </button>
                     <button class="badge is-info" id="btn-atualizar" type="button" style="border:none;cursor:pointer">
                         <span class="material-symbols-rounded" style="font-size:16px">refresh</span> Atualizar
                     </button>
                 </div>
             </div>
 
-            <!-- Filtros no navegador: a lista é pequena e responder no mesmo
-                 quadro vale mais que uma ida ao servidor a cada tecla. -->
-            <div class="acomp-filtros">
-                <div class="acomp-filtro">
-                    <label for="f-busca">Buscar</label>
-                    <input type="search" id="f-busca" placeholder="Nome, e-mail ou cadastro">
-                </div>
-                <div class="acomp-filtro" id="filtro-cliente-caixa" hidden>
-                    <label for="f-cliente">Cliente</label>
-                    <select id="f-cliente"><option value="">Todos</option></select>
-                </div>
-                <div class="acomp-filtro">
-                    <label for="f-status">Status</label>
-                    <select id="f-status"><option value="">Todos</option></select>
-                </div>
-                <div class="acomp-filtro">
-                    <label for="f-atend">Atendimento</label>
-                    <select id="f-atend">
-                        <option value="">Todos</option>
-                        <option value="livre">Livre</option>
-                        <option value="em">Em atendimento</option>
-                    </select>
-                </div>
-                <div class="acomp-filtro">
-                    <label for="f-de">Recebido de</label>
-                    <input type="date" id="f-de">
-                </div>
-                <div class="acomp-filtro">
-                    <label for="f-ate">até</label>
-                    <input type="date" id="f-ate">
-                </div>
-                <div class="acomp-filtro acomp-filtro--acao">
-                    <button type="button" class="acomp-limpar" id="btn-limpar">Limpar filtros</button>
-                </div>
-            </div>
+            <!-- A caixa: a MESMA lista e o MESMO modelo de filtro do painel do
+                 terceiro (pastas, busca, buscas salvas, recortes), mais os
+                 filtros de cliente e período que a barra antiga tinha. Uma só
+                 forma de filtrar, não duas. -->
+            <div id="cx-raiz"></div>
 
-            <div class="acomp-contagem" id="contagem"></div>
-
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                        <tr id="cabecalho">
-                            <th class="col-sel"><input type="checkbox" id="sel-todos" title="Selecionar todos"></th>
-                            <th>Data</th>
-                            <th>Solicitante</th>
-                            <th class="col-clientes" hidden>Clientes</th>
-                            <th>Anexos</th>
-                            <th>Atendimento</th>
-                            <th>Status</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabela-corpo">
-                        <tr><td colspan="8">
-                            <div class="empty-state">
-                                <span class="material-symbols-rounded">hourglass_empty</span>
-                                <h4>Carregando...</h4>
-                            </div>
-                        </td></tr>
-                    </tbody>
-                </table>
-            </div>
         </section>
     </main>
 
@@ -187,6 +114,9 @@
     </div>
 
     <script src="/js/app.js"></script>
+    <script src="/js/lateral.js"></script>
+    <script src="/js/novos.js"></script>
+    <script src="/js/caixa.js"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
@@ -233,11 +163,11 @@
           String(tipo || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') ===
           'RESULTADO_RDO';
 
-        const corpo = document.getElementById('tabela-corpo');
+        // A lista é desenhada por public/js/caixa.js, dentro de #cx-raiz.
+        const cxRaiz = document.getElementById('cx-raiz');
         const overlay = document.getElementById('modal-detalhe');
         const modalBody = document.getElementById('modal-body');
         const modalFooter = document.getElementById('modal-footer');
-        const elContagem = document.getElementById('contagem');
 
         let lista = [];                // tudo o que veio do servidor
         let podeExcluir = false;       // é admin
@@ -245,7 +175,6 @@
         let atendimentoPorId = {};     // id -> quem está cuidando
         let meuId = null;
         let idAtual = null;            // solicitação aberta no modal
-        let maisAntigasPrimeiro = false;
         let temOperacoes = false;      // o módulo se vincula a clientes?
         let temRdo = false;            // o módulo passa pela pesquisa RDO?
         let temTestePratico = false;   // o módulo aplica teste prático de direção?
@@ -275,7 +204,6 @@
             reprovado: '<span class="badge is-danger">Reprovado</span>',
         };
 
-        const ROTULO_STATUS = { pendente: 'Pendente', aprovado: 'Aprovado', reprovado: 'Reprovado' };
 
         /**
          * Badge da SITUAÇÃO, quando o módulo tem etapas (o agregado passa pelo
@@ -370,206 +298,77 @@
         // Ordenação e filtros
         // ------------------------------------------------------------------
 
-        /**
-         * O servidor devolve por data, da mais recente para a mais antiga — é
-         * como a tela é lida no dia a dia. O botão inverte para a FILA: quem
-         * esperou mais aparece primeiro, que é o que faz uma fila justa.
+        /*
+         * Ordenação, busca e filtros vivem agora em public/js/caixa.js — o
+         * mesmo modelo do painel do terceiro. Esta tela tinha uma SEGUNDA barra
+         * de filtros (busca, cliente, status, atendimento, período) que brigava
+         * com as pastas e os recortes da caixa; ela foi aposentada. O que ela
+         * fazia continua existindo, numa forma só:
          *
-         * Não há ordenação por grau de importância como no terceiro: estes
-         * formulários não têm o campo, e ordenar por algo que ninguém
-         * preencheu seria uma fila inventada.
+         *   busca ........... a busca da caixa (procura mais campos)
+         *   status .......... as pastas e os recortes (Concluídas, etc.)
+         *   atendimento ..... as pastas "Ninguém assumiu" e "Comigo"
+         *   cliente ......... filtro de cliente da caixa (cfg.filtros)
+         *   período ......... filtro de período da caixa (cfg.filtros)
          */
-        function naOrdemEscolhida(itens) {
-            if (!maisAntigasPrimeiro) return itens;
-            return [...itens].sort((a, b) => {
-                const d = String(a.criado_em).localeCompare(String(b.criado_em));
-                return d !== 0 ? d : a.id - b.id;
-            });
-        }
 
-        const semAcento = (t) =>
-            String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-
-        function filtrar() {
-            const busca = semAcento(document.getElementById('f-busca').value.trim());
-            const cliente = document.getElementById('f-cliente').value;
-            const status = document.getElementById('f-status').value;
-            const atend = document.getElementById('f-atend').value;
-            const de = document.getElementById('f-de').value;
-            const ate = document.getElementById('f-ate').value;
-
-            return lista.filter((s) => {
-                if (busca) {
-                    const alvo = semAcento(
-                        [s.solicitante_nome, s.solicitante_email, s.assunto, s.detalhes].join(' ')
-                    );
-                    if (!alvo.includes(busca)) return false;
-                }
-                if (cliente && !clientesDe(s).some((c) => c.toUpperCase() === cliente)) return false;
-                if (status && (s.status || 'pendente') !== status) return false;
-
-                if (atend) {
-                    const emAt = !!(atendimentoPorId[s.id] && atendimentoPorId[s.id].emAtendimento);
-                    if (atend === 'livre' && emAt) return false;
-                    if (atend === 'em' && !emAt) return false;
-                }
-
-                // A data comparada é a LOCAL, não o texto UTC do banco:
-                // filtrar pelo texto cru jogaria os registros do fim do dia
-                // para o dia seguinte — o mesmo erro que o fuso já causou na
-                // exibição.
-                if (de || ate) {
-                    const d = window.comoData ? window.comoData(s.criado_em) : null;
-                    if (!d) return false;
-                    const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
-                                '-' + String(d.getDate()).padStart(2, '0');
-                    if (de && iso < de) return false;
-                    if (ate && iso > ate) return false;
-                }
-                return true;
-            });
-        }
-
-        /** Opções dos seletores, a partir do que existe na lista. */
-        function montarSeletores() {
-            const sel = document.getElementById('f-status');
-            const antes = sel.value;
-            const vistos = new Set(lista.map((s) => s.status || 'pendente'));
-            sel.innerHTML = '<option value="">Todos</option>' +
-                [...vistos].map((v) => `<option value="${esc(v)}">${esc(ROTULO_STATUS[v] || v)}</option>`).join('');
-            sel.value = antes;
-
-            if (!temOperacoes) return;
-            const selC = document.getElementById('f-cliente');
-            const antesC = selC.value;
-            const clientes = new Set();
-            for (const s of lista) for (const c of clientesDe(s)) clientes.add(c.toUpperCase());
-            selC.innerHTML = '<option value="">Todos</option>' +
-                [...clientes].sort().map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-            selC.value = antesC;
-        }
-
-        // ------------------------------------------------------------------
-        // Tabela
-        // ------------------------------------------------------------------
-        function colunas() {
-            // seleção, data, solicitante, [clientes], anexos, atendimento,
-            // status, ações
-            return temOperacoes ? 8 : 7;
-        }
-
-        /* ------------------------------------------------------------------
-           Célula do solicitante: quem pediu, e o que foi pedido.
-
-           Mostrava nome e e-mail em duas linhas. Só que vários usuários foram
-           cadastrados com o e-mail no lugar do nome, e a célula repetia o
-           mesmo texto duas vezes, ocupando a linha sem dizer nada.
-
-           Agora o e-mail vem em cima e embaixo o RESUMO do cadastro. Os
-           rótulos saem deste mapa, e não de uma lista por módulo: assim o
-           agregado mostra placa e proprietário, o candidato mostra tipo e
-           localidade, e um módulo futuro só precisa acrescentar a chave dele.
-           ------------------------------------------------------------------ */
-        const ROTULO_RESUMO = [
-            ['condutor_nome', 'Motorista'],
-            ['placa_cavalo', 'Placa'],
-            ['placa_carreta', 'Carreta'],
-            ['proprietario_nome', 'Proprietário'],
-            ['tipo_motorista', 'Tipo'],
-            ['localidade', 'Localidade'],
-        ];
-
-        function solicitanteCel(s) {
-            const email = String(s.solicitante_email || '').trim();
-            const nome = String(s.solicitante_nome || '').trim();
-
-            // "Fulano" vale; "fulano@jomedlog.com.br" e "fulano" (a parte
-            // antes do @) são o mesmo dado que o e-mail já mostra.
-            const local = email.split('@')[0].toLowerCase();
-            const nomeUtil = nome && nome.toLowerCase() !== email.toLowerCase() && nome.toLowerCase() !== local;
-
-            const d = s.dados || {};
-            const itens = ROTULO_RESUMO
-                .map(([campo, rot]) => [rot, d[campo]])
-                .filter(([, v]) => v != null && String(v).trim() !== '');
-
-            // Sem nenhum campo conhecido (cadastro antigo, ou módulo novo cujo
-            // mapa ainda não foi preenchido) cai no assunto, que é o resumo
-            // que o servidor já montou — melhor que uma célula muda.
-            const resumo = itens.length
-                ? '<div class="sol-resumo">' + itens.map(([rot, val]) =>
-                      `<span class="sol-item"><span class="sol-rot">${rot}</span>${esc(val)}</span>`
-                  ).join('') + '</div>'
-                : (s.assunto ? `<div class="sol-resumo"><span class="sol-item">${esc(s.assunto)}</span></div>` : '');
-
-            return `<div class="sol-cel">
-                <span class="sol-email">${esc(email)}</span>
-                ${nomeUtil ? `<span class="sol-nome">${esc(nome)}</span>` : ''}
-                ${resumo}
-            </div>`;
-        }
-
-        function linhaHtml(s) {
-            const verBtn = `<button class="btn-acao ver" data-id="${s.id}" title="Ver e decidir">
-                                <span class="material-symbols-rounded">visibility</span>
-                            </button>`;
-            // O teste só entra na linha do módulo que aplica teste. A cor e o
-            // tooltip do botão carregam o estado (não realizado, em andamento,
-            // aprovado, reprovado), então a situação se lê sem abrir nada.
-            const testeBtn = temTestePratico
+        /**
+         * A CAIXA: o MESMO módulo e o MESMO modelo do painel do terceiro
+         * (public/js/caixa.js). Uma lista escrita e filtrada num lugar só.
+         */
+        const caixa = Caixa.criar({
+            raiz: document.getElementById('cx-raiz'),
+            topo: document.getElementById('cx-topo'),
+            escopo: SLUG,
+            // Cliente e período: o que a barra antiga filtrava e as pastas não
+            // cobrem. O filtro de cliente some sozinho no módulo sem clientes
+            // (candidato) — a própria caixa o esconde quando a lista não tem.
+            filtros: ['cliente', 'periodo'],
+            dados: () => ({
+                lista,
+                atendimentos: atendimentoPorId,
+                anexos: contagemAnexos,
+                ehAdmin: podeExcluir,
+                usuarioId: meuId,
+            }),
+            // Nos módulos os campos do cadastro vivem em `dados`, com nomes
+            // próprios — não em colunas da tabela como no painel do terceiro.
+            nomeDe: (s) => (s.dados || {}).condutor_nome || (s.dados || {}).proprietario_nome || '',
+            placasDe: (s) => [(s.dados || {}).placa_cavalo, (s.dados || {}).placa_carreta].filter(Boolean),
+            proprietarioDe: (s) => (s.dados || {}).proprietario_nome || '',
+            clientesHtml: (s) => (temOperacoes ? chipsDeClientes(s) : ''),
+            clientesDe: (s) => clientesDe(s),
+            semClientes: () => !temOperacoes,
+            // Forms × Portal não se aplica aqui: estes formulários são todos
+            // do portal. Mostrar a etiqueta diria uma distinção que não existe.
+            semOrigem: true,
+            anexoHtml: (s) => anexosResumo(s),
+            // Caixa vazia de verdade. "Nada com esses filtros" é outra coisa, e
+            // a própria caixa já cuida dela (troque de pasta, tire o recorte,
+            // limpe a busca).
+            vazioHtml: () => `<span class="material-symbols-rounded">database</span>
+                   <h4 style="margin:8px 0 4px;color:var(--text)">Nenhuma solicitação ainda</h4>
+                   <p style="margin:0">As solicitações enviadas por este formulário aparecem aqui.</p>`,
+            // O teste prático só existe no módulo que o aplica. Era um botão
+            // da linha da tabela; com a tabela fora, ele continua na linha da
+            // caixa — a cor e o tooltip carregam o estado (não realizado, em
+            // andamento, aprovado, reprovado), que é o que se lê sem abrir.
+            acoesHtml: (s) => (temTestePratico
                 ? TestePratico.icone(testePorId[s.id], s.id, { somenteLeitura: true })
-                : '';
-
-
-            const excluirBtn = podeExcluir
-                ? `<button class="btn-acao excluir" data-id="${s.id}" title="Excluir">
-                       <span class="material-symbols-rounded">delete</span>
-                   </button>`
-                : '';
-
-            return `<tr data-id="${s.id}" class="linha-clic">
-                <td class="col-sel"><input type="checkbox" class="sel-linha" data-id="${s.id}"></td>
-                <td>${formatarData(s.criado_em)}</td>
-                <td>${solicitanteCel(s)}</td>
-                ${temOperacoes ? `<td>${chipsDeClientes(s)}</td>` : ''}
-                <td>${anexosResumo(s)}</td>
-                <td>${Atendimento.selo(atendimentoPorId[s.id])}</td>
-                <td>${badgeSituacao(s)}${s.observacao
-                        ? `<br><small style="color:var(--text-secondary)">${esc(s.observacao)}</small>`
-                        : ''}</td>
-                <td><div style="display:flex;gap:6px;align-items:center">${verBtn}${testeBtn}${excluirBtn}</div></td>
-            </tr>`;
-        }
+                : ''),
+            aoAcao: (btn) => {
+                if (!btn.classList.contains('teste')) return false;
+                abrirTeste(btn.dataset.teste);
+                return true;
+            },
+            aoAbrir: (id) => abrirComAtendimento(id),
+            aoExcluir: (id) => excluir(id),
+            aoSelecao: () => atualizarBotaoExportar(),
+            aoDesenhar: () => atualizarBotaoExportar(),
+        });
 
         function desenhar() {
-            const filtrada = filtrar();
-
-            elContagem.textContent = filtrada.length === lista.length
-                ? `${lista.length} solicitação(ões)`
-                : `${filtrada.length} de ${lista.length} solicitação(ões)`;
-
-            if (!filtrada.length) {
-                // Distinguir "nada ainda" de "nada com esses filtros": são
-                // situações diferentes e pedem ações diferentes de quem lê.
-                const temDados = lista.length > 0;
-                corpo.innerHTML = `<tr><td colspan="${colunas()}"><div class="empty-state">
-                    <span class="material-symbols-rounded">${temDados ? 'filter_alt_off' : 'database'}</span>
-                    <h4>${temDados ? 'Nenhuma solicitação com esses filtros' : 'Nenhuma solicitação ainda'}</h4>
-                    <p>${temDados
-                        ? 'Ajuste ou limpe os filtros para ver as demais.'
-                        : 'As solicitações enviadas por este formulário aparecem aqui.'}</p>
-                </div></td></tr>`;
-            } else {
-                corpo.innerHTML = naOrdemEscolhida(filtrada).map(linhaHtml).join('');
-            }
-            atualizarBotaoExportar();
-        }
-
-        function atualizarKpis(r) {
-            document.getElementById('kpi-total').textContent = r.total ?? 0;
-            document.getElementById('kpi-pendente').textContent = r.pendente ?? 0;
-            document.getElementById('kpi-aprovado').textContent = r.aprovado ?? 0;
-            document.getElementById('kpi-reprovado').textContent = r.reprovado ?? 0;
+            caixa.desenhar();
         }
 
         async function carregar() {
@@ -579,7 +378,6 @@
                 const j = await r.json();
                 if (!j.ok) throw new Error(j.erro || 'falha');
 
-                atualizarKpis(j.resumo || {});
                 podeExcluir = !!j.podeExcluir;
                 temRdo = !!j.temRdo;
                 podeVerRdo = !!j.podeVerRdo;
@@ -590,14 +388,13 @@
                 meuId = j.usuarioId ?? null;
                 lista = j.solicitacoes || [];
 
-                montarSeletores();
                 desenhar();
             } catch (e) {
-                corpo.innerHTML = `<tr><td colspan="${colunas()}"><div class="empty-state">
+                cxRaiz.innerHTML = `<div class="empty-state">
                         <span class="material-symbols-rounded">wifi_off</span>
                         <h4>Erro ao carregar</h4>
                         <p>Não foi possível falar com o servidor.</p>
-                    </div></td></tr>`;
+                    </div>`;
             }
         }
 
@@ -1081,21 +878,6 @@
             TestePratico.abrir(SLUG, s, { podeEditar: false });
         }
 
-        corpo.addEventListener('click', (e) => {
-            const btn = e.target.closest('.btn-acao');
-            if (btn) {
-                const id = btn.dataset.id;
-                if (btn.classList.contains('excluir')) { excluir(id); return; }
-                if (btn.classList.contains('teste')) { abrirTeste(btn.dataset.teste); return; }
-                abrirComAtendimento(id); // "ver"
-                return;
-            }
-            // Marcar a caixa de seleção não é intenção de abrir o cadastro.
-            if (e.target.closest('.col-sel')) return;
-            const tr = e.target.closest('tr[data-id]');
-            if (tr) abrirComAtendimento(tr.dataset.id);
-        });
-
         // ------------------------------------------------------------------
         // Pesquisa RDO
         // ------------------------------------------------------------------
@@ -1282,26 +1064,8 @@
             setTimeout(verificarNovidades, 300);
         });
 
-        for (const id of ['f-busca', 'f-cliente', 'f-status', 'f-atend', 'f-de', 'f-ate']) {
-            const el = document.getElementById(id);
-            el.addEventListener('input', desenhar);
-            el.addEventListener('change', desenhar);
-        }
-
-        document.getElementById('btn-limpar').addEventListener('click', () => {
-            for (const id of ['f-busca', 'f-cliente', 'f-status', 'f-atend', 'f-de', 'f-ate']) {
-                document.getElementById(id).value = '';
-            }
-            desenhar();
-        });
-
-        document.getElementById('btn-ordem').addEventListener('click', () => {
-            maisAntigasPrimeiro = !maisAntigasPrimeiro;
-            document.getElementById('btn-ordem-txt').textContent =
-                maisAntigasPrimeiro ? 'Mais recentes primeiro' : 'Mais antigas primeiro';
-            document.getElementById('btn-ordem').classList.toggle('is-success', maisAntigasPrimeiro);
-            desenhar();
-        });
+        // Busca, ordenação e filtros são da caixa agora — ela cuida dos próprios
+        // eventos. Aqui ficam só as ações do cabeçalho do cartão.
 
         document.getElementById('btn-atualizar').addEventListener('click', async () => {
             await carregar();
@@ -1323,11 +1087,10 @@
                     j.modulo.descricao;
                 document.title = 'Painel ' + j.modulo.rotuloCurto + ' — Tráfego | Jomed';
 
-                // Candidato não se vincula a cliente: a coluna e o filtro
-                // simplesmente não existem para ele.
+                // Candidato não se vincula a cliente: a coluna some, e o filtro
+                // de cliente da caixa some junto (ela o esconde quando a lista
+                // não tem clientes).
                 temOperacoes = !!j.modulo.temOperacoes;
-                for (const el of document.querySelectorAll('.col-clientes')) el.hidden = !temOperacoes;
-                document.getElementById('filtro-cliente-caixa').hidden = !temOperacoes;
 
                 // Teste prático existe só para o candidato. Sem este sinal a
                 // coluna de ações ganharia um botão que abre uma rota que não
@@ -1410,20 +1173,6 @@
                 : `Exportar ${n} cadastros`;
         }
 
-        document.getElementById('sel-todos').addEventListener('change', (ev) => {
-            for (const c of document.querySelectorAll('.sel-linha')) c.checked = ev.target.checked;
-            atualizarBotaoExportar();
-        });
-
-        corpo.addEventListener('change', (ev) => {
-            if (ev.target.classList.contains('sel-linha')) atualizarBotaoExportar();
-        });
-
-        // Marcar a caixa não deve abrir o modal da linha.
-        corpo.addEventListener('click', (ev) => {
-            if (ev.target.closest('.col-sel')) ev.stopPropagation();
-        }, true);
-
         document.getElementById('btn-exportar').addEventListener('click', async () => {
             const ids = selecionados();
             if (!ids.length) return;
@@ -1467,13 +1216,28 @@
         });
 
         (async () => {
-            // Os metadados vêm PRIMEIRO: eles decidem se a coluna de clientes
-            // existe, e desenhar a tabela antes faria a coluna aparecer e
-            // sumir na frente de quem está olhando.
+            // Os metadados vêm PRIMEIRO: eles decidem se há clientes e teste
+            // prático, e desenhar a lista antes faria esses dados aparecerem
+            // e sumirem na frente de quem está olhando.
             await carregarModulo();
             await carregar();
             versaoConhecida = impressaoLocal();
+            abrirPedidoPelaUrl();
         })();
+
+        /**
+         * ?abrir=<id> — quem chega da caixa de entrada geral já clicou no
+         * cadastro lá. Fazer a pessoa procurá-lo de novo nesta lista seria
+         * cobrar duas vezes pelo mesmo clique.
+         */
+        function abrirPedidoPelaUrl() {
+            const id = new URLSearchParams(window.location.search).get('abrir');
+            if (!id) return;
+            // Some da barra de endereço: recarregar não deve reabrir um
+            // cadastro que a pessoa já fechou.
+            history.replaceState(null, '', window.location.pathname);
+            if (lista.some((s) => String(s.id) === String(id))) abrirComAtendimento(id);
+        }
     </script>
 </body>
 </html>

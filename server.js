@@ -613,6 +613,20 @@ app.get(
   })
 );
 
+// ---- Caixa de entrada geral ---------------------------------------------
+//
+// Uma fila só, com o que chegou por todos os formulários. A tela não lê o
+// banco: ela chama as MESMAS rotas de lista de cada módulo, uma por uma, e
+// cada uma continua com a checagem de painel que sempre teve. Por isso aqui
+// basta exigir login — um módulo que esta pessoa não pode ver responde 403
+// para a tela e simplesmente não entra na soma.
+//
+// Precisa vir ANTES do laço dos módulos: "geral" não é slug de módulo, mas
+// uma rota /painel/:slug genérica capturaria o endereço se existisse.
+app.get('/painel/geral', exigirLogin, (req, res) => {
+  res.sendFile(path.join(VIEWS, 'painel-geral.html'));
+});
+
 // ---- Páginas dos módulos, geradas a partir do registro -------------------
 //
 // Cada módulo ganha /cadastro/<slug> e /painel/<slug>. O módulo com view

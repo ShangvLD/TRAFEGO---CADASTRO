@@ -12,8 +12,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/lateral.css">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
+    <link rel="stylesheet" href="/css/caixa.css">
 </head>
 <body class="has-header">
 
@@ -54,7 +56,9 @@
         </div>
     </header>
 
-    <main class="page-container">
+    <!-- Mais larga que o padrão: lista de trabalho ganha com a largura, e
+         1180 px deixava as colunas espremidas com as laterais vazias. -->
+    <main class="page-container page-container--larga">
 
         <!-- Hero -->
         <section class="card card--hero">
@@ -62,29 +66,18 @@
             <p>Aqui você revisa as solicitações recebidas, consulta as respostas e os anexos, e define se cada cadastro é aprovado ou reprovado.</p>
         </section>
 
-        <!-- Indicadores -->
-        <div class="kpi-grid">
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">inbox</span> Total</div>
-                <div class="kpi-value" id="kpi-total">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">schedule</span> Pendentes</div>
-                <div class="kpi-value" id="kpi-pendente">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">check_circle</span> Aprovadas</div>
-                <div class="kpi-value" id="kpi-aprovado">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">cancel</span> Reprovadas</div>
-                <div class="kpi-value" id="kpi-reprovado">—</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-rounded">rule</span> Parciais</div>
-                <div class="kpi-value" id="kpi-parcial">—</div>
-            </div>
-        </div>
+        <!--
+            Indicadores.
+
+            Mudaram de propósito: contavam o mês (Total, Aprovadas, Reprovadas,
+            Parciais) e agora apontam TRABALHO — quem abre esta tela está
+            decidindo o que fazer agora, não medindo o período. Os números do
+            período continuam em Relatórios e na pasta "Concluídas".
+
+            Cada um é um botão: clicar recorta a lista para o que ele conta.
+            Quem desenha é public/js/caixa.js.
+        -->
+        <div id="cx-topo"></div>
 
         <!-- Lista de solicitações -->
         <section class="card">
@@ -106,33 +99,9 @@
                 </div>
             </div>
 
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th class="col-sel"><input type="checkbox" id="sel-todos" title="Selecionar todos"></th>
-                            <th>Data</th>
-                            <th>Solicitante</th>
-                            <th>Tipo</th>
-                            <th>Assunto</th>
-                            <th>Anexo</th>
-                            <th>Atendimento</th>
-                            <th>Status</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabela-corpo">
-                        <tr>
-                            <td colspan="9">
-                                <div class="empty-state">
-                                    <span class="material-symbols-rounded">hourglass_empty</span>
-                                    <h4>Carregando...</h4>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <!-- A caixa: pastas, busca, ordem, densidade e a lista em cartões. -->
+            <div id="cx-raiz"></div>
+
         </section>
     </main>
 
@@ -157,6 +126,9 @@
     </div>
 
     <script src="/js/app.js"></script>
+    <script src="/js/lateral.js"></script>
+    <script src="/js/novos.js"></script>
+    <script src="/js/caixa.js"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
@@ -176,7 +148,8 @@
           String(tipo || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') ===
           'RESULTADO_RDO';
 
-        const corpo = document.getElementById('tabela-corpo');
+        // A lista é desenhada por public/js/caixa.js dentro de #cx-raiz, e é
+        // ele quem trata clique, seleção e teclado da linha.
         const overlay = document.getElementById('modal-detalhe');
         const modalBody = document.getElementById('modal-body');
         const modalFooter = document.getElementById('modal-footer');
@@ -191,29 +164,10 @@
         let podeVerRdo = false;    // a pesquisa RDO é restrita a admin
         let porPrioridade = false; // botão de ordenação; padrão é ordem de chegada
 
-        /**
-         * A lista na ordem escolhida.
-         *
-         * O servidor devolve por data, da mais recente para a mais antiga —
-         * é como a tela é lida no dia a dia. O botão troca para a FILA: o grau
-         * de importância que o solicitante preencheu manda, e dentro do mesmo
-         * grau quem esperou mais vem primeiro, que é o que faz uma fila justa.
-         */
-        function naOrdemEscolhida(lista) {
-            if (!porPrioridade) return lista;
-
-            const ordem = (s) => {
-                const p = s.prioridade;
-                // Cadastro sem o campo (enviado antes de ele existir) vai para
-                // o fim: não dá para presumir urgência que ninguém declarou.
-                return p && typeof p.ordem === 'number' ? p.ordem : 99;
-            };
-            return [...lista].sort((a, b) => {
-                const d = ordem(a) - ordem(b);
-                if (d !== 0) return d;
-                return String(a.criado_em).localeCompare(String(b.criado_em));
-            });
-        }
+        // A ORDEM da lista mudou de lugar: vive em public/js/caixa.js, junto
+        // das outras colunas que ordenam. Cadastro sem o grau de importância
+        // (enviado antes de o campo existir) continua indo para o fim — não dá
+        // para presumir urgência que ninguém declarou.
 
         // Formata "2026-07-13 15:40:12" -> "13/07/2026"
         function formatarData(iso) {
@@ -239,34 +193,12 @@
             return div.innerHTML;
         }
 
-        const BADGE = {
-            pendente:  '<span class="badge is-warning">Pendente</span>',
-            aprovado:  '<span class="badge is-success">Aprovado</span>',
-            reprovado: '<span class="badge is-danger">Reprovado</span>',
-            parcial:   '<span class="badge is-parcial">Aprovado em parte</span>',
-        };
-
         /**
-         * Badge da SITUAÇÃO do fluxo — inclui as etapas do RDO, que o status
-         * antigo não conhecia. O rótulo vem do servidor (src/fluxo.js) para
-         * não existir uma segunda tabela de nomes aqui envelhecendo sozinha.
+         * O selo da SITUAÇÃO saiu daqui: a linguagem de estados (cor, ícone e
+         * rótulo dos nove estados do fluxo) vive em public/js/caixa.js e vale
+         * igual em todas as telas. `Caixa.selo(s)` devolve o selo.
+         * O rótulo e a ajuda continuam vindo do servidor (src/fluxo.js).
          */
-        const CLASSE_COR = {
-            espera: 'is-warning',
-            aprovado: 'is-success',
-            reprovado: 'is-danger',
-            'meio-termo': 'is-parcial',
-        };
-
-        function badgeSituacao(s) {
-            const sit = s && s.situacao;
-            if (!sit) return BADGE[s.status_geral] || '';
-            const cls = CLASSE_COR[sit.cor] || 'is-warning';
-            const check = sit.finalizado
-                ? '<span class="material-symbols-rounded" style="font-size:14px;vertical-align:-2px">task_alt</span> '
-                : '';
-            return '<span class="badge ' + cls + '" title="' + esc(sit.ajuda) + '">' + check + esc(sit.rotulo) + '</span>';
-        }
 
         // As cores dos clientes e os chips vivem em public/js/app.js: as outras
         // telas (relatórios, minhas solicitações, painel genérico) precisavam do
@@ -746,121 +678,34 @@
 
 
         /**
-         * Coluna TIPO: a modalidade da pesquisa (completo, motorista, veículo,
-         * carreta, renovação).
+         * A CAIXA: quem desenha a lista, as pastas, os indicadores e os
+         * controles é public/js/caixa.js — o MESMO módulo do painel genérico
+         * dos módulos, para as duas telas não divergirem de novo.
          *
-         * Era uma etiqueta espremida embaixo do solicitante. Como coluna, dá
-         * para varrer a lista de cima a baixo e ver o que cada linha pede — e
-         * a modalidade muda o que quem atende deve esperar: uma renovação não
-         * tem cadastro novo para conferir, uma pesquisa só de carreta não tem
-         * motorista.
-         *
-         * OS CADASTROS QUE VIERAM DO MICROSOFT FORMS NÃO TÊM ESSE DADO: o
-         * formulário do Forms não pergunta a modalidade. Eles mostram um traço,
-         * e não "completo" — presumir a modalidade seria inventar uma escolha
-         * que ninguém fez. A coluna já fica pronta para o formulário nativo,
-         * que grava tipo_pesquisa desde o envio.
+         * Esta tela continua dona de tudo que decide: abrir, excluir, o modal,
+         * o RDO, a exportação. O módulo só devolve HTML.
          */
-        function tipoPesquisaCel(s) {
-            if (!s.pesquisa || !s.pesquisa.etiqueta) {
-                return '<span class="etiq-vazia" title="Cadastro recebido pelo Microsoft Forms, que não pergunta a modalidade da pesquisa">—</span>';
-            }
-            const classe = s.pesquisa.renovacao ? 'etiq-pesquisa etiq-pesquisa--renovacao' : 'etiq-pesquisa';
-            return '<span class="' + classe + '">' + esc(s.pesquisa.etiqueta) + '</span>';
-        }
-
-        /**
-         * Célula do solicitante: quem pediu, e o que foi pedido.
-         *
-         * Mostrava nome e e-mail em duas linhas. Só que vários usuários foram
-         * cadastrados com o e-mail no lugar do nome, e a célula repetia o
-         * mesmo texto duas vezes — ocupando a linha inteira sem dizer nada.
-         *
-         * Agora o e-mail vem em cima (é o que identifica quem pediu) e embaixo
-         * o RESUMO do cadastro: motorista, placas e proprietário. Esses dados
-         * não apareciam em nenhuma coluna — para saber de quem era a
-         * solicitação, era preciso abrir o cadastro.
-         *
-         * O nome só aparece quando é um nome de verdade; quando é cópia do
-         * e-mail, some, porque repetir não informa.
-         */
-        function solicitanteCel(s) {
-            const email = String(s.solicitante_email || '').trim();
-            const nome = String(s.solicitante_nome || '').trim();
-
-            // "Fulano" vale; "fulano@jomedlog.com.br" e "fulano" (a parte
-            // antes do @) são o mesmo dado que o e-mail já mostra.
-            const local = email.split('@')[0].toLowerCase();
-            const nomeUtil = nome && nome.toLowerCase() !== email.toLowerCase() && nome.toLowerCase() !== local;
-
-            const itens = [
-                ['Motorista', s.condutor],
-                ['Placa', s.placa_cavalo],
-                ['Carreta', s.placa_carreta],
-                ['Proprietário', s.proprietario],
-            ].filter(([, v]) => v);
-
-            const resumo = itens.length
-                ? '<div class="sol-resumo">' + itens.map(([rot, val]) =>
-                      `<span class="sol-item"><span class="sol-rot">${rot}</span>${esc(val)}</span>`
-                  ).join('') + '</div>'
-                : '';
-
-            return `<div class="sol-cel">
-                <span class="sol-email">${esc(email)}</span>
-                ${nomeUtil ? `<span class="sol-nome">${esc(nome)}</span>` : ''}
-                ${resumo}
-            </div>`;
-        }
-
-        function linhaHtml(s) {
-            const verBtn = `<button class="btn-acao ver" data-id="${s.id}" title="Ver e decidir">
-                                <span class="material-symbols-rounded">visibility</span>
-                            </button>`;
-
-            // Excluir: só aparece para o admin.
-            const excluirBtn = ehAdmin
-                ? `<button class="btn-acao excluir" data-id="${s.id}" title="Excluir">
-                       <span class="material-symbols-rounded">delete</span>
-                   </button>`
-                : '';
-
-                        // A modalidade muda o que quem atende deve esperar: uma renovação
-            // não tem cadastro novo para conferir, e uma pesquisa só de carreta
-            // não tem motorista. Dizer isso na lista evita abrir para descobrir.
-            return `<tr data-id="${s.id}" class="linha-clic ${s.pesquisa && s.pesquisa.renovacao ? 'linha-renovacao' : ''}">
-                <td class="col-sel"><input type="checkbox" class="sel-linha" data-id="${s.id}"></td>
-                <td>${s.prioridade
-                        ? '<span class="prio-bolinha" title="' + esc(s.prioridade.rotulo) + '">' + s.prioridade.bolinha + '</span> '
-                        : ''}${formatarData(s.criado_em)}</td>
-                <td>${solicitanteCel(s)}</td>
-                <td>${tipoPesquisaCel(s)}</td>
-                <td>${clientesChips(s.assunto)}</td>
-                <td>${anexosResumo(s.anexos, contagemAnexos[s.id])}</td>
-                <td>${Atendimento.selo(atendimentoPorId[s.id])}</td>
-                <td>${badgeSituacao(s)}</td>
-                <td><div style="display:flex;gap:6px;align-items:center">${verBtn}${excluirBtn}</div></td>
-            </tr>`;
-        }
-
-        function atualizarKpis(r) {
-            document.getElementById('kpi-total').textContent = r.total ?? 0;
-            document.getElementById('kpi-pendente').textContent = r.pendente ?? 0;
-            document.getElementById('kpi-aprovado').textContent = r.aprovado ?? 0;
-            document.getElementById('kpi-reprovado').textContent = r.reprovado ?? 0;
-            // As situações do fluxo, quando o servidor as manda: "pendente"
-            // vira a soma do que ainda não terminou (aguardando RDO + em
-            // análise), e o reprovado inclui quem parou no RDO.
-            const sit = r.situacoes;
-            if (sit) {
-                document.getElementById('kpi-pendente').textContent = (sit.aguardando_rdo || 0) + (sit.em_analise || 0);
-                document.getElementById('kpi-aprovado').textContent = sit.aprovado || 0;
-                document.getElementById('kpi-reprovado').textContent = (sit.reprovado || 0) + (sit.reprovado_rdo || 0);
-                document.getElementById('kpi-parcial').textContent = sit.aprovado_em_parte || 0;
-            } else {
-                document.getElementById('kpi-parcial').textContent = r.parcial ?? 0;
-            }
-        }
+        const caixa = Caixa.criar({
+            raiz: document.getElementById('cx-raiz'),
+            topo: document.getElementById('cx-topo'),
+            escopo: 'terceiro',
+            dados: () => ({
+                lista: solicitacoesCache,
+                atendimentos: atendimentoPorId,
+                anexos: contagemAnexos,
+                ehAdmin,
+                usuarioId: meuId,
+            }),
+            anexoHtml: (s) => anexosResumo(s.anexos, contagemAnexos[s.id]),
+            vazioHtml: () => `
+                <span class="material-symbols-rounded">database</span>
+                <h4 style="margin:8px 0 4px;color:var(--text)">Nenhuma solicitação ainda</h4>
+                <p style="margin:0">As respostas enviadas pelo Microsoft Forms aparecem aqui automaticamente, assim que são recebidas.</p>`,
+            aoAbrir: (id) => abrirComAtendimento(id),
+            aoExcluir: (id) => excluir(id),
+            aoSelecao: () => atualizarBotaoExportar(),
+            aoDesenhar: () => atualizarBotaoExportar(),
+        });
 
         async function carregar() {
             try {
@@ -868,7 +713,6 @@
                 if (resp.status === 401) { window.location.href = '/login'; return; }
                 const dados = await resp.json();
 
-                atualizarKpis(dados.resumo || {});
                 ehAdmin = dados.papel === 'admin';
                 contagemAnexos = dados.anexos || {};
                 atendimentoPorId = dados.atendimentos || {};
@@ -876,25 +720,14 @@
                 podeVerRdo = !!dados.podeVerRdo;
                 solicitacoesCache = dados.solicitacoes || [];
 
-                if (!solicitacoesCache.length) {
-                    corpo.innerHTML = `<tr><td colspan="9">
-                        <div class="empty-state">
-                            <span class="material-symbols-rounded">database</span>
-                            <h4>Nenhuma solicitação ainda</h4>
-                            <p>As respostas enviadas pelo Microsoft Forms aparecem aqui automaticamente, assim que são recebidas.</p>
-                        </div></td></tr>`;
-                    return;
-                }
-
-                corpo.innerHTML = naOrdemEscolhida(solicitacoesCache).map(linhaHtml).join('');
-                atualizarBotaoExportar();
+                caixa.desenhar();
             } catch (e) {
-                corpo.innerHTML = `<tr><td colspan="9">
-                    <div class="empty-state">
+                document.getElementById('cx-raiz').innerHTML = `
+                    <div class="cx-vazio">
                         <span class="material-symbols-rounded">wifi_off</span>
-                        <h4>Erro ao carregar</h4>
-                        <p>Não foi possível falar com o servidor.</p>
-                    </div></td></tr>`;
+                        <h4 style="margin:8px 0 4px;color:var(--text)">Erro ao carregar</h4>
+                        <p style="margin:0">Não foi possível falar com o servidor.</p>
+                    </div>`;
             }
         }
 
@@ -997,20 +830,8 @@
             abrirModal(id);
         }
 
-        // Clique na tabela: ver detalhes / excluir, ou abrir o detalhe da linha.
-        corpo.addEventListener('click', (e) => {
-            const btn = e.target.closest('.btn-acao');
-            if (btn) {
-                const id = btn.dataset.id;
-                if (btn.classList.contains('excluir')) { excluir(id); return; }
-                abrirComAtendimento(id); // "ver"
-                return;
-            }
-            // Clique no checkbox de seleção não é intenção de abrir.
-            if (e.target.closest('.col-sel')) return;
-            const tr = e.target.closest('tr[data-id]');
-            if (tr) abrirComAtendimento(tr.dataset.id);
-        });
+        // O clique da linha (abrir, excluir, marcar) é tratado por caixa.js,
+        // que chama aoAbrir e aoExcluir daqui.
 
         // ------------------------------------------------------------------
         // Pesquisa RDO
@@ -1328,12 +1149,19 @@
         overlay.addEventListener('click', (e) => { if (e.target === overlay) fecharModal(); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !overlay.hidden) fecharModal(); });
 
+        /**
+         * O botão de sempre, agora falando com a caixa.
+         *
+         * A ordenação virou uma só: "prioridade" e "chegada" são duas das
+         * colunas que o cabeçalho da lista também ordena. Duas ordenações
+         * independentes na mesma tela acabariam discordando.
+         */
         document.getElementById('btn-ordem').addEventListener('click', () => {
             porPrioridade = !porPrioridade;
             document.getElementById('btn-ordem-txt').textContent =
                 porPrioridade ? 'Ordenar por chegada' : 'Ordenar por prioridade';
             document.getElementById('btn-ordem').classList.toggle('is-success', porPrioridade);
-            corpo.innerHTML = naOrdemEscolhida(solicitacoesCache).map(linhaHtml).join('');
+            caixa.ordenarPor(porPrioridade ? 'prioridade' : 'chegada');
         });
 
         document.getElementById('btn-atualizar').addEventListener('click', async () => {
@@ -1438,19 +1266,8 @@
                 : `Exportar ${n} cadastros`;
         }
 
-        document.getElementById('sel-todos').addEventListener('change', (ev) => {
-            for (const c of document.querySelectorAll('.sel-linha')) c.checked = ev.target.checked;
-            atualizarBotaoExportar();
-        });
-
-        corpo.addEventListener('change', (ev) => {
-            if (ev.target.classList.contains('sel-linha')) atualizarBotaoExportar();
-        });
-
-        // Marcar a caixa não deve abrir o modal da linha.
-        corpo.addEventListener('click', (ev) => {
-            if (ev.target.closest('.col-sel')) ev.stopPropagation();
-        }, true);
+        // "Selecionar todas" e o clique no quadradinho da linha agora moram no
+        // cabeçalho da caixa; caixa.js chama aoSelecao, que atualiza o botão.
 
         document.getElementById('btn-exportar').addEventListener('click', async () => {
             const ids = selecionados();
@@ -1497,7 +1314,22 @@
             await carregar();
             versaoConhecida = impressaoLocal();
             atualizarBotaoExportar();
+            abrirPedidoPelaUrl();
         })();
+
+        /**
+         * ?abrir=<id> — quem chega da caixa de entrada geral já clicou no
+         * cadastro lá. Fazer a pessoa procurá-lo de novo nesta lista seria
+         * cobrar duas vezes pelo mesmo clique.
+         */
+        function abrirPedidoPelaUrl() {
+            const id = new URLSearchParams(window.location.search).get('abrir');
+            if (!id) return;
+            // Some da barra de endereço: recarregar a página não deve reabrir
+            // um cadastro que a pessoa já fechou.
+            history.replaceState(null, '', window.location.pathname);
+            if (solicitacoesCache.some((s) => String(s.id) === String(id))) abrirComAtendimento(id);
+        }
     </script>
 </body>
 </html>
