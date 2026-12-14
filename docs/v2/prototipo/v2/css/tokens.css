@@ -1,0 +1,112 @@
+/* ============================================================================
+   Tokens do Cadastro V2 — o Padrão Visual V2 do dashboard com a identidade
+   do Cadastro.
+
+   Origem de cada grupo:
+   - NOMES, escala, raios, regra "sombra só no que flutua" e as semânticas
+     ok/warn/err: Padrão Visual V2 do dashboard (src/estilos/tokens.css).
+   - AZUL: o institucional do Cadastro (public/css/base.css, --primary
+     #005a9e e derivados). Uma identidade só: o azul do dashboard (#1F5FBF)
+     NÃO entra aqui.
+   - Fonte Inter servida localmente (sem CDN), como no dashboard.
+
+   Mapa para o base.css atual (para a implementação):
+     --primary        #005a9e  -> --c-primary
+     --primary-dark   #00447a  -> --c-primary-strong / --c-menu
+     --primary-darker #003257  -> --c-menu-fundo
+     --primary-soft   #dbeafc  -> --c-primary-soft
+     --success/-soft          -> --c-ok / --c-ok-bg  (texto do chip escurecido p/ contraste AA)
+     --warning/-soft          -> --c-warn / --c-warn-bg
+     --danger/-soft           -> --c-err / --c-err-bg
+     --background #f1f4f8     -> --c-bg
+   ========================================================================== */
+
+:root {
+  /* ---- Marca (azul institucional do Cadastro) ---- */
+  --c-primary: #005a9e;
+  --c-primary-strong: #00447a;
+  --c-primary-soft: #e3eefa;
+  --c-menu: #00447a;
+  --c-menu-fundo: #003257;
+
+  /* ---- Neutros ---- */
+  --c-bg: #f1f4f8;
+  --c-surface: #ffffff;
+  --c-surface2: #f6f8fb;
+  --c-track: #eef1f5;
+  --c-head: #f8fafc;
+  --c-border: #e2e7ee;
+  --c-border2: #cfd7e2;
+  --c-text: #0f1b2d;
+  --c-text2: #3a4a60;
+  --c-muted: #586679;
+
+  /* ---- Semânticas: barra/ícone · fundo do chip · texto do chip ----
+     Verde = pode seguir. Laranja = precisa de atenção. Vermelho = impede.
+     Azul claro = informação. Cinza = sem dado. Nada decorativo. */
+  --c-ok: #2e9b5f;      --c-ok-bg: #e6f4ec;   --c-ok-tx: #1e6b44;
+  --c-warn: #d97b1f;    --c-warn-bg: #fdf1de; --c-warn-tx: #8a5005;
+  --c-err: #c8372d;     --c-err-bg: #fdecea;  --c-err-tx: #b42318;
+  --c-neu-bg: #eef1f5;  --c-neu-tx: #3a4a60;
+  --c-info-bg: var(--c-primary-soft); --c-info-tx: var(--c-primary-strong);
+
+  /* ---- Raios ---- */
+  --r-campo: 8px;
+  --r-cartao: 12px;
+  --r-menu-item: 12px;
+  --r-menu: 20px;
+  --r-pilula: 999px;
+
+  /* ---- Sombras: só no que flutua (cartão não tem sombra) ---- */
+  --s-pop: 0 16px 40px rgba(16, 29, 48, 0.22);
+  --s-gaveta: -12px 0 40px rgba(16, 29, 48, 0.18);
+  --s-menu: 0 20px 40px -20px rgba(0, 50, 87, 0.6);
+  --s-seg: 0 1px 2px rgba(16, 29, 48, 0.12);
+
+  /* ---- Tipografia ----
+     Base de 14px (pedido: corpo da grade entre 13 e 14px ou mais), crescendo
+     até 16px em telas muito largas. Nada abaixo de 12px. */
+  --fonte: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --base: clamp(14px, calc(14px + (100vw - 1920px) * 0.003), 16px);
+
+  /* ---- Espaço (múltiplos de 4) ---- */
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px;
+
+  /* ---- Larguras da casca ---- */
+  --menu-largo: 256px;
+  --menu-estreito: 76px;
+  --topo-alto: 64px;
+
+  --foco: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-primary);
+  --transicao: 160ms ease;
+
+  color-scheme: light;
+}
+
+/* ---- Modo escuro (sugestão S19): mesma semântica, outro fundo ---- */
+:root[data-tema="escuro"] {
+  --c-primary: #5aa4e6;
+  --c-primary-strong: #9cc8f2;
+  --c-primary-soft: #14304d;
+  --c-menu: #0d2540;
+  --c-menu-fundo: #0a1d33;
+  --c-bg: #0e141c;
+  --c-surface: #161e2a;
+  --c-surface2: #1c2533;
+  --c-track: #222c3a;
+  --c-head: #1a2230;
+  --c-border: #26303f;
+  --c-border2: #334055;
+  --c-text: #e8edf4;
+  --c-text2: #b7c2d0;
+  --c-muted: #8e9bad;
+  --c-ok: #4cc383;   --c-ok-bg: #133325;   --c-ok-tx: #6fd39c;
+  --c-warn: #e8933a; --c-warn-bg: #3a2a10; --c-warn-tx: #f2b45c;
+  --c-err: #ef6a5f;  --c-err-bg: #3d1a1a;  --c-err-tx: #f38b82;
+  --c-neu-bg: #222c3a; --c-neu-tx: #b7c2d0;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --transicao: 0ms; }
+}

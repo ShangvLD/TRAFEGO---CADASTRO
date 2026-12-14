@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refino visual V1 — Janela de atendimento (antes e depois)</title>
+
+<!-- A MESMA folha do sistema. O "antes" não é um desenho: é a tela de hoje,
+     com as classes e as medidas reais, alimentada com dados fictícios. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<link rel="stylesheet" href="../../../../public/css/base.css">
+<link rel="stylesheet" href="../../../../public/css/paginas.css">
+<link rel="stylesheet" href="depois.css">
+</head>
+<body class="proto">
+
+<header class="proto-topo">
+  <div>
+    <h1>Janela de atendimento — rodada V1</h1>
+    <p>Protótipo estático. Nada aqui grava, consulta o banco ou chama API.</p>
+  </div>
+  <div class="proto-abas">
+    <button class="jx-aba" type="button" data-vista="antes" aria-pressed="false">Antes</button>
+    <button class="jx-aba" type="button" data-vista="depois" aria-pressed="false">Depois</button>
+    <button class="jx-aba" type="button" data-vista="ambos" aria-pressed="true">Lado a lado</button>
+    <button class="jx-aba" type="button" id="btn-etiquetas" aria-pressed="true">Etiquetas</button>
+  </div>
+</header>
+
+<p class="proto-aviso">
+  <span class="material-symbols-rounded">info</span>
+  Dados fictícios de exemplo. CPF mascarado, como manda a regra. Os números entre colchetes são só para você comentar pelo número.
+</p>
+
+<div class="proto-grade lado-a-lado" id="grade">
+
+  <!-- ===================== ANTES ===================== -->
+  <section class="proto-painel" id="painel-antes">
+    <h2><span class="marca marca--antes">Antes</span> como a janela é hoje (views/responsavel.html)</h2>
+    <div class="proto-palco">
+      <div class="modal" style="max-width:620px">
+        <div class="modal-header">
+          <h3><span class="material-symbols-rounded" style="color:var(--primary);vertical-align:-5px">assignment</span> Detalhes da solicitação</h3>
+          <button class="modal-close" type="button" aria-label="Fechar"><span class="material-symbols-rounded">close</span></button>
+        </div>
+        <div class="modal-body" id="corpo-antes"></div>
+        <div class="modal-footer" id="rodape-antes"></div>
+      </div>
+    </div>
+    <p class="proto-nota">Largura real: <strong>620 px</strong> (<code>.modal</code> em <code>public/css/paginas.css</code>), com tudo em uma coluna e rolagem até o fim para chegar nos botões.</p>
+  </section>
+
+  <!-- ===================== DEPOIS ===================== -->
+  <section class="proto-painel" id="painel-depois">
+    <h2><span class="marca marca--depois">Depois</span> proposta desta rodada</h2>
+    <div class="proto-palco">
+      <div class="jx-palco" style="width:100%"><div class="jx-janela" id="janela-nova"></div></div>
+    </div>
+    <p class="proto-nota">Largura até <strong>1180 px</strong>, duas colunas, ações principais sempre à vista no topo e no rodapé.</p>
+  </section>
+
+</div>
+
+<script src="dados-exemplo.js"></script>
+<script>
+(function () {
+  'use strict';
+  const D = window.EXEMPLO;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ic = (n) => `<span class="material-symbols-rounded">${n}</span>`;
+
+  /* Cor por cliente: a MESMA tabela de public/js/app.js. Cor nunca é o único
+     sinal — o nome do cliente está sempre escrito ao lado dela. */
+  const CLIENTE_COR = {
+    'MERCADO LIVRE': '#c98a00', SHOPEE: '#ee4d2d', AMAZON: '#146eb4',
+    SAMSUNG: '#034ea2', BAYER: '#1f8a4c', LOREAL: '#111827', "L'OREAL": '#111827',
+    KENVUE: '#c026d3', 'KENVUE ANGEL': '#db2777', JOMED: '#005a9e',
+  };
+  const PALETA = ['#005a9e', '#c98a00', '#ee4d2d', '#7b2ff7', '#1f8a4c', '#0e7490', '#9d174d',
+    '#4338ca', '#0f766e', '#a16207', '#be123c', '#3f6212', '#b91c1c', '#6d28d9'];
+  function corCliente(nome) {
+    const k = String(nome || '').toUpperCase();
+    if (CLIENTE_COR[k]) return CLIENTE_COR[k];
+    let h = 0;
+    for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return PALETA[h % PALETA.length];
+  }
+
+  // =====================================================================
+  // ANTES — réplica fiel do que views/responsavel.html monta hoje
+  // =====================================================================
+  function antes() {
+    const campos = D.campos
+      .filter(([, v]) => v && !/^[.\-–—\s]*$/.test(v))
+      .map(([rot, val]) => `<div class="campo"><span class="campo-rot">${esc(rot)}</span><span class="campo-val"><span class="campo-texto">${esc(val)}</span></span></div>`)
+      .join('');
+
+    const chips = D.clientes.map((c) => `<span class="cliente-chip" style="--chip:${corCliente(c)}">${esc(c)}</span>`).join('');
+
+    const dec = D.decisoes.map((d) => `
+      <div class="cli-decisao">
+        <div class="cli-topo">
+          <span class="cliente-chip" style="--chip:${corCliente(d.cliente)}">${esc(d.cliente)}</span>
+          ${d.estado === 'aprovado' ? '<span class="badge is-success">Aprovado</span>' : '<span class="badge is-warning">Pendente</span>'}
+        </div>
+        <div class="cli-acoes">
+          <button type="button" class="btn-cli aprovar${d.estado === 'aprovado' ? ' ativo' : ''}">${ic('check')} Aprovar</button>
+          <button type="button" class="btn-cli reprovar">${ic('close')} Reprovar</button>
+        </div>
+        ${d.por ? `<div class="cli-info">por ${esc(d.por)} · ${esc(d.em)}</div>` : ''}
+      </div>`).join('');
+
+    const anexos = D.documentos.filter((d) => d.arquivo).map((d) => `
+      <a class="anexo-card" href="#" onclick="return false">
+        <span class="anexo-card__icon material-symbols-rounded">description</span>
+        <span class="anexo-card__info"><strong>${esc(d.arquivo)}</strong><small>Abrir no Microsoft 365</small></span>
+        <span class="anexo-card__open material-symbols-rounded">open_in_new</span>
+      </a>`).join('');
+
+    document.getElementById('corpo-antes').innerHTML = `
+      <div class="at-detalhe">
+        <div class="at-detalhe__titulo">${ic('headset_mic')} Em atendimento</div>
+        <div>Responsável: <strong>${esc(D.atendimento.responsavel)}</strong> <small>desde ${esc(D.atendimento.desde)}</small></div>
+        <div>Colaboradores: ${esc(D.atendimento.colaboradores.join(', '))}</div>
+        <div><small>Última atualização: ${esc(D.atendimento.desde)}</small></div>
+      </div>
+      <div class="detalhe-topo">
+        <div>
+          <strong class="detalhe-nome">${esc(D.solicitante.nome)}</strong>
+          <div class="detalhe-email">${esc(D.solicitante.email)}</div>
+          <div class="detalhe-falta">Falta: ${D.situacao.falta.map(esc).join(' · ')}</div>
+        </div>
+        <span class="badge is-warning">Pendente</span>
+      </div>
+      <div class="detalhe-grid">
+        <div class="detalhe-linha"><span class="detalhe-rot">Data</span><span class="detalhe-val">${esc(D.criadoEm)}</span></div>
+        <div class="detalhe-linha"><span class="detalhe-rot">Assunto</span><span class="detalhe-val"><div class="cliente-chips">${chips}</div></span></div>
+      </div>
+      <div class="rdo-bloco rdo-bloco--aprovado">
+        <div class="rdo-titulo">${ic('verified')} RDO aprovado</div>
+        <p class="rdo-ajuda">Liberado para as gerenciadoras. Aprovado por ${esc(D.rdo.por)}.</p>
+      </div>
+      <h4 class="detalhe-secao"><span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">how_to_reg</span> Decisão por cliente</h4>
+      ${dec}
+      <h4 class="detalhe-secao"><span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">list_alt</span> Detalhes</h4>
+      <div class="detalhe-campos">${campos}</div>
+      <h4 class="detalhe-secao"><span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">folder_open</span> Anexos do Microsoft Forms (${D.documentos.filter((d) => d.arquivo).length})</h4>
+      <div class="anexo-lista">${anexos}</div>`;
+
+    document.getElementById('rodape-antes').innerHTML = `
+      <button class="btn-modal reprovar" type="button">${ic('close')} Reprovar todos</button>
+      <button class="btn-modal aprovar" type="button">${ic('check')} Aprovar todos</button>`;
+  }
+
+  // =====================================================================
+  // DEPOIS — a proposta
+  // =====================================================================
+  const etq = (n) => `<span class="etq">${n}</span>`;
+  const cliente = (nome) => `<span class="jx-cliente" style="--chip:${corCliente(nome)}">${esc(nome)}</span>`;
+  const campo = (rot, val, opc) => {
+    const o = opc || {};
+    const vazio = val === '' || val == null;
+    return `<div class="jx-campo${o.largo ? ' jx-campo--largo' : ''}">
+      <dt>${esc(rot)}${o.etq ? etq(o.etq) : ''}</dt>
+      <dd class="${vazio ? 'jx-vazio' : ''}">${vazio ? 'não informado' : (o.html ? val : esc(val))}</dd>
+    </div>`;
+  };
+
+  const DOC_ESTADO = {
+    recebido: ['ok', 'check_circle', 'Recebido'],
+    faltando: ['erro', 'error', 'Faltando'],
+    vencido: ['atencao', 'schedule', 'Vencido'],
+  };
+
+  function depois() {
+    const docs = D.documentos.map((d) => {
+      const [tom, icone, rotulo] = DOC_ESTADO[d.estado];
+      return `<li class="jx-doc jx-doc--${d.estado}">
+        <span class="jx-doc__ic">${ic(icone)}</span>
+        <span class="jx-doc__nome">
+          <strong>${esc(d.nome)}</strong>
+          <small>${esc(d.escopo)}${d.arquivo ? ' · ' + esc(d.arquivo) + ' · ' + esc(d.tamanho) : d.obrigatorio ? ' · obrigatório' : ''}${d.detalhe ? ' · ' + esc(d.detalhe) : ''}</small>
+        </span>
+        <span class="jx-doc__estado"><span class="jx-selo jx-selo--${tom}">${ic(icone)}${rotulo}</span></span>
+        ${d.arquivo ? '<button class="jx-doc__acao" type="button">Ver</button>' : '<button class="jx-doc__acao" type="button">Cobrar</button>'}
+      </li>`;
+    }).join('');
+
+    const grs = D.gerenciadoras.map((g) => {
+      const ok = g.estado === 'vigente';
+      return `<li>
+        <div class="jx-gr__topo">
+          <span class="jx-gr__nome">${esc(g.sigla)}${g.nome !== g.sigla ? ' <small>' + esc(g.nome) + '</small>' : ''}</span>
+          <span class="jx-selo jx-selo--${ok ? 'ok' : 'neutro'}">${ic(ok ? 'verified_user' : 'help')}${ok ? 'Pesquisa vigente' : 'Sem dado'}</span>
+        </div>
+        <div class="jx-clientes">${g.clientes.map(cliente).join('')}</div>
+        <div class="jx-gr__validade">${g.validade ? 'Validade ' + esc(g.validade) + ' · ' + esc(g.detalhe) : 'Validade em branco · ' + esc(g.detalhe)}</div>
+      </li>`;
+    }).join('');
+
+    const dec = D.decisoes.map((d) => {
+      const ok = d.estado === 'aprovado';
+      return `<div class="jx-dec__item">
+        <div class="jx-dec__topo">
+          ${cliente(d.cliente)}
+          <span class="jx-selo jx-selo--${ok ? 'ok' : 'atencao'}">${ic(ok ? 'check_circle' : 'schedule')}${ok ? 'Aprovado' : 'Pendente'}</span>
+        </div>
+        <div class="jx-dec__acoes">
+          <button class="jx-btn${ok ? ' jx-btn--pri' : ''}" type="button">${ic('check')}Aprovar</button>
+          <button class="jx-btn jx-btn--neg" type="button">${ic('close')}Reprovar</button>
+        </div>
+        ${d.por ? `<div class="jx-dec__info">por ${esc(d.por)} · ${esc(d.em)}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    const hist = D.historico.map(([quando, o_que]) =>
+      `<li><span class="jx-hist__ponto"></span><span><time>${esc(quando)}</time>${esc(o_que)}</span></li>`).join('');
+
+    const porRotulo = Object.fromEntries(D.campos);
+    const docProp = porRotulo['Doc Proprietário'] || '';
+    const ehPJ = docProp.replace(/\D+/g, '').length === 14;
+
+    document.getElementById('janela-nova').innerHTML = `
+      <header class="jx-cab">
+        <div class="jx-cab__linha">
+          <div class="jx-cab__id">
+            <h2 class="jx-titulo">${esc(porRotulo['Condutor'])}${etq('3.1')}</h2>
+            <p class="jx-sub">
+              <span class="jx-num">${esc(D.id)}</span>
+              <span class="jx-selo jx-selo--neutro">${esc(D.modulo)}</span>
+              <span class="jx-selo jx-selo--neutro">${esc(D.tipoPesquisa)}</span>
+              <span class="jx-selo jx-selo--neutro">${ic('description')}${esc(D.origem)}</span>
+              <span class="jx-selo jx-selo--atencao">${ic('priority_high')}${esc(D.prioridade)}</span>
+              <span class="jx-selo jx-selo--erro">${ic('timer')}Espera ${esc(D.espera.rotulo)} · prazo ${esc(D.espera.previsto)}</span>
+            </p>
+          </div>
+          <div class="jx-cab__acoes">
+            <span class="jx-selo jx-selo--andamento">${ic('headset_mic')}${esc(D.atendimento.responsavel)}</span>
+            <button class="jx-btn" type="button">${ic('close')}Reprovar todos</button>
+            <button class="jx-btn jx-btn--pri" type="button">${ic('check')}Aprovar todos</button>
+          </div>
+        </div>
+
+        <ol class="jx-etapas">
+          <li class="jx-etapa jx-etapa--feita">${ic('inbox')}Recebido${etq('3.2')}</li>
+          <li class="jx-etapa jx-etapa--parada">${ic('description')}Documentos · 2 faltam</li>
+          <li class="jx-etapa jx-etapa--feita">${ic('verified')}RDO aprovado</li>
+          <li class="jx-etapa jx-etapa--agora">${ic('how_to_reg')}Decisão por cliente · 1 de 3</li>
+          <li class="jx-etapa">${ic('flag')}Concluído</li>
+        </ol>
+
+        <div class="jx-impede">
+          ${ic('block')}
+          <div>
+            <strong>Dois documentos impedem o avanço${etq('3.3')}</strong>
+            <ul>${D.situacao.falta.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+          </div>
+        </div>
+      </header>
+
+      <div class="jx-corpo">
+        <div class="jx-col">
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('mark_email_read')}O que foi recebido${etq('3.4')}</div>
+            <div class="jx-bloco__corpo">
+              <dl class="jx-campos">
+                ${campo('Quem mandou', `${esc(D.solicitante.nome)}<br><small style="font-weight:500;color:var(--text-secondary)">${esc(D.solicitante.email)}</small>`, { html: true })}
+                ${campo('Chegou por', `${esc(D.origem)}<br><small style="font-weight:500;color:var(--text-secondary)">${esc(D.criadoEm)}</small>`, { html: true })}
+                ${campo('O que pediu', `${esc(D.tipoPesquisa)} · ${esc(D.modulo)}`)}
+                ${campo('Para quais clientes', `<div class="jx-clientes">${D.clientes.map(cliente).join('')}</div>`, { html: true, largo: true })}
+              </dl>
+            </div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('person')}Condutor${etq('3.5')}</div>
+            <div class="jx-bloco__corpo">
+              <dl class="jx-campos">
+                ${campo('Nome', porRotulo['Condutor'])}
+                ${campo('CPF', porRotulo['CPF'])}
+                ${campo('Contato', porRotulo['Contato MOT'])}
+                ${campo('E-mail', porRotulo['EMAIL'])}
+                ${campo('CNH', porRotulo['CNH'])}
+                ${campo('Categoria', porRotulo['Categoria CNH'])}
+                ${campo('Validade da CNH', porRotulo['Validade CNH'])}
+              </dl>
+            </div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('local_shipping')}Veículo</div>
+            <div class="jx-bloco__corpo">
+              <dl class="jx-campos">
+                ${campo('Placa do cavalo', porRotulo['Placa Cavalo'])}
+                ${campo('Placa da carreta', porRotulo['Placa Carreta'])}
+                ${campo('TAG de pedágio', porRotulo['TAG'], { etq: '3.6' })}
+                ${campo('Rastreador', porRotulo['Rastreador'])}
+                ${campo('Rastreador ID', porRotulo['Rastreador ID'])}
+              </dl>
+            </div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('handshake')}Proprietário</div>
+            <div class="jx-bloco__corpo">
+              <dl class="jx-campos">
+                ${campo('Nome / razão social', porRotulo['Proprietário'])}
+                ${campo('CPF / CNPJ', `${esc(docProp)} <span class="jx-selo jx-selo--neutro">${ehPJ ? 'PJ' : 'PF'}</span>${etq('3.7')}`, { html: true })}
+                ${campo('Contato', porRotulo['Contato Prop'])}
+                ${campo('PIS', porRotulo['PIS Proprietário'])}
+              </dl>
+            </div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('description')}Documentos${etq('3.8')}<span class="jx-conta">4 de 6 recebidos</span></div>
+            <div class="jx-bloco__corpo"><ul class="jx-docs">${docs}</ul></div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('chat')}Observações do solicitante</div>
+            <div class="jx-bloco__corpo"><p style="margin:0">${esc(porRotulo['OBS'])}</p></div>
+          </section>
+
+        </div>
+
+        <div class="jx-col">
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('verified_user')}Gerenciadoras a passar${etq('3.9')}</div>
+            <div class="jx-bloco__corpo"><ul class="jx-gr">${grs}</ul></div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('verified')}Pesquisa RDO</div>
+            <div class="jx-bloco__corpo">
+              <p style="margin:0 0 8px"><span class="jx-selo jx-selo--ok">${ic('check_circle')}Aprovado</span></p>
+              <p style="margin:0;font-size:.88rem;color:var(--text-secondary)">Por ${esc(D.rdo.por)} · ${esc(D.rdo.em)}. Liberado para as gerenciadoras.</p>
+              <button class="jx-btn" type="button" style="margin-top:10px">${ic('undo')}Refazer pesquisa</button>
+            </div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('how_to_reg')}Decisão por cliente${etq('3.10')}<span class="jx-conta">1 de 3</span></div>
+            <div class="jx-bloco__corpo"><div class="jx-dec">${dec}</div></div>
+          </section>
+
+          <section class="jx-bloco">
+            <div class="jx-bloco__cab">${ic('history')}Histórico${etq('3.11')}</div>
+            <div class="jx-bloco__corpo"><ul class="jx-hist">${hist}</ul></div>
+          </section>
+
+        </div>
+      </div>
+
+      <footer class="jx-rodape">
+        <span class="jx-rodape__aviso">${ic('info')} As mesmas ações do topo${etq('3.12')} — aqui elas acompanham a rolagem.</span>
+        <button class="jx-btn" type="button">${ic('folder_zip')}Exportar documentos</button>
+        <button class="jx-btn jx-btn--neg" type="button">${ic('close')}Reprovar todos</button>
+        <button class="jx-btn jx-btn--pri" type="button">${ic('check')}Aprovar todos</button>
+      </footer>`;
+  }
+
+  antes();
+  depois();
+
+  // ---- Controles do protótipo ------------------------------------------
+  const grade = document.getElementById('grade');
+  const pAntes = document.getElementById('painel-antes');
+  const pDepois = document.getElementById('painel-depois');
+  document.querySelectorAll('.jx-aba[data-vista]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const v = b.dataset.vista;
+      document.querySelectorAll('.jx-aba[data-vista]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      pAntes.hidden = v === 'depois';
+      pDepois.hidden = v === 'antes';
+      grade.classList.toggle('lado-a-lado', v === 'ambos');
+    });
+  });
+  const btnEtq = document.getElementById('btn-etiquetas');
+  btnEtq.addEventListener('click', () => {
+    const on = document.body.classList.toggle('sem-etiquetas');
+    btnEtq.setAttribute('aria-pressed', String(!on));
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refino visual V2 — Linguagem de estados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<link rel="stylesheet" href="../../../../public/css/base.css">
+<link rel="stylesheet" href="estados.css">
+<link rel="stylesheet" href="lista.css">
+<style>
+  .tab { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .tab th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 600;
+            color: var(--text-secondary); background: var(--surface-muted); padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .tab td { padding: 12px 14px; border-top: 1px solid var(--border); font-size: .88rem; vertical-align: top; }
+  .tab td:first-child { white-space: nowrap; }
+  .tab code { font-size: .8rem; color: var(--text-secondary); }
+  .sec { margin: 0 0 10px; font-size: 1.05rem; font-weight: 800; }
+  .sec + p { margin: -4px 0 14px; color: var(--text-secondary); font-size: .9rem; }
+  .fila-sel { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .bloco { padding: 0 20px 28px; }
+  #pre-exemplos .pre { padding-right: 12px; border-right: 1px solid var(--border); }
+  #pre-exemplos .pre:last-of-type { border-right: 0; }
+</style>
+</head>
+<body class="proto">
+
+<header class="proto-topo">
+  <div>
+    <h1>Linguagem de estados — rodada V2</h1>
+    <p>Um estado, um nome, uma cor, um ícone. Em toda tela.</p>
+  </div>
+</header>
+
+<p class="proto-aviso">
+  <span class="material-symbols-rounded">info</span>
+  Regra escrita em <code>docs/refino-visual/padroes-estados.md</code>. Classes em <code>estados.css</code>.
+</p>
+
+<section class="bloco" style="padding-top:16px">
+  <h2 class="sec">Os nove estados</h2>
+  <p>Cor nunca é o único sinal: todo estado traz ícone e rótulo escrito.</p>
+  <table class="tab">
+    <thead><tr><th>Estado</th><th>Classe</th><th>Significado</th><th>Onde aparece</th></tr></thead>
+    <tbody id="linhas"></tbody>
+  </table>
+</section>
+
+<section class="bloco">
+  <h2 class="sec">Três tamanhos, mesmo significado</h2>
+  <div class="fila-sel" id="tamanhos"></div>
+</section>
+
+<section class="bloco">
+  <h2 class="sec">O que não é estado</h2>
+  <p>Para a linguagem não virar sacola de tudo.</p>
+  <div class="fila-sel">
+    <span class="cliente-chip-v2" style="--chip:#c98a00">MERCADO LIVRE</span>
+    <span class="cliente-chip-v2" style="--chip:#ee4d2d">SHOPEE</span>
+    <span class="cliente-chip-v2" style="--chip:#146eb4">AMAZON</span>
+    <span class="gr-chip"><span class="material-symbols-rounded">verified_user</span>BRK</span>
+    <span class="gr-chip"><span class="material-symbols-rounded">verified_user</span>OpenTech</span>
+    <span class="prio-v2 prio-v2--alta">Alta</span>
+    <span class="prio-v2 prio-v2--media">Média</span>
+    <span class="prio-v2">Normal</span>
+    <span class="origem-chip"><span class="material-symbols-rounded">description</span>Forms</span>
+    <span class="origem-chip"><span class="material-symbols-rounded">edit_note</span>Portal</span>
+    <span><span class="espera-v2 espera-v2--fora">3 h 40 min</span><small class="espera-v2__apoio">fora do prazo</small></span>
+  </div>
+</section>
+
+<section class="bloco">
+  <h2 class="sec">Pré-análise</h2>
+  <p>Quatro checagens, sempre na mesma ordem: blacklist, documentos, CPF / placa, pesquisa.</p>
+  <div class="fila-sel" id="pre-exemplos"></div>
+</section>
+
+<script>
+(function () {
+  const ic = (n) => `<span class="material-symbols-rounded">${n}</span>`;
+  const L = [
+    ['aprovado', 'check_circle', 'Aprovado', 'Resolvido a favor.', 'linha, janela, decisão por cliente, relatórios'],
+    ['parcial', 'rule', 'Aprovado em parte', 'Aprovado para alguns clientes, não todos.', 'linha, janela, relatórios'],
+    ['reprovado', 'cancel', 'Reprovado', 'Resolvido contra.', 'linha, janela, decisão por cliente, relatórios'],
+    ['analise', 'hourglass_empty', 'Em análise', 'Em andamento, conosco.', 'linha, janela, indicadores'],
+    ['pendente', 'schedule', 'Pendente', 'Esperando alguém decidir.', 'linha, janela, decisão por cliente'],
+    ['aguardando-doc', 'attach_file', 'Aguardando documentação', 'Esperando o solicitante enviar.', 'linha, janela, bloco de documentos'],
+    ['doc-vencido', 'event_busy', 'Documento vencido', 'Para o cadastro: o documento perdeu a validade.', 'bloco de documentos, pré-análise, janela'],
+    ['sem-pesquisa', 'help', 'Pesquisa não realizada', 'Não se sabe ainda. Não é bom nem ruim.', 'bloco de gerenciadoras, Controle de pesquisa'],
+    ['restricao', 'block', 'Pesquisa com restrição', 'Para o cadastro: a gerenciadora apontou restrição.', 'bloco de gerenciadoras, janela, pré-análise'],
+  ];
+  document.getElementById('linhas').innerHTML = L.map(([k, i, r, sig, onde]) =>
+    `<tr><td><span class="est est--${k}">${ic(i)}${r}</span></td><td><code>est est--${k}</code></td><td>${sig}</td><td style="color:var(--text-secondary)">${onde}</td></tr>`).join('');
+
+  document.getElementById('tamanhos').innerHTML = ['p', '', 'forte'].map((t) =>
+    `<span class="est est--aguardando-doc${t ? ' est--' + t : ''}">${ic('attach_file')}Aguardando documentação</span>`).join('')
+    + '<span style="color:var(--text-secondary);font-size:.85rem">miúdo (célula apertada) · padrão (linha e janela) · realce (cabeçalho da janela)</span>';
+
+  const PRE = [['ok', 'ok', 'ok', 'ok'], ['ok', 'atencao', 'ok', 'ok'], ['impede', 'ok', 'ok', 'sem'], ['sem', 'atencao', 'ok', 'sem']];
+  const ICO = { ok: 'check', atencao: 'warning', impede: 'error', sem: 'help' };
+  const ROT = ['Blacklist', 'Documentos', 'CPF / placa', 'Pesquisa'];
+  document.getElementById('pre-exemplos').innerHTML = PRE.map((p) =>
+    `<span class="pre">${p.map((v, i) => `<span class="pre__i ${v !== 'sem' ? 'pre__i--' + v : ''}" title="${ROT[i]}: ${v}">${ic(ICO[v])}</span>`).join('')}</span>`).join('')
+    + '<span style="color:var(--text-secondary);font-size:.85rem">tudo certo · atenção em documentos · blacklist impede · sem dado</span>';
+})();
+</script>
+</body>
+</html>

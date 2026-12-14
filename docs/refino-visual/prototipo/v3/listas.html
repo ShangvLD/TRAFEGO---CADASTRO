@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refino visual V3 — Densidade, filtros salvos e ordenação</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<!-- As folhas REAIS do sistema, mais o que a V2 propôs. -->
+<link rel="stylesheet" href="../../../../public/css/base.css">
+<link rel="stylesheet" href="../../../../public/css/paginas.css">
+<link rel="stylesheet" href="../v2/estados.css">
+<link rel="stylesheet" href="../v2/lista.css">
+<link rel="stylesheet" href="lista3.css">
+</head>
+<body class="proto sem-etiquetas">
+
+<header class="proto-topo">
+  <div>
+    <h1>Densidade, filtros salvos e ordenação — rodada V3</h1>
+    <p>Protótipo estático. Nada grava, consulta banco ou chama API.</p>
+  </div>
+  <div class="proto-abas">
+    <button class="lx-aba" type="button" data-tela="geral" aria-pressed="true">Caixa geral</button>
+    <button class="lx-aba" type="button" data-tela="terceiro" aria-pressed="false">Terceiro</button>
+    <button class="lx-aba" type="button" data-tela="agregado" aria-pressed="false">Agregado</button>
+    <button class="lx-aba" type="button" data-tela="candidato" aria-pressed="false">Candidato</button>
+    <span style="width:14px"></span>
+    <button class="lx-aba" type="button" id="btn-etiquetas" aria-pressed="false">Etiquetas</button>
+  </div>
+</header>
+
+<p class="proto-aviso">
+  <span class="material-symbols-rounded">info</span>
+  Dados fictícios de exemplo, CPF mascarado. A densidade e os filtros salvos ficam neste navegador
+  (no sistema seriam do seu usuário).
+</p>
+
+<div class="proto-grade">
+  <section class="proto-painel">
+    <h2><span class="marca marca--depois">V3</span> a caixa da V2, com os quatro acréscimos</h2>
+    <div class="proto-palco"><div class="lx" id="tela"></div></div>
+    <p class="proto-nota" id="nota"></p>
+  </section>
+</div>
+
+<script src="dados-exemplo.js"></script>
+<script>
+(function () {
+  'use strict';
+  const D = window.EX3;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ic = (n) => `<span class="material-symbols-rounded">${n}</span>`;
+  const etq = (n) => `<span class="etq">${n}</span>`;
+
+  /* Cor por cliente: a mesma tabela de public/js/app.js. */
+  const CLIENTE_COR = { 'MERCADO LIVRE': '#c98a00', SHOPEE: '#ee4d2d', AMAZON: '#146eb4', JOMED: '#005a9e' };
+  const PALETA = ['#005a9e', '#c98a00', '#ee4d2d', '#7b2ff7', '#1f8a4c', '#0e7490', '#9d174d'];
+  function corCliente(nome) {
+    const k = String(nome || '').toUpperCase();
+    if (CLIENTE_COR[k]) return CLIENTE_COR[k];
+    let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return PALETA[h % PALETA.length];
+  }
+
+  /* A linguagem de estados — ver docs/refino-visual/padroes-estados.md */
+  const ESTADO = {
+    aprovado: ['check_circle', 'Aprovado'],
+    parcial: ['rule', 'Aprovado em parte'],
+    reprovado: ['cancel', 'Reprovado'],
+    analise: ['hourglass_empty', 'Em análise'],
+    pendente: ['schedule', 'Pendente'],
+    'aguardando-doc': ['attach_file', 'Aguardando documentação'],
+    'doc-vencido': ['event_busy', 'Documento vencido'],
+    'sem-pesquisa': ['help', 'Pesquisa não realizada'],
+    restricao: ['block', 'Pesquisa com restrição'],
+  };
+  function selo(k, tam) {
+    const e = ESTADO[k]; if (!e) return '';
+    return `<span class="est est--${k}${tam ? ' est--' + tam : ''}">${ic(e[0])}${e[1]}</span>`;
+  }
+  /* Ordem de urgência: quem para o cadastro primeiro, quem já acabou por último. */
+  const ORDEM_ESTADO = ['restricao', 'doc-vencido', 'aguardando-doc', 'pendente', 'analise', 'sem-pesquisa', 'parcial', 'reprovado', 'aprovado'];
+
+  const PRE_ROTULO = ['Blacklist', 'Documentos', 'CPF / placa', 'Pesquisa'];
+  const PRE_ICONE = { ok: 'check', atencao: 'warning', impede: 'error', sem: 'help' };
+  const PRE_CLASSE = { ok: 'ok', atencao: 'atencao', impede: 'impede', sem: '' };
+  const PRE_PESO = { impede: 3, atencao: 2, sem: 1, ok: 0 };
+  function pre(s) {
+    return `<span class="pre" role="img" aria-label="Pré-análise: ${s.pre.map((v, i) => PRE_ROTULO[i] + ' ' + v).join(', ')}">`
+      + s.pre.map((v, i) => `<span class="pre__i ${PRE_CLASSE[v] ? 'pre__i--' + PRE_CLASSE[v] : ''}" title="${PRE_ROTULO[i]}: ${v === 'sem' ? 'sem dado' : v}">${ic(PRE_ICONE[v])}</span>`).join('')
+      + '</span>';
+  }
+
+  const cli = (n) => `<span class="cliente-chip-v2" style="--chip:${corCliente(n)}">${esc(n)}</span>`;
+  const grsDe = (s) => [...new Set(s.clientes.map((c) => (D.GR[c] || {}).sigla).filter(Boolean))];
+  const primeiro = (n) => String(n || '').replace(' (exemplo)', '').split(/\s+/).slice(0, 2).join(' ');
+  const concluida = (s) => ['aprovado', 'reprovado', 'parcial'].includes(s.estado);
+
+  // =====================================================================
+  // Estado da tela
+  // =====================================================================
+  const PASTAS = [
+    ['todas', 'Todas', 'inbox', () => true],
+    ['nao_lidas', 'Não lidas', 'mark_email_unread', (s) => !s.lida],
+    ['livres', 'Ninguém assumiu', 'person_add', (s) => !s.assumido && !concluida(s)],
+    ['minhas', 'Comigo', 'person', (s) => s.assumido === 'Marina Analista (exemplo)'],
+    ['concluidas', 'Concluídas', 'check_circle', (s) => concluida(s)],
+  ];
+
+  /* 7.1 — as colunas que ordenam. `dir` é a direção que o primeiro clique usa:
+     texto começa em A→Z, número e urgência começam pelo mais crítico. */
+  const COLUNAS = [
+    { k: 'quem', rot: 'Quem', area: 'quem', ini: 'asc', val: (s) => (s.condutor || s.proprietario || s.id).toLowerCase() },
+    { k: 'veiculo', rot: 'Veículo', area: 'veic', ini: 'asc', val: (s) => (s.placas[0] || 'zzz').toLowerCase() },
+    { k: 'clientes', rot: 'Clientes', area: 'cli', ini: 'asc', val: (s) => s.clientes.slice().sort().join(',').toLowerCase() },
+    { k: 'pre', rot: 'Pré-análise', area: 'pre', ini: 'desc', val: (s) => Math.max.apply(null, s.pre.map((v) => PRE_PESO[v])) },
+    { k: 'espera', rot: 'Espera', area: 'esp', ini: 'desc', dir: true, val: (s) => s.esperaMin },
+    { k: 'situacao', rot: 'Situação', area: 'sit', ini: 'asc', val: (s) => ORDEM_ESTADO.indexOf(s.estado) },
+    { k: 'chegada', rot: 'Chegada', area: null, ini: 'desc', val: (s) => s.ts },
+  ];
+  const COL = (k) => COLUNAS.find((c) => c.k === k);
+
+  /* Recorte vindo dos indicadores do topo: clicar no número filtra a lista por
+     ele. Sem isso o indicador só informa; com isso ele é o caminho mais curto
+     para o trabalho que ele aponta. */
+  const RECORTE = {
+    livres: ['Ninguém assumiu', (s) => !s.assumido && !concluida(s)],
+    fora: ['Fora do prazo', (s) => s.espera.fora && !concluida(s)],
+    paradas: ['Paradas', (s) => ['restricao', 'doc-vencido'].includes(s.estado)],
+    concluidas: ['Concluídas', (s) => concluida(s)],
+  };
+
+  const PADRAO = { pasta: 'todas', busca: '', recorte: null, ord: { k: 'chegada', dir: 'desc' } };
+  const st = { pasta: 'todas', vista: 'caixa', busca: '', recorte: null, ord: { k: 'chegada', dir: 'desc' } };
+
+  /* 7.2 — densidade, lembrada por usuário (aqui, no navegador). */
+  const CHAVE_DENS = 'rv3.densidade';
+  let densidade = 'confortavel';
+  try { densidade = localStorage.getItem(CHAVE_DENS) || 'confortavel'; } catch (e) { /* file:// sem storage */ }
+
+  /* 7.3 — filtros salvos. Três vêm prontos; o usuário salva e apaga os seus. */
+  const CHAVE_FX = 'rv3.filtros';
+  const FX_PRONTOS = [
+    { id: 'p1', nome: 'Fora do prazo e sem dono', pasta: 'livres', busca: '', recorte: 'fora', ord: { k: 'espera', dir: 'desc' } },
+    { id: 'p2', nome: 'Paradas', pasta: 'todas', busca: '', recorte: 'paradas', ord: { k: 'situacao', dir: 'asc' } },
+    { id: 'p3', nome: 'Shopee na fila', pasta: 'todas', busca: 'shopee', recorte: null, ord: { k: 'espera', dir: 'desc' } },
+  ];
+  let filtros = FX_PRONTOS.slice();
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_FX) || 'null');
+    if (Array.isArray(salvo)) filtros = salvo;
+  } catch (e) { /* ignora */ }
+  function gravarFiltros() { try { localStorage.setItem(CHAVE_FX, JSON.stringify(filtros)); } catch (e) { /* ignora */ } }
+
+  let tela = 'geral';
+  const el = document.getElementById('tela');
+
+  // =====================================================================
+  // Filtragem e ordenação
+  // =====================================================================
+  function base() {
+    return tela === 'geral' ? D.SOLICITACOES : D.SOLICITACOES.filter((s) => s.modulo === tela);
+  }
+  function casa(s, q) {
+    if (!q) return true;
+    return [s.id, s.condutor, s.proprietario, s.solicitante.email, s.tipo, ...s.placas, ...s.clientes]
+      .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+  }
+  function aplicar(lista, f) {
+    const q = String(f.busca || '').trim().toLowerCase();
+    const daPasta = (PASTAS.find((p) => p[0] === f.pasta) || PASTAS[0])[3];
+    const rec = f.recorte && RECORTE[f.recorte] ? RECORTE[f.recorte][1] : () => true;
+    const fora = lista.filter((s) => daPasta(s) && rec(s) && casa(s, q));
+    const c = COL(f.ord.k) || COL('chegada');
+    const sinal = f.ord.dir === 'asc' ? 1 : -1;
+    return fora.slice().sort((a, b) => {
+      const va = c.val(a), vb = c.val(b);
+      if (va < vb) return -1 * sinal;
+      if (va > vb) return 1 * sinal;
+      return b.ts - a.ts; // desempate estável: o mais recente primeiro
+    });
+  }
+  const mesmoFiltro = (f) => f.pasta === st.pasta && (f.busca || '') === st.busca
+    && (f.recorte || null) === st.recorte && f.ord.k === st.ord.k && f.ord.dir === st.ord.dir;
+
+  // =====================================================================
+  // Pedaços da tela
+  // =====================================================================
+  function cabecalho() {
+    const cel = (area) => {
+      const c = COLUNAS.find((x) => x.area === area);
+      if (!c) return '<span class="lx3-cab__vazio"></span>';
+      const ativa = st.ord.k === c.k;
+      const aria = ativa ? (st.ord.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+      const seta = ativa ? (st.ord.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more';
+      return `<button class="lx3-ord${c.dir ? ' lx3-ord--dir' : ''}" type="button" data-ord="${c.k}" aria-sort="${aria}"
+        title="Ordenar por ${c.rot}">${esc(c.rot)}${ic(seta)}</button>`;
+    };
+    return `<div class="lx3-cab">
+      <span></span>${cel('quem')}${cel('veic')}${cel('cli')}${cel('pre')}${cel('esp')}${cel('sit')}
+      <span class="lx3-cab__vazio"></span>
+    </div>`;
+  }
+
+  function linha(s) {
+    const para = ['restricao', 'doc-vencido'].includes(s.estado);
+    /* No compacto o detalhe sai da linha, mas não some: fica no title e na janela. */
+    const resumo = `${s.condutor || 'Veículo ' + s.placas[0]} · ${s.id} · de ${primeiro(s.solicitante.nome)} (${s.solicitante.email})`
+      + (s.proprietario ? ` · proprietário ${s.proprietario}` : '')
+      + (s.assumido ? ` · com ${primeiro(s.assumido)}` : ' · ninguém assumiu');
+    return `<li class="lx-linha ${s.lida ? '' : 'lx-linha--nova'} ${para ? 'lx-linha--para' : ''}" tabindex="0" title="${esc(resumo)}">
+      <span class="lx-linha__faixa" aria-hidden="true"></span>
+      <div class="lx-linha__quem">
+        <div class="lx-linha__nome">${s.lida ? '' : '<span class="ponto" title="Não lida"></span>'}${esc(s.condutor || 'Veículo ' + s.placas[0])}</div>
+        <div class="lx-linha__meta">
+          <span class="num">${esc(s.id)}</span>
+          <span>${esc(D.MODULOS[s.modulo].rotulo)}</span>
+          <span>${esc(s.tipo)}</span>
+          <span class="origem-chip">${ic(s.origem === 'forms' ? 'description' : 'edit_note')}${s.origem === 'forms' ? 'Forms' : 'Portal'}</span>
+        </div>
+        <div class="lx-linha__de">de ${esc(primeiro(s.solicitante.nome))} · ${esc(s.solicitante.email)}</div>
+      </div>
+      <div class="lx-linha__veic">
+        ${s.placas.length ? s.placas.map((p) => `<span class="lx-placa">${esc(p)}</span>`).join(' + ') : '<span style="color:var(--text-secondary)">sem veículo</span>'}
+        <small>${esc(s.proprietario || '—')}</small>
+      </div>
+      <div class="lx-linha__cli">
+        ${s.clientes.map(cli).join('')}
+        ${grsDe(s).map((g) => `<span class="gr-chip" title="Gerenciadora que recebe a pesquisa">${ic('verified_user')}${esc(g)}</span>`).join('')}
+      </div>
+      <div class="lx-linha__pre">${pre(s)}</div>
+      <div class="lx-linha__esp">
+        <span class="espera-v2 ${s.espera.fora ? 'espera-v2--fora' : ''}">${esc(s.espera.rotulo)}</span>
+        <small class="espera-v2__apoio">${s.espera.fora ? 'fora do prazo' : 'prazo ' + esc(s.espera.previsto)}</small>
+        <small class="prio-v2 prio-v2--${s.prioridade}">${{ alta: 'Alta', media: 'Média', normal: 'Normal' }[s.prioridade]}</small>
+      </div>
+      <div class="lx-linha__sit">
+        ${selo(s.estado)}
+        <small>${s.assumido ? 'com ' + esc(primeiro(s.assumido)) : 'ninguém assumiu'}</small>
+      </div>
+      <div class="lx-linha__acoes">
+        ${s.assumido ? '' : '<button class="lx-btn lx-btn--pri lx-btn--p" type="button">' + ic('person') + 'Assumir</button>'}
+        <button class="lx-btn lx-btn--p" type="button">${ic('visibility')}Abrir</button>
+      </div>
+    </li>`;
+  }
+
+  function tabela(lista) {
+    const th = (k, rot) => {
+      const c = COL(k); const ativa = st.ord.k === k;
+      const seta = ativa ? (st.ord.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more';
+      return `<th aria-sort="${ativa ? (st.ord.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+        <button class="lx3-ord" type="button" data-ord="${k}" title="Ordenar por ${rot}">${rot}${ic(seta)}</button></th>`;
+    };
+    return `<table class="lx-tabela">
+      <thead><tr>${th('chegada', 'Data')}${th('quem', 'Solicitação')}<th>Tipo</th>${th('veiculo', 'Veículo')}${th('clientes', 'Clientes')}${th('pre', 'Pré-análise')}${th('espera', 'Espera')}${th('situacao', 'Situação')}<th>Atendimento</th></tr></thead>
+      <tbody>${lista.map((s) => `<tr>
+        <td class="num">${esc(s.data)}</td>
+        <td><strong>${esc(s.condutor || 'Veículo ' + s.placas[0])}</strong><br><small style="color:var(--text-secondary)">${esc(s.id)} · ${esc(s.solicitante.email)}</small></td>
+        <td>${esc(s.tipo)}</td>
+        <td>${s.placas.map((p) => `<span class="lx-placa">${esc(p)}</span>`).join(' + ') || '—'}</td>
+        <td><div class="lx-linha__cli">${s.clientes.map(cli).join('')}</div></td>
+        <td>${pre(s)}</td>
+        <td class="num">${esc(s.espera.rotulo)}</td>
+        <td>${selo(s.estado, 'p')}</td>
+        <td>${s.assumido ? esc(primeiro(s.assumido)) : '<span style="color:var(--text-secondary)">ninguém</span>'}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  }
+
+  function barraFiltros(b) {
+    const chips = filtros.map((f) => {
+      const n = aplicar(b, f).length;
+      return `<span class="fx-chip ${mesmoFiltro(f) ? 'fx-chip--ativo' : ''}">
+        <button class="fx-chip__usar" type="button" data-fx="${esc(f.id)}">${ic('bookmark')}${esc(f.nome)}<span class="fx-chip__n">${n}</span></button>
+        <button class="fx-chip__x" type="button" data-fx-x="${esc(f.id)}" title="Apagar ${esc(f.nome)}" aria-label="Apagar ${esc(f.nome)}">${ic('close')}</button>
+      </span>`;
+    }).join('');
+    return `<div class="fx-barra">
+      <span class="fx-rot">${ic('bookmarks')}Buscas salvas${etq('7.3')}</span>
+      ${chips || '<span class="fx-vazio">Nenhuma ainda. Monte pasta, busca e ordem e clique em Salvar esta busca.</span>'}
+      <button class="lx-btn fx-salvar" type="button" id="fx-salvar">${ic('bookmark_add')}Salvar esta busca</button>
+    </div>`;
+  }
+
+  function kpi(rec, icone, extra, valor, apoio) {
+    const ativo = st.recorte === rec;
+    return `<button class="lx-kpi lx-kpi--clic ${extra}" type="button" data-rec="${rec}" aria-pressed="${ativo}"
+      title="${ativo ? 'Tirar este recorte da lista' : 'Mostrar só estas na lista'}">
+      <span class="lx-kpi__rot">${ic(icone)}${esc(RECORTE[rec][0])}${rec === 'livres' ? etq('7.4') : ''}</span>
+      <span class="lx-kpi__val">${valor}</span>
+      <span class="lx-kpi__apoio">${esc(apoio)}</span>
+    </button>`;
+  }
+
+  function desenhar() {
+    const b = base();
+    const lista = aplicar(b, st);
+    const param = b.filter((s) => ['restricao', 'doc-vencido'].includes(s.estado)).length;
+    const fora = b.filter((s) => s.espera.fora && !concluida(s)).length;
+    const livres = b.filter((s) => !s.assumido && !concluida(s)).length;
+
+    el.className = 'lx' + (densidade === 'compacto' ? ' lx--compacto' : '');
+
+    el.innerHTML = `
+      <div class="proto-pilha">
+        <div class="lx-kpis">
+          ${kpi('livres', 'person_add', '', livres, b.filter((s) => !s.lida).length + ' ainda não abertas')}
+          ${kpi('fora', 'schedule', 'lx-kpi--acao', fora, 'previsão: 60 min + 10 por placa')}
+          ${kpi('paradas', 'block', 'lx-kpi--para', param, 'restrição ou documento vencido')}
+          ${kpi('concluidas', 'check_circle', '', b.filter(concluida).length, 'últimos 7 dias')}
+        </div>
+
+        ${barraFiltros(b)}
+
+        <div class="lx-pastas" role="tablist">
+          ${PASTAS.map(([k, r, i, f]) => `<button class="lx-pasta" role="tab" data-pasta="${k}" aria-selected="${st.pasta === k}">${ic(i)}${r}<span class="lx-pasta__n">${b.filter(f).length}</span></button>`).join('')}
+        </div>
+
+        <div class="lx-barra">
+          <div class="lx-busca">${ic('search')}<label class="sr-only" for="lx-q">Buscar nesta lista</label>
+            <input id="lx-q" type="search" placeholder="Buscar nesta lista" value="${esc(st.busca)}"></div>
+          <div class="lx-barra__dir">
+            <label class="sr-only" for="lx-ord">Ordenar por</label>
+            <select class="lx-btn" id="lx-ord" title="Ordenar por">
+              ${COLUNAS.map((c) => `<option value="${c.k}" ${st.ord.k === c.k ? 'selected' : ''}>Ordenar por ${esc(c.rot)}</option>`).join('')}
+            </select>
+            <button class="lx-btn" type="button" id="lx-dir" title="Inverter a ordem">${ic(st.ord.dir === 'asc' ? 'arrow_upward' : 'arrow_downward')}${st.ord.dir === 'asc' ? 'Crescente' : 'Decrescente'}</button>${etq('7.1')}
+
+            <div class="lx-seg lx3-dens" role="group" aria-label="Densidade da lista">
+              <button type="button" data-dens="confortavel" aria-pressed="${densidade === 'confortavel'}" title="Confortável">${ic('density_medium')}Confortável</button>
+              <button type="button" data-dens="compacto" aria-pressed="${densidade === 'compacto'}" title="Compacto">${ic('density_small')}Compacto</button>
+            </div>${etq('7.2')}
+
+            <div class="lx-seg" role="group" aria-label="Formato da lista">
+              <button type="button" data-vista="caixa" aria-pressed="${st.vista === 'caixa'}">${ic('inbox')}Caixa</button>
+              <button type="button" data-vista="tabela" aria-pressed="${st.vista === 'tabela'}">${ic('table_rows')}Tabela</button>
+            </div>
+            <button class="lx-btn lx-btn--pri" type="button">${ic('bolt')}Pegar a próxima</button>
+          </div>
+        </div>
+
+        ${lista.length
+          ? (st.vista === 'caixa'
+            ? cabecalho() + `<ul class="lx-lista" role="list">${lista.map(linha).join('')}</ul>`
+            : tabela(lista))
+          : `<div class="lx-kpi" style="text-align:center;padding:30px"><span class="lx-kpi__rot" style="justify-content:center">${ic('inbox')}Nada aqui</span><span class="lx-kpi__apoio">Troque de pasta, tire o recorte do topo ou limpe a busca.</span></div>`}
+
+        <p class="v3-nota">${ic('info')}<span>
+          <strong>${lista.length}</strong> de ${b.length} ${b.length === 1 ? 'solicitação' : 'solicitações'} ·
+          ${st.recorte ? 'recorte <strong>' + esc(RECORTE[st.recorte][0]) + '</strong> · ' : ''}
+          ordenado por <strong>${esc((COL(st.ord.k) || {}).rot)}</strong> ${st.ord.dir === 'asc' ? '(crescente)' : '(decrescente)'} ·
+          densidade <strong>${densidade === 'compacto' ? 'compacta' : 'confortável'}</strong>.
+          No compacto a linha encolhe, mas nada é descartado: o que sai da tela fica no title da linha, no modo
+          confortável e na janela de atendimento.
+        </span></p>
+      </div>`;
+
+    document.getElementById('nota').innerHTML =
+      'Mesma tela da V2. O que mudou: indicador do topo que filtra, cabeçalho de coluna que ordena, '
+      + 'escolha de densidade e buscas salvas — densidade e buscas lembradas por usuário.';
+
+    ligar();
+  }
+
+  // =====================================================================
+  // Eventos
+  // =====================================================================
+  function ordenarPor(k) {
+    const c = COL(k); if (!c) return;
+    if (st.ord.k === k) st.ord.dir = st.ord.dir === 'asc' ? 'desc' : 'asc';
+    else st.ord = { k: k, dir: c.ini };
+    desenhar();
+  }
+
+  function ligar() {
+    el.querySelectorAll('[data-pasta]').forEach((b) => b.addEventListener('click', () => { st.pasta = b.dataset.pasta; desenhar(); }));
+    el.querySelectorAll('.lx-seg [data-vista]').forEach((b) => b.addEventListener('click', () => { st.vista = b.dataset.vista; desenhar(); }));
+    el.querySelectorAll('[data-ord]').forEach((b) => b.addEventListener('click', () => ordenarPor(b.dataset.ord)));
+    el.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => {
+      st.recorte = st.recorte === b.dataset.rec ? null : b.dataset.rec;
+      desenhar();
+    }));
+
+    el.querySelectorAll('[data-dens]').forEach((b) => b.addEventListener('click', () => {
+      densidade = b.dataset.dens;
+      try { localStorage.setItem(CHAVE_DENS, densidade); } catch (e) { /* ignora */ }
+      desenhar();
+    }));
+
+    const sel = el.querySelector('#lx-ord');
+    if (sel) sel.addEventListener('change', () => { const c = COL(sel.value); st.ord = { k: sel.value, dir: c.ini }; desenhar(); });
+    const dir = el.querySelector('#lx-dir');
+    if (dir) dir.addEventListener('click', () => { st.ord.dir = st.ord.dir === 'asc' ? 'desc' : 'asc'; desenhar(); });
+
+    el.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => {
+      const f = filtros.find((x) => x.id === b.dataset.fx); if (!f) return;
+      if (mesmoFiltro(f)) { st.pasta = PADRAO.pasta; st.busca = PADRAO.busca; st.recorte = PADRAO.recorte; st.ord = { k: PADRAO.ord.k, dir: PADRAO.ord.dir }; }
+      else { st.pasta = f.pasta; st.busca = f.busca || ''; st.recorte = f.recorte || null; st.ord = { k: f.ord.k, dir: f.ord.dir }; }
+      desenhar();
+    }));
+    el.querySelectorAll('[data-fx-x]').forEach((b) => b.addEventListener('click', () => {
+      const f = filtros.find((x) => x.id === b.dataset.fxX); if (!f) return;
+      if (!window.confirm('Apagar a busca salva "' + f.nome + '"?')) return;
+      filtros = filtros.filter((x) => x.id !== f.id); gravarFiltros(); desenhar();
+    }));
+
+    const salvar = el.querySelector('#fx-salvar');
+    if (salvar) salvar.addEventListener('click', () => {
+      const pasta = (PASTAS.find((p) => p[0] === st.pasta) || PASTAS[0])[1];
+      const sugestao = [pasta, st.recorte && RECORTE[st.recorte][0], st.busca && '"' + st.busca + '"', 'por ' + (COL(st.ord.k) || {}).rot].filter(Boolean).join(' · ');
+      const nome = window.prompt('Nome da busca salva:', sugestao);
+      if (!nome) return;
+      filtros = filtros.concat([{ id: 'u' + Date.now(), nome: nome.slice(0, 60), pasta: st.pasta, busca: st.busca, recorte: st.recorte, ord: { k: st.ord.k, dir: st.ord.dir } }]);
+      gravarFiltros(); desenhar();
+    });
+
+    const q = el.querySelector('#lx-q');
+    if (q) q.addEventListener('input', () => {
+      st.busca = q.value; const pos = q.selectionStart; desenhar();
+      const novo = el.querySelector('#lx-q'); if (novo) { novo.focus(); novo.setSelectionRange(pos, pos); }
+    });
+  }
+
+  document.querySelectorAll('[data-tela]').forEach((b) => b.addEventListener('click', () => {
+    tela = b.dataset.tela;
+    document.querySelectorAll('[data-tela]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    st.pasta = 'todas'; st.busca = ''; st.recorte = null;
+    desenhar();
+  }));
+
+  const btnEtq = document.getElementById('btn-etiquetas');
+  btnEtq.addEventListener('click', () => {
+    const off = document.body.classList.toggle('sem-etiquetas');
+    btnEtq.setAttribute('aria-pressed', String(!off));
+  });
+
+  desenhar();
+})();
+</script>
+</body>
+</html>

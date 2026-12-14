@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refino visual V2 — Caixa de entrada e caixas dos formulários</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<!-- As folhas REAIS do sistema: o "antes" é a tela de hoje, não um desenho. -->
+<link rel="stylesheet" href="../../../../public/css/base.css">
+<link rel="stylesheet" href="../../../../public/css/paginas.css">
+<link rel="stylesheet" href="../../../../public/css/acompanhamento.css">
+<link rel="stylesheet" href="estados.css">
+<link rel="stylesheet" href="lista.css">
+</head>
+<body class="proto">
+
+<header class="proto-topo">
+  <div>
+    <h1>Caixa de entrada e caixas dos formulários — rodada V2</h1>
+    <p>Protótipo estático. Nada grava, consulta banco ou chama API.</p>
+  </div>
+  <div class="proto-abas">
+    <button class="lx-aba" type="button" data-tela="geral" aria-pressed="true">Caixa geral</button>
+    <button class="lx-aba" type="button" data-tela="terceiro" aria-pressed="false">Terceiro</button>
+    <button class="lx-aba" type="button" data-tela="agregado" aria-pressed="false">Agregado</button>
+    <button class="lx-aba" type="button" data-tela="candidato" aria-pressed="false">Candidato</button>
+    <span style="width:14px"></span>
+    <button class="lx-aba" type="button" data-vista="antes" aria-pressed="false">Antes</button>
+    <button class="lx-aba" type="button" data-vista="depois" aria-pressed="false">Depois</button>
+    <button class="lx-aba" type="button" data-vista="ambos" aria-pressed="true">Os dois</button>
+    <button class="lx-aba" type="button" id="btn-etiquetas" aria-pressed="true">Etiquetas</button>
+  </div>
+</header>
+
+<p class="proto-aviso">
+  <span class="material-symbols-rounded">info</span>
+  Dados fictícios de exemplo, CPF mascarado. Os números entre colchetes são para você comentar pelo número.
+</p>
+
+<div class="proto-grade" id="grade">
+  <section class="proto-painel" id="painel-antes">
+    <h2><span class="marca marca--antes">Antes</span> <span id="tit-antes"></span></h2>
+    <div class="proto-palco"><div id="antes"></div></div>
+    <p class="proto-nota" id="nota-antes"></p>
+  </section>
+
+  <section class="proto-painel" id="painel-depois">
+    <h2><span class="marca marca--depois">Depois</span> proposta desta rodada</h2>
+    <div class="proto-palco"><div class="lx" id="depois"></div></div>
+    <p class="proto-nota" id="nota-depois"></p>
+  </section>
+</div>
+
+<script src="dados-exemplo.js"></script>
+<script>
+(function () {
+  'use strict';
+  const D = window.EX2;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ic = (n) => `<span class="material-symbols-rounded">${n}</span>`;
+  const etq = (n) => `<span class="etq">${n}</span>`;
+
+  /* Cor por cliente: a mesma tabela de public/js/app.js. */
+  const CLIENTE_COR = { 'MERCADO LIVRE': '#c98a00', SHOPEE: '#ee4d2d', AMAZON: '#146eb4', JOMED: '#005a9e' };
+  const PALETA = ['#005a9e', '#c98a00', '#ee4d2d', '#7b2ff7', '#1f8a4c', '#0e7490', '#9d174d'];
+  function corCliente(nome) {
+    const k = String(nome || '').toUpperCase();
+    if (CLIENTE_COR[k]) return CLIENTE_COR[k];
+    let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return PALETA[h % PALETA.length];
+  }
+
+  /* A linguagem de estados — um lugar só. Ver docs/refino-visual/padroes-estados.md */
+  const ESTADO = {
+    aprovado: ['check_circle', 'Aprovado'],
+    parcial: ['rule', 'Aprovado em parte'],
+    reprovado: ['cancel', 'Reprovado'],
+    analise: ['hourglass_empty', 'Em análise'],
+    pendente: ['schedule', 'Pendente'],
+    'aguardando-doc': ['attach_file', 'Aguardando documentação'],
+    'doc-vencido': ['event_busy', 'Documento vencido'],
+    'sem-pesquisa': ['help', 'Pesquisa não realizada'],
+    restricao: ['block', 'Pesquisa com restrição'],
+  };
+  function selo(k, tam) {
+    const e = ESTADO[k]; if (!e) return '';
+    return `<span class="est est--${k}${tam ? ' est--' + tam : ''}">${ic(e[0])}${e[1]}</span>`;
+  }
+
+  const PRE_ROTULO = ['Blacklist', 'Documentos', 'CPF / placa', 'Pesquisa'];
+  const PRE_ICONE = { ok: 'check', atencao: 'warning', impede: 'error', sem: 'help' };
+  const PRE_CLASSE = { ok: 'ok', atencao: 'atencao', impede: 'impede', sem: '' };
+  function pre(s) {
+    return `<span class="pre" role="img" aria-label="Pré-análise: ${s.pre.map((v, i) => PRE_ROTULO[i] + ' ' + v).join(', ')}">`
+      + s.pre.map((v, i) => `<span class="pre__i ${PRE_CLASSE[v] ? 'pre__i--' + PRE_CLASSE[v] : ''}" title="${PRE_ROTULO[i]}: ${v === 'sem' ? 'sem dado' : v}">${ic(PRE_ICONE[v])}</span>`).join('')
+      + '</span>';
+  }
+
+  const cli = (n) => `<span class="cliente-chip-v2" style="--chip:${corCliente(n)}">${esc(n)}</span>`;
+  const grsDe = (s) => [...new Set(s.clientes.map((c) => (D.GR[c] || {}).sigla).filter(Boolean))];
+  const primeiro = (n) => String(n || '').replace(' (exemplo)', '').split(/\s+/).slice(0, 2).join(' ');
+
+  // =====================================================================
+  // ANTES — a tela de hoje (views/responsavel.html e views/modulo-painel.html)
+  // =====================================================================
+  const BADGE_HOJE = {
+    aprovado: '<span class="badge is-success">Aprovado</span>',
+    parcial: '<span class="badge is-parcial">Aprovado em parte</span>',
+    reprovado: '<span class="badge is-danger">Reprovado</span>',
+    analise: '<span class="badge is-warning">Em análise</span>',
+    pendente: '<span class="badge is-warning">Pendente</span>',
+    'aguardando-doc': '<span class="badge is-warning">Em análise</span>',
+    'doc-vencido': '<span class="badge is-warning">Em análise</span>',
+    restricao: '<span class="badge is-warning">Em análise</span>',
+  };
+
+  function antes(lista, modulo) {
+    const linhas = lista.map((s) => {
+      const itens = [['Motorista', s.condutor], ['Placa', s.placas[0]], ['Carreta', s.placas[1]], ['Proprietário', s.proprietario]].filter(([, v]) => v);
+      const resumo = itens.length
+        ? '<div class="sol-resumo">' + itens.map(([r, v]) => `<span class="sol-item"><span class="sol-rot">${r}</span>${esc(v)}</span>`).join('') + '</div>'
+        : '';
+      const anexo = s.docs[0]
+        ? `<span class="anexo-portal" title="Enviados pelo portal"><span class="material-symbols-rounded">cloud_done</span>${s.docs[0]} no portal</span>`
+        : '<span style="color:var(--text-secondary)">—</span>';
+      const atend = s.assumido
+        ? `<div class="at-cel"><span class="at-badge"><span class="material-symbols-rounded">headset_mic</span>Em atendimento</span><span class="at-linha"><strong>${esc(primeiro(s.assumido))}</strong></span></div>`
+        : '<span class="at-livre">livre</span>';
+      return `<tr class="linha-clic">
+        <td class="col-sel"><input type="checkbox"></td>
+        <td>${s.prioridade !== 'normal' ? '<span class="prio-bolinha" title="' + s.prioridade + '">●</span> ' : ''}${esc(s.data)}</td>
+        <td><div class="sol-cel"><span class="sol-email">${esc(s.solicitante.email)}</span>${resumo}</div></td>
+        <td><span class="etiq-pesquisa${/Renov/.test(s.tipo) ? ' etiq-pesquisa--renovacao' : ''}">${esc(s.tipo)}</span></td>
+        <td><div class="cliente-chips">${s.clientes.map((c) => `<span class="cliente-chip" style="--chip:${corCliente(c)}">${esc(c)}</span>`).join('')}</div></td>
+        <td>${anexo}</td>
+        <td>${atend}</td>
+        <td>${BADGE_HOJE[s.estado] || ''}</td>
+        <td><div style="display:flex;gap:6px"><button class="btn-acao" title="Ver"><span class="material-symbols-rounded">visibility</span></button></div></td>
+      </tr>`;
+    }).join('');
+
+    return `
+      <section class="card card--hero">
+        <h2>${modulo ? 'Painel de aprovação · ' + D.MODULOS[modulo].rotulo : 'Painel de aprovação'}</h2>
+        <p>Aqui você revisa as solicitações recebidas, consulta as respostas e os anexos, e define se cada cadastro é aprovado ou reprovado.</p>
+      </section>
+      <div class="kpi-grid">
+        ${[['inbox', 'Total', lista.length], ['schedule', 'Pendentes', lista.filter((s) => !['aprovado', 'reprovado', 'parcial'].includes(s.estado)).length],
+           ['check_circle', 'Aprovadas', lista.filter((s) => s.estado === 'aprovado').length],
+           ['cancel', 'Reprovadas', lista.filter((s) => s.estado === 'reprovado').length],
+           ['rule', 'Parciais', lista.filter((s) => s.estado === 'parcial').length]]
+          .map(([i, r, v]) => `<div class="kpi"><div class="kpi-label">${ic(i)} ${r}</div><div class="kpi-value">${v}</div></div>`).join('')}
+      </div>
+      <section class="card">
+        <div class="card-header">
+          <h3>${ic('list_alt')} Solicitações recebidas</h3>
+          <div class="acoes-painel">
+            <button class="btn btn--secundario btn-exportar" disabled>${ic('folder_zip')} Exportar documentos</button>
+            <button class="badge is-info" style="border:none">${ic('sort')} Ordenar por prioridade</button>
+            <button class="badge is-info" style="border:none">${ic('refresh')} Atualizar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th class="col-sel"><input type="checkbox"></th><th>Data</th><th>Solicitante</th><th>Tipo</th>
+              <th>Assunto</th><th>Anexo</th><th>Atendimento</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody>${linhas}</tbody>
+          </table>
+        </div>
+      </section>`;
+  }
+
+  // =====================================================================
+  // DEPOIS — a proposta
+  // =====================================================================
+  const PASTAS = [
+    ['todas', 'Todas', 'inbox', () => true],
+    ['nao_lidas', 'Não lidas', 'mark_email_unread', (s) => !s.lida],
+    ['livres', 'Ninguém assumiu', 'person_add', (s) => !s.assumido && !['aprovado', 'reprovado', 'parcial'].includes(s.estado)],
+    ['minhas', 'Comigo', 'person', (s) => s.assumido === 'Marina Analista (exemplo)'],
+    ['concluidas', 'Concluídas', 'check_circle', (s) => ['aprovado', 'reprovado', 'parcial'].includes(s.estado)],
+  ];
+  const st = { pasta: 'todas', vista: 'caixa', busca: '' };
+
+  function linha(s) {
+    const para = ['restricao', 'doc-vencido'].includes(s.estado);
+    return `<li class="lx-linha ${s.lida ? '' : 'lx-linha--nova'} ${para ? 'lx-linha--para' : ''}" tabindex="0">
+      <span class="lx-linha__faixa" aria-hidden="true"></span>
+      <div class="lx-linha__quem">
+        <div class="lx-linha__nome">${s.lida ? '' : '<span class="ponto" title="Não lida"></span>'}${esc(s.condutor || 'Veículo ' + s.placas[0])}</div>
+        <div class="lx-linha__meta">
+          <span class="num">${esc(s.id)}</span>
+          <span>${esc(D.MODULOS[s.modulo].rotulo)}</span>
+          <span>${esc(s.tipo)}</span>
+          <span class="origem-chip">${ic(s.origem === 'forms' ? 'description' : 'edit_note')}${s.origem === 'forms' ? 'Forms' : 'Portal'}</span>
+        </div>
+        <div class="lx-linha__de">de ${esc(primeiro(s.solicitante.nome))} · ${esc(s.solicitante.email)}</div>
+      </div>
+      <div class="lx-linha__veic">
+        ${s.placas.length ? s.placas.map((p) => `<span class="lx-placa">${esc(p)}</span>`).join(' + ') : '<span style="color:var(--text-secondary)">sem veículo</span>'}
+        <small>${esc(s.proprietario || '—')}</small>
+      </div>
+      <div class="lx-linha__cli">
+        ${s.clientes.map(cli).join('')}
+        ${grsDe(s).map((g) => `<span class="gr-chip" title="Gerenciadora que recebe a pesquisa">${ic('verified_user')}${esc(g)}</span>`).join('')}
+      </div>
+      <div class="lx-linha__pre">${pre(s)}</div>
+      <div class="lx-linha__esp">
+        <span class="espera-v2 ${s.espera.fora ? 'espera-v2--fora' : ''}">${esc(s.espera.rotulo)}</span>
+        <small class="espera-v2__apoio">${s.espera.fora ? 'fora do prazo' : 'prazo ' + esc(s.espera.previsto)}</small>
+        <small class="prio-v2 prio-v2--${s.prioridade}">${{ alta: 'Alta', media: 'Média', normal: 'Normal' }[s.prioridade]}</small>
+      </div>
+      <div class="lx-linha__sit">
+        ${selo(s.estado)}
+        <small>${s.assumido ? 'com ' + esc(primeiro(s.assumido)) : 'ninguém assumiu'}</small>
+      </div>
+      <div class="lx-linha__acoes">
+        ${s.assumido ? '' : '<button class="lx-btn lx-btn--pri lx-btn--p" type="button">' + ic('person') + 'Assumir</button>'}
+        <button class="lx-btn lx-btn--p" type="button">${ic('visibility')}Abrir</button>
+      </div>
+    </li>`;
+  }
+
+  function tabela(lista) {
+    return `<table class="lx-tabela">
+      <thead><tr><th>Data</th><th>Solicitação</th><th>Tipo</th><th>Veículo</th><th>Clientes</th><th>Pré-análise</th><th>Espera</th><th>Situação</th><th>Atendimento</th></tr></thead>
+      <tbody>${lista.map((s) => `<tr>
+        <td class="num">${esc(s.data)}</td>
+        <td><strong>${esc(s.condutor || 'Veículo ' + s.placas[0])}</strong><br><small style="color:var(--text-secondary)">${esc(s.id)} · ${esc(s.solicitante.email)}</small></td>
+        <td>${esc(s.tipo)}</td>
+        <td>${s.placas.map((p) => `<span class="lx-placa">${esc(p)}</span>`).join(' + ') || '—'}</td>
+        <td><div class="lx-linha__cli">${s.clientes.map(cli).join('')}</div></td>
+        <td>${pre(s)}</td>
+        <td class="num">${esc(s.espera.rotulo)}</td>
+        <td>${selo(s.estado, 'p')}</td>
+        <td>${s.assumido ? esc(primeiro(s.assumido)) : '<span style="color:var(--text-secondary)">ninguém</span>'}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  }
+
+  function depois(base, modulo) {
+    const q = st.busca.trim().toLowerCase();
+    const casa = (s) => !q || [s.id, s.condutor, s.proprietario, ...s.placas, s.solicitante.email]
+      .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+    const daPasta = PASTAS.find((p) => p[0] === st.pasta)[3];
+    const lista = base.filter((s) => daPasta(s) && casa(s));
+
+    const param = base.filter((s) => ['restricao', 'doc-vencido'].includes(s.estado)).length;
+    const fora = base.filter((s) => s.espera.fora && !['aprovado', 'reprovado', 'parcial'].includes(s.estado)).length;
+    const livres = base.filter((s) => !s.assumido && !['aprovado', 'reprovado', 'parcial'].includes(s.estado)).length;
+
+    return `
+      <div class="proto-pilha">
+        <div class="lx-kpis">
+          <div class="lx-kpi"><span class="lx-kpi__rot">${ic('person_add')}Ninguém assumiu${etq(modulo ? '6.1' : '5.1')}</span><span class="lx-kpi__val">${livres}</span><span class="lx-kpi__apoio">${base.filter((s) => !s.lida).length} ainda não abertas</span></div>
+          <div class="lx-kpi lx-kpi--acao"><span class="lx-kpi__rot">${ic('schedule')}Fora do prazo</span><span class="lx-kpi__val">${fora}</span><span class="lx-kpi__apoio">previsão: 60 min + 10 por placa</span></div>
+          <div class="lx-kpi lx-kpi--para"><span class="lx-kpi__rot">${ic('block')}Paradas</span><span class="lx-kpi__val">${param}</span><span class="lx-kpi__apoio">restrição ou documento vencido</span></div>
+          <div class="lx-kpi"><span class="lx-kpi__rot">${ic('check_circle')}Concluídas</span><span class="lx-kpi__val">${base.filter((s) => ['aprovado', 'reprovado', 'parcial'].includes(s.estado)).length}</span><span class="lx-kpi__apoio">últimos 7 dias</span></div>
+        </div>
+
+        <div class="lx-pastas" role="tablist">
+          ${PASTAS.map(([k, r, i, f]) => `<button class="lx-pasta" role="tab" data-pasta="${k}" aria-selected="${st.pasta === k}">${ic(i)}${r}${k === 'todas' ? etq(modulo ? '6.2' : '5.2') : ''}<span class="lx-pasta__n">${base.filter(f).length}</span></button>`).join('')}
+        </div>
+
+        <div class="lx-barra">
+          <div class="lx-busca">${ic('search')}<label class="sr-only" for="lx-q">Buscar nesta lista</label>
+            <input id="lx-q" type="search" placeholder="Buscar nesta lista" value="${esc(st.busca)}"></div>${etq(modulo ? '6.3' : '5.3')}
+          <div class="lx-barra__dir">
+            <div class="lx-seg" role="group" aria-label="Formato da lista">
+              <button type="button" data-vista="caixa" aria-pressed="${st.vista === 'caixa'}">${ic('inbox')}Caixa</button>
+              <button type="button" data-vista="tabela" aria-pressed="${st.vista === 'tabela'}">${ic('table_rows')}Tabela</button>
+            </div>${etq(modulo ? '6.4' : '5.4')}
+            <button class="lx-btn" type="button">${ic('folder_zip')}Exportar</button>
+            <button class="lx-btn lx-btn--pri" type="button">${ic('bolt')}Pegar a próxima</button>${etq(modulo ? '6.5' : '5.5')}
+          </div>
+        </div>
+
+        ${lista.length
+          ? (st.vista === 'caixa' ? `<ul class="lx-lista" role="list">${lista.map(linha).join('')}</ul>` : tabela(lista))
+          : `<div class="lx-kpi" style="text-align:center;padding:30px"><span class="lx-kpi__rot" style="justify-content:center">${ic('inbox')}Nada nesta pasta</span><span class="lx-kpi__apoio">Troque de pasta ou limpe a busca.</span></div>`}
+      </div>`;
+  }
+
+  // =====================================================================
+  // Controles
+  // =====================================================================
+  let tela = 'geral';
+  const elAntes = document.getElementById('antes');
+  const elDepois = document.getElementById('depois');
+
+  function base() {
+    return tela === 'geral' ? D.SOLICITACOES : D.SOLICITACOES.filter((s) => s.modulo === tela);
+  }
+
+  function desenhar() {
+    const modulo = tela === 'geral' ? null : tela;
+    const b = base();
+    document.getElementById('tit-antes').textContent = modulo
+      ? 'como é hoje (views/modulo-painel.html)'
+      : 'como é hoje (views/responsavel.html)';
+    document.getElementById('nota-antes').innerHTML = modulo
+      ? 'Tela genérica dos módulos: mesmas colunas do Terceiro, escritas noutro arquivo. Sem marca de não lida, sem pré-análise, sem gerenciadora.'
+      : 'Nove colunas, uma linha por cadastro. O que impede o avanço só aparece dentro da janela.';
+    document.getElementById('nota-depois').innerHTML = 'Mesmas informações, hierarquia nova. A alternância <strong>Caixa / Tabela</strong> fica preservada.';
+    elAntes.innerHTML = antes(b, modulo);
+    elDepois.innerHTML = depois(b, modulo);
+
+    elDepois.querySelectorAll('[data-pasta]').forEach((btn) => btn.addEventListener('click', () => { st.pasta = btn.dataset.pasta; desenhar(); }));
+    elDepois.querySelectorAll('.lx-seg [data-vista]').forEach((btn) => btn.addEventListener('click', () => { st.vista = btn.dataset.vista; desenhar(); }));
+    const q = elDepois.querySelector('#lx-q');
+    if (q) q.addEventListener('input', () => {
+      st.busca = q.value; const pos = q.selectionStart; desenhar();
+      const novo = elDepois.querySelector('#lx-q'); if (novo) { novo.focus(); novo.setSelectionRange(pos, pos); }
+    });
+  }
+
+  document.querySelectorAll('[data-tela]').forEach((b) => b.addEventListener('click', () => {
+    tela = b.dataset.tela;
+    document.querySelectorAll('[data-tela]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    st.pasta = 'todas'; st.busca = '';
+    desenhar();
+  }));
+
+  const pAntes = document.getElementById('painel-antes');
+  const pDepois = document.getElementById('painel-depois');
+  document.querySelectorAll('.proto-abas [data-vista]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.vista;
+    document.querySelectorAll('.proto-abas [data-vista]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    pAntes.hidden = v === 'depois';
+    pDepois.hidden = v === 'antes';
+  }));
+
+  const btnEtq = document.getElementById('btn-etiquetas');
+  btnEtq.addEventListener('click', () => {
+    const off = document.body.classList.toggle('sem-etiquetas');
+    btnEtq.setAttribute('aria-pressed', String(!off));
+  });
+
+  desenhar();
+})();
+</script>
+</body>
+</html>

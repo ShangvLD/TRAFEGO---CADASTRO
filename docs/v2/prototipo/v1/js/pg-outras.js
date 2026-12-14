@@ -1,0 +1,55 @@
+/* ============================================================================
+   Páginas de apoio: Minhas solicitações (visão do solicitante) e as telas que
+   já existem e só ganham a casca nova na fase 1.
+   ========================================================================== */
+
+(function () {
+  const C = window.CV2;
+  const D = window.DADOS;
+  const { esc } = C;
+
+  function falta(s) {
+    const sit = C.situacaoDe(s);
+    if (s.correcao) return 'Sua correção: ' + s.correcao;
+    if (sit === 'em_analise') return 'Alguém do Tráfego assumir o atendimento';
+    if (sit === 'aguardando_rdo') return 'Resultado da pesquisa RDO';
+    if (sit === 'pendente_shopee') return 'Retorno da Shopee (espera externa de até 24 h)';
+    if (sit === 'pendente_amazon') return 'Retorno da Amazon (espera externa de até 24 h)';
+    if (sit === 'em_andamento') return 'Decisão de: ' + s.clientes.filter((c) => !s.decisoes[c]).join(', ');
+    return null;
+  }
+
+  window.PAGINAS.minhas = (el, _p, app) => {
+    const minhas = D.SOLICITACOES.filter((s) => s.solicitante.nome === app.usuario.nome || (app.papel !== 'solicitante' && s.solicitante.nome.startsWith('Carla')));
+    el.innerHTML = `
+      <div class="alerta alerta--info">${ic('info')}<div><strong>Visão de quem enviou ${C.etq('6.1')}</strong>Em que etapa está, o que falta e os pedidos de correção do Tráfego. ${app.papel !== 'solicitante' ? 'Como você não é solicitante, o exemplo mostra as de Carla Operações (exemplo).' : ''}</div></div>
+      <div class="fila" role="list">${minhas.map((s) => {
+        const f = falta(s);
+        return `<div class="cartao" role="listitem" style="display:grid;gap:10px">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:1.05rem">${esc(C.tituloSol(s))}</b><span class="mudo num">${esc(s.id)} · ${esc(C.rotuloTipo(s))}</span><span style="margin-left:auto">${C.chipSituacao(s)}</span></div>
+          ${f ? `<div class="alerta alerta--${s.correcao ? 'warn' : 'info'}">${ic(s.correcao ? 'undo' : 'hourglass')}<div><strong>${s.correcao ? 'O Tráfego pediu uma correção' : 'Falta'}</strong>${esc(f)}</div>${s.correcao ? `<button class="btn btn--pri" style="margin-left:auto" data-resp="${s.id}">${ic('upload')}Enviar correção</button>` : ''}</div>` : `<div class="mudo">Concluída em ${C.fmtData(s.historico[s.historico.length - 1].em, true)}.</div>`}
+          <div class="chips">${s.clientes.map((c) => { const d = s.decisoes[c]; return C.chip(d ? (d.status === 'aprovado' ? 'ok' : 'err') : 'neu', c + (d ? ': ' + d.status : '')); }).join('')}</div>
+        </div>`;
+      }).join('') || C.estado('vazio', 'Nenhuma solicitação enviada', 'Use “Nova solicitação” para cadastrar um motorista, veículo ou carreta.', '<a class="btn btn--pri" href="#/nova">Nova solicitação</a>')}</div>`;
+    C.$$('[data-resp]', el).forEach((b) => b.addEventListener('click', () => {
+      const s = D.SOLICITACOES.find((x) => x.id === b.dataset.resp);
+      s.historico.push({ em: new Date(D.HOJE.getTime()).toISOString(), por: app.usuario.nome, acao: 'Enviou a correção pedida' });
+      s.correcao = null;
+      C.toast('Correção enviada. A solicitação volta para a análise.', 'send');
+      window.PAGINAS.minhas(el, _p, app);
+    }));
+  };
+
+  const EXISTENTES = {
+    nova: ['views/cadastro.html e views/modulo-formulario.html', 'O formulário nativo continua igual; na fase 1 ganha só a casca (menu lateral, tokens, fonte local).'],
+    blacklist: ['views/blacklist.html', 'Mantida como está; ganha a casca. Ver S33 (blacklist também por CPF do condutor e placa).'],
+    relatorios: ['views/relatorios.html', 'Mantida; sai do menu da conta e entra no menu lateral. Os KPIs corrigidos (S8) valem aqui também.'],
+    usuarios: ['views/admin-usuarios.html', 'Mantida; ganha a casca.'],
+    formulario: ['views/admin-formulario.html', 'Mantida; ganha a casca. É onde se configuram documentos, validade e escopo.'],
+  };
+  Object.entries(EXISTENTES).forEach(([id, [arq, txt]]) => {
+    window.PAGINAS[id] = (el) => {
+      el.innerHTML = `<div class="cartao">${C.estado('existente', 'Tela existente: fora do protótipo', txt, `<code class="mudo">${esc(arq)}</code>`)}</div>`;
+    };
+  });
+})();

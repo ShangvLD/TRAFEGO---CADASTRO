@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-menu="expandido">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro · Protótipo visual V1</title>
+  <!-- Protótipo ESTÁTICO. Sem CDN, sem servidor do sistema, sem banco.
+       Todos os dados são fictícios e marcados como exemplo. -->
+  <link rel="stylesheet" href="fontes/inter.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/sistema.css">
+</head>
+<body>
+  <a class="sr" href="#conteudo">Pular para o conteúdo</a>
+  <div class="casca">
+    <aside class="menu" id="menu"></aside>
+    <div class="principal">
+      <header class="topo" id="topo"></header>
+      <div class="conteudo">
+        <div class="faixa-prototipo" role="note">
+          <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>
+          <span><b>Protótipo visual V1</b> — dados fictícios de exemplo; nada é gravado e nenhum servidor é consultado.
+            Os números entre colchetes, como <b>[4.3]</b>, são etiquetas: cite o número no seu retorno.</span>
+        </div>
+        <main id="conteudo" tabindex="-1"></main>
+      </div>
+    </div>
+  </div>
+  <div class="fundo" id="menu-fundo" hidden style="z-index:91"></div>
+
+  <script src="js/icones.js"></script>
+  <script src="js/dados.js"></script>
+  <script src="js/nucleo.js"></script>
+  <script src="js/pecas.js"></script>
+  <script src="js/pg-acompanhamento.js"></script>
+  <script src="js/pg-formulario.js"></script>
+  <script src="js/pg-outras.js"></script>
+  <script src="js/pg-guia.js"></script>
+</body>
+</html>
