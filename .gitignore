@@ -32,3 +32,6 @@ data/
 *.db
 *.db-shm
 *.db-wal
+
+# Cache da integracao BRK (contem CPF de motorista — dado pessoal)
+API_Brk/cache/
