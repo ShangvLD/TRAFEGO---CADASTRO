@@ -298,6 +298,15 @@ button.kpi[aria-pressed="true"] { border-color: var(--c-primary); box-shadow: in
 .ficha dt { color: var(--c-muted); }
 .ficha dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .ficha dd.diverge { color: var(--c-err-tx); }
+/* Condutor: espaço reservado para o rosto (foto obrigatória no formulário). */
+.ficha-cond { display: flex; gap: 12px; align-items: flex-start; }
+.ficha-cond dl { flex: 1; min-width: 0; margin: 0; }
+.rosto { flex: none; width: 60px; height: 76px; border-radius: 8px;
+  border: 1px dashed var(--c-border); background: var(--c-surface2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; color: var(--c-muted); }
+.rosto .ic { width: 26px; height: 26px; }
+.rosto span { font-size: .66rem; }
 
 /* Checklist de documentos com visualização ao lado */
 .docs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -330,7 +339,7 @@ button.kpi[aria-pressed="true"] { border-color: var(--c-primary); box-shadow: in
 .cli__botoes { display: flex; gap: 6px; }
 .cli__botoes .btn { flex: 1; min-height: 34px; padding: 0 8px; font-size: .85rem; }
 
-/* Linha do tempo */
+/* Etapa (linha vertical de marcos) */
 .tempo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .tempo li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; position: relative; padding-bottom: 14px; }
 .tempo li::before { content: ""; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: var(--c-track); }

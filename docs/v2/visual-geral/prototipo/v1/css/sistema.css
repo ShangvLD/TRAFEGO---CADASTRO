@@ -38,13 +38,44 @@
 .pcab__conta { margin-left: auto; font-size: .88rem; color: var(--c-muted); }
 .btn--pequeno { min-height: 30px; padding: 0 10px; font-size: .85rem; }
 @media (pointer: coarse) { .btn--pequeno { min-height: 36px; } }
+#btn-periodo { gap: 7px; }
+#btn-periodo .ic:last-child { width: 16px; height: 16px; opacity: .6; }
+
+/* ------------------------------------------------------------------ */
+/* Calendário de período (seleção de intervalo)                        */
+/* ------------------------------------------------------------------ */
+.calp { position: absolute; z-index: 60; width: 302px; background: var(--c-surface);
+  border: 1px solid var(--c-border); border-radius: 14px; box-shadow: var(--s-pop);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.calp__rapidos { display: flex; gap: 6px; flex-wrap: wrap; }
+.calp__cab { display: flex; align-items: center; justify-content: space-between; }
+.calp__mes { font-size: .98rem; font-weight: 700; text-transform: capitalize; }
+.calp__nav { display: flex; gap: 4px; }
+.calp__sem { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+  font-size: .72rem; color: var(--c-muted); text-align: center; text-transform: capitalize; }
+.calp__dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.calp__d { height: 34px; border: 0; background: none; border-radius: 8px;
+  font: inherit; font-size: .9rem; color: var(--c-text); cursor: pointer; }
+.calp__d:hover { background: var(--c-surface2); }
+.calp__d--hoje { font-weight: 700; box-shadow: inset 0 0 0 1px var(--c-border); }
+.calp__d--range { background: var(--c-primary-soft); border-radius: 0; }
+.calp__d--sel { background: var(--c-primary); color: #fff; font-weight: 700; }
+.calp__dica { font-size: .82rem; color: var(--c-muted); margin: 0; }
+.calp__pe { display: flex; justify-content: space-between; gap: 8px; }
 
 /* ------------------------------------------------------------------ */
 /* Grades por faixa de largura (medida do CONTEÚDO, como a PaginaV2)   */
 /* ------------------------------------------------------------------ */
 .grade-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+/* Cartões de cada grade com a MESMA altura por linha: sem faixa branca sob o
+   cartão mais curto. O conteúdo encosta no topo; o rodapé preenche. */
+.g2 > .cartao, .g3 > .cartao { display: flex; flex-direction: column; }
+.g2 > .cartao > .nota:last-child, .g3 > .cartao > .nota:last-child { margin-top: auto; padding-top: 12px; }
+/* Pilha do miolo e bloco de gráficos ocultável, com o mesmo ritmo vertical. */
+#ac-corpo { display: flex; flex-direction: column; gap: 16px; }
+.graficos { display: flex; flex-direction: column; gap: 16px; }
 .conteudo[data-faixa="4"] .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .conteudo[data-faixa="3"] .grade-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .conteudo[data-faixa="3"] .g2, .conteudo[data-faixa="3"] .g3 { grid-template-columns: minmax(0, 1fr); }

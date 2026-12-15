@@ -66,6 +66,124 @@
     return { de: C.diaIso(new Date(d1 - dur)), ate: C.diaIso(new Date(d1 - 86400000)) };
   }
 
+  /* ---- Rótulo do período e visibilidade dos gráficos --------------------- */
+  function rotuloPeriodo() {
+    if (F.atalho === 'personalizado') {
+      const f = (d) => (d ? d.split('-').reverse().slice(0, 2).join('/') : '…');
+      return f(F.de) + ' – ' + f(F.ate);
+    }
+    const a = ATALHOS.find((x) => x.id === F.atalho);
+    if (!a) return '30 dias';
+    if (a.id === 'hoje') return 'Hoje';
+    if (a.id === 'mes') return 'Este mês';
+    return 'Últimos ' + a.rotulo;
+  }
+  const graficosOcultos = () => C.PREF.ler('acomp-graficos', 'mostra') === 'oculta';
+
+  /* ---- Calendário de período (seletor único, no lugar dos chips) ---------
+     Aplica o padrão do calendário anexado: navegação de mês, cabeçalho
+     seg–dom, seleção de intervalo por "clique no início e no fim" e atalhos
+     rápidos. Tematizado nos tokens claros do protótipo.                     */
+  const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const SEM = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+
+  function abrirCalendario(ancora, app) {
+    const aberto = document.querySelector('.calp');
+    if (aberto) { aberto._fechar(); return; }
+
+    const intv = intervalo();
+    let selDe = intv.de ? new Date(intv.de + 'T00:00:00') : null;
+    let selAte = intv.ate ? new Date(intv.ate + 'T00:00:00') : null;
+    const ref = selAte || D.HOJE;
+    let vis = new Date(ref.getFullYear(), ref.getMonth(), 1);
+
+    const pop = document.createElement('div');
+    pop.className = 'calp';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Período de carregamento');
+    document.body.appendChild(pop);
+
+    function fechar() {
+      pop.remove();
+      document.removeEventListener('click', fora, true);
+      document.removeEventListener('keydown', tecla, true);
+    }
+    pop._fechar = fechar;
+    function fora(e) { if (!pop.contains(e.target) && !ancora.contains(e.target)) fechar(); }
+    function tecla(e) { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } }
+
+    function aplicarRapido(id) { F.atalho = id; F.pagina = 1; fechar(); desenhar(app); }
+    function aplicarRange() {
+      if (!selDe) return;
+      const a = selDe, b = selAte || selDe;
+      F.atalho = 'personalizado';
+      F.de = C.diaIso(a <= b ? a : b);
+      F.ate = C.diaIso(a <= b ? b : a);
+      F.pagina = 1; fechar(); desenhar(app);
+    }
+
+    function pintar() {
+      const y = vis.getFullYear(), m = vis.getMonth();
+      const nDias = new Date(y, m + 1, 0).getDate();
+      const brancos = (new Date(y, m, 1).getDay() + 6) % 7;
+      const hojeIso = C.diaIso(D.HOJE);
+      const deIso = selDe && C.diaIso(selDe), ateIso = selAte && C.diaIso(selAte);
+
+      let dias = '';
+      for (let i = 0; i < brancos; i++) dias += '<span></span>';
+      for (let d = 1; d <= nDias; d++) {
+        const iso = C.diaIso(new Date(y, m, d));
+        const cls = ['calp__d'];
+        if (iso === deIso || iso === ateIso) cls.push('calp__d--sel');
+        else if (deIso && ateIso && iso > deIso && iso < ateIso) cls.push('calp__d--range');
+        if (iso === hojeIso) cls.push('calp__d--hoje');
+        dias += `<button type="button" class="${cls.join(' ')}" data-d="${iso}">${d}</button>`;
+      }
+
+      pop.innerHTML = `
+        <div class="calp__rapidos">
+          ${ATALHOS.map((a) => `<button type="button" class="chipf" data-rapido="${a.id}" aria-pressed="${F.atalho === a.id}">${esc(a.rotulo)}</button>`).join('')}
+        </div>
+        <div class="calp__cab">
+          <strong class="calp__mes">${MES_NOME[m]} ${y}</strong>
+          <div class="calp__nav">
+            <button type="button" class="btn btn--icone btn--fantasma" data-mes="-1" aria-label="Mês anterior">${ic('chevron_left')}</button>
+            <button type="button" class="btn btn--icone btn--fantasma" data-mes="1" aria-label="Próximo mês">${ic('chevron_right')}</button>
+          </div>
+        </div>
+        <div class="calp__sem">${SEM.map((s) => `<span>${s}</span>`).join('')}</div>
+        <div class="calp__dias">${dias}</div>
+        <p class="calp__dica">${selDe && !selAte ? 'Agora clique no fim do intervalo.' : 'Clique no início e no fim.'}</p>
+        <div class="calp__pe">
+          <button type="button" class="btn btn--fantasma btn--pequeno" data-cal-limpar>Limpar</button>
+          <button type="button" class="btn btn--pri btn--pequeno" data-cal-aplicar ${selDe ? '' : 'disabled'}>Aplicar intervalo</button>
+        </div>`;
+
+      pop.querySelectorAll('[data-rapido]').forEach((b) => b.addEventListener('click', () => aplicarRapido(b.dataset.rapido)));
+      pop.querySelectorAll('[data-mes]').forEach((b) => b.addEventListener('click', () => { vis = new Date(y, m + Number(b.dataset.mes), 1); pintar(); }));
+      pop.querySelectorAll('.calp__d').forEach((b) => b.addEventListener('click', () => {
+        const data = new Date(b.dataset.d + 'T00:00:00');
+        if (!selDe || selAte) { selDe = data; selAte = null; }
+        else if (data < selDe) { selAte = selDe; selDe = data; }
+        else { selAte = data; }
+        pintar();
+      }));
+      pop.querySelector('[data-cal-limpar]').addEventListener('click', () => { selDe = null; selAte = null; pintar(); });
+      pop.querySelector('[data-cal-aplicar]').addEventListener('click', aplicarRange);
+    }
+
+    pintar();
+
+    const r = ancora.getBoundingClientRect();
+    pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth - pop.offsetWidth - 12)) + 'px';
+    setTimeout(() => {
+      document.addEventListener('click', fora, true);
+      document.addEventListener('keydown', tecla, true);
+    }, 0);
+  }
+
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 
   /** O escopo que este papel pode ver — espelho de src/papeis.js. */
@@ -186,11 +304,11 @@
             · dados de ${D.HOJE.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
         </div>
         ${seletor}
-        <div class="pcab__per" role="group" aria-label="Período">
-          ${ATALHOS.map((a) => `<button class="chipf" data-atalho="${a.id}" aria-pressed="${F.atalho === a.id}">${esc(a.rotulo)}</button>`).join('')}
-          <button class="chipf" data-atalho="personalizado" aria-pressed="${F.atalho === 'personalizado'}">${ic('calendar')}Personalizado</button>
+        <div class="pcab__per">
+          <button class="btn" id="btn-periodo" aria-haspopup="dialog">${ic('calendar')}<span>${esc(rotuloPeriodo())}</span>${ic('arrow_down')}</button>
         </div>
         <div class="pcab__acoes">
+          <button class="btn" id="btn-graficos" aria-pressed="${graficosOcultos()}">${ic('visibility')}${graficosOcultos() ? 'Mostrar gráficos' : 'Ocultar gráficos'}</button>
           <button class="btn" id="btn-filtros">${ic('filter_list')}Filtros${ativos().length > 1 ? `<span class="selo num">${ativos().length - 1}</span>` : ''}</button>
           <button class="btn" id="btn-atualizar">${ic('refresh')}Atualizar</button>
           <button class="btn btn--pri" id="btn-exportar">${ic('download')}Exportar para Excel</button>
@@ -207,10 +325,12 @@
   function corpo(lista, doPeriodo, anterior) {
     return [
       indicadores(lista, anterior),
+      `<div class="graficos"${graficosOcultos() ? ' hidden' : ''}>`,
       situacoes(lista),
       tempos(lista),
       paradas(lista),
       comparativos(lista),
+      `</div>`,
       tabela(lista),
     ].join('');
   }
@@ -528,7 +648,6 @@
     const re = () => desenhar(app);
 
     $$('[data-atalho]').forEach((b) => b.addEventListener('click', () => {
-      if (b.dataset.atalho === 'personalizado') return abrirFiltros(app, true);
       F.atalho = b.dataset.atalho; F.pagina = 1; re();
     }));
 
@@ -559,6 +678,10 @@
     const bl = $('#btn-limpar'); if (bl) bl.addEventListener('click', limpar);
     const bl2 = $('#btn-limpar2'); if (bl2) bl2.addEventListener('click', limpar);
 
+    const bp = $('#btn-periodo'); if (bp) bp.addEventListener('click', () => abrirCalendario(bp, app));
+    const bg = $('#btn-graficos'); if (bg) bg.addEventListener('click', () => {
+      C.PREF.gravar('acomp-graficos', graficosOcultos() ? 'mostra' : 'oculta'); re();
+    });
     const bf = $('#btn-filtros'); if (bf) bf.addEventListener('click', () => abrirFiltros(app));
     const ba = $('#btn-atualizar'); if (ba) ba.addEventListener('click', () => {
       // No sistema real isto refaz o fetch. Aqui mostra o estado "carregando".
@@ -601,17 +724,13 @@
   }
 
   /* ---- Gaveta de filtros -------------------------------------------------- */
-  function abrirFiltros(app, focoData) {
-    const intv = intervalo();
+  function abrirFiltros(app) {
     C.gaveta({
       titulo: 'Filtros',
       sub: 'Os principais primeiro. Vazio significa "todos".',
       corpo: `
         <div class="secao-f"><h3>Principais</h3>
-          <div class="linha2">
-            <label class="campo"><span>De</span><input type="date" id="f-de" value="${intv.de || ''}"></label>
-            <label class="campo"><span>Até</span><input type="date" id="f-ate" value="${intv.ate || ''}"></label>
-          </div>
+          <p class="mudo" style="margin:-4px 0 4px">O período é escolhido no calendário, ao lado do título.</p>
           <label class="campo"><span>Motorista</span><input type="search" id="f-mot" value="${esc(F.motorista)}" placeholder="Nome do condutor"></label>
           <label class="campo"><span>Placa</span><input type="search" id="f-pla" value="${esc(F.placa)}" placeholder="ABC1D23"></label>
           <label class="campo"><span>Proprietário</span><input type="search" id="f-pro" value="${esc(F.proprietario)}" placeholder="Nome ou razão social"></label>
@@ -632,7 +751,6 @@
         </div>`,
       pe: `<button class="btn" data-acao="limpar">Limpar tudo</button><button class="btn btn--pri" data-acao="aplicar">Aplicar</button>`,
       aoAbrir: (g) => {
-        if (focoData) $('#f-de', g).focus();
         $$('[data-gf]', g).forEach((b) => b.addEventListener('click', () => {
           const on = b.getAttribute('aria-pressed') === 'true';
           b.setAttribute('aria-pressed', String(!on));
@@ -641,9 +759,6 @@
           const e = F.escopo; zerar(); F.escopo = e; C.fecharCamada(); desenhar(app);
         });
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
-          const de = $('#f-de', g).value, ate = $('#f-ate', g).value;
-          const pad = intervalo();
-          if (de !== pad.de || ate !== pad.ate) { F.atalho = 'personalizado'; F.de = de; F.ate = ate; }
           F.motorista = $('#f-mot', g).value.trim();
           F.placa = $('#f-pla', g).value.trim();
           F.proprietario = $('#f-pro', g).value.trim();
@@ -708,15 +823,18 @@
           <span class="chips">${C.chipsCliente(s.clientes)}</span>
           <span class="chip chip--contorno">${esc(s.prioridade.rotulo)}</span></div>
         <div class="fichas">
-          <div class="ficha"><h4>${ic('badge')}Condutor</h4><dl>
-            <dt>Nome</dt><dd>${esc(s.condutor)}</dd><dt>CPF</dt><dd>${esc(s.cpf)}</dd></dl></div>
+          <div class="ficha"><h4>${ic('badge')}Condutor</h4>
+            <div class="ficha-cond">
+              <div class="rosto" title="Foto do condutor — obrigatória no formulário">${ic('person')}<span>Foto</span></div>
+              <dl><dt>Nome</dt><dd>${esc(s.condutor)}</dd><dt>CPF</dt><dd>${esc(s.cpf)}</dd></dl>
+            </div></div>
           <div class="ficha"><h4>${ic('local_shipping')}Veículo</h4><dl>
             ${s.placas.length ? s.placas.map((p, i) => `<dt>${i ? 'Carreta' : 'Cavalo'}</dt><dd class="placa">${esc(p)}</dd>`).join('')
               : '<dt>Placas</dt><dd class="mudo">—</dd>'}</dl></div>
           <div class="ficha"><h4>${ic('business')}Proprietário</h4><dl>
             <dt>Nome</dt><dd>${esc(s.proprietario || '—')}</dd></dl></div>
         </div>
-        <h4 class="bloco-tit">${ic('history')}Linha do tempo</h4>
+        <h4 class="bloco-tit">${ic('history')}Etapa</h4>
         <ul class="tempo">${etapas.map((e) => `<li class="${e.erro ? 'erro' : e.q ? 'feito' : ''}">
           <span class="tempo__p">${ic(e.erro ? 'close' : e.q ? 'check' : 'schedule')}</span>
           <span><span class="tempo__t">${esc(e.r)}</span>
