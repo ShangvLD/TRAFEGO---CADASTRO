@@ -8,6 +8,9 @@
      POST /api/pesquisa-brk/consultar            corpo { "cpf", "forcar" }: motorista que
                                                 veio do Forms/Datapar (fora de
                                                 condutores). Só CPF da lista.
+     POST /api/pesquisa-brk/ficha                corpo { "cpf" }: a solicitação mais
+                                                nova do Forms (respostas e anexos)
+                                                para os cards da janela. Só lê.
      POST /api/pesquisa-brk/:condutorId/consultar
                                                 UMA consulta, com todas as
                                                 travas do serviço. Corpo opcional:
@@ -75,6 +78,17 @@ function criarRotas({ servico } = {}) {
     res.set('Cache-Control', 'no-store');
     if (resultado.ok) return res.json(resultado);
     return res.status(STATUS_POR_MOTIVO[resultado.motivo] || 502).json(resultado);
+  }));
+
+  // Os cards da janela de detalhe: a solicitação mais nova do Forms deste CPF.
+  // Não chama gerenciadora nenhuma; só lê o banco.
+  r.post('/ficha', wrap(async (req, res) => {
+    const cpf = String((req.body && req.body.cpf) || '').replace(/\D/g, '');
+    if (cpf.length !== 11) return res.status(400).json({ ok: false, erro: 'CPF inválido.' });
+    const resultado = await sv.fichaDoForms(cpf);
+    res.set('Cache-Control', 'no-store');
+    if (resultado.ok) return res.json(resultado);
+    return res.status(STATUS_POR_MOTIVO[resultado.motivo] || 500).json(resultado);
   }));
 
   r.post('/:condutorId/consultar', wrap(async (req, res) => {

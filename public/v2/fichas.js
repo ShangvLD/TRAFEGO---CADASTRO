@@ -73,7 +73,9 @@
     if (!d.url) {
       return `<div class="ac-doc ac-doc--fora">${ic('error')}<span><b>${nome}</b><small>${esc(d.indisponivel || 'Indisponível')}</small></span></div>`;
     }
-    const visual = ehImagem(d.nome_arquivo || d.url)
+    // Anexo do Forms mora no SharePoint: a imagem só abre logado no M365, então
+    // a miniatura viria em branco. Fica o ícone; o link abre o arquivo.
+    const visual = d.origem !== 'forms' && ehImagem(d.nome_arquivo || d.url)
       ? `<span class="ac-doc__thumb"><img src="${esc(d.url)}" alt="" loading="lazy" onerror="this.remove()"></span>`
       : `<span class="ac-doc__ic">${ic('description')}</span>`;
     const apoio = d.origem === 'forms'
@@ -91,8 +93,14 @@
     'PLACA CARRETA': 'Placa', 'PLACA DA CARRETA': 'Placa', 'PROPRIETÁRIO': 'Nome do proprietário',
     'CONTATO PROP': 'Contato', 'PIS PROPRIETÁRIO': 'PIS', 'RASTREADOR ID': 'ID do rastreador',
   };
+  // Certificados de curso (Direção Defensiva/Segura, evitar acidentes, MOPP,
+  // SEST SENAT...) têm card próprio, "Cursos" (pedido de 18/12/2026). Nomes
+  // reais do Forms: "certificado evitar acidentes", "COMO EVITAR ACEIDE",
+  // "emitircertificado", "Direção Defensiva - ...".
+  const RE_CURSO = /CERTIFICAD|CURSO|DIRE[CÇ][AÃ]O|DEFENSIV|SEST|SENAT|ACIDENTE|ACEIDE|EVITAR|MOPP|TREINAMENTO/;
   function grupoDoCampo(rot) {
     const r = rot.toUpperCase();
+    if (/CURSO|MOPP/.test(r)) return 'cursos';
     if (/PROPRIET|PAMBANK|\bPIS\b|CONTATO PROP/.test(r)) return 'proprietario';
     if (/CARRETA/.test(r)) return 'carreta';
     if (/CAVALO|\bTAG\b|RASTREADOR|CHASSI|RENAVAM|^PLACA/.test(r)) return 'cavalo';
@@ -103,8 +111,9 @@
     const t = String(d.tipo || d.nome_original || '').toUpperCase();
     if (/CARRETA/.test(t)) return 'carreta';
     if (/CRLV|CAVALO|VE[IÍ]CULO|ANTT|RNTRC|\bTAG\b/.test(t)) return 'cavalo';
+    if (RE_CURSO.test(t)) return 'cursos';
     if (/PROPRIET|CONTRATO SOCIAL|CNPJ|PAMBANK/.test(t)) return 'proprietario';
-    if (/CNH|CONDUTOR|MOTORISTA|RESID|CURSO|DIRE[CÇ][AÃ]O|SEST|SENAT|ACIDENTE|FOTO|MOPP/.test(t)) return 'condutor';
+    if (/CNH|CONDUTOR|MOTORISTA|RESID|ENDERE[CÇ]O|FOTO|SELFIE/.test(t)) return 'condutor';
     return null;
   }
   function rotuloDoCampo(rot, val) {
@@ -113,12 +122,30 @@
     return NOME_BONITO[r] || rot;
   }
 
-  /** A foto do condutor: um anexo de imagem com "foto/condutor/motorista" no nome ou no tipo. */
+  /**
+   * A foto do condutor segurando a CNH. No portal: um anexo de imagem com
+   * "foto/selfie/condutor/motorista" no nome ou no tipo (aparece na janela).
+   * No Forms: a resposta "Foto do condutor com CNH" chega como "SELFIE ..." ou
+   * "Foto ..." — mora no SharePoint, então vira um link que abre no M365.
+   */
   function acharFoto(docs) {
-    const imgs = docs.filter((d) => d.url && ehImagem(d.nome_arquivo || d.url));
-    return imgs.find((d) => /FOTO/i.test(d.tipo || ''))
-      || imgs.find((d) => /condutor|motorista|foto/i.test(String(d.nome_original || d.nome_arquivo || '')))
+    const imgs = docs.filter((d) => d.url && d.origem !== 'forms' && ehImagem(d.nome_arquivo || d.url));
+    return imgs.find((d) => /FOTO|SELFIE/i.test(d.tipo || ''))
+      || imgs.find((d) => /condutor|motorista|foto|selfie/i.test(String(d.nome_original || d.nome_arquivo || '')))
+      || docs.find((d) => d.url && d.origem === 'forms' && /^\s*(selfie|foto)\b/i.test(String(d.nome_original || d.nome_arquivo || '')))
       || null;
+  }
+  function fotoDoCondutor(foto, carregando) {
+    if (foto && foto.origem === 'forms') {
+      return `<a class="foto-cnh foto-cnh--vazia foto-cnh--link" href="${esc(foto.url)}" target="_blank" rel="noopener"
+        title="Abrir a foto do condutor com a CNH">${ic('person')}<span><b>Foto segurando a CNH</b>Microsoft Forms · abre no Microsoft 365</span>${ic('open_in_new')}</a>`;
+    }
+    if (foto) {
+      return `<a class="foto-cnh ac-foto" href="${esc(foto.url)}" target="_blank" rel="noopener" title="Abrir a foto do condutor"><img src="${esc(foto.url)}" alt="Foto do condutor" loading="lazy" onerror="this.parentNode.remove()"></a>`;
+    }
+    if (carregando) return '';
+    return `<div class="foto-cnh foto-cnh--vazia" role="img" aria-label="Foto segurando a CNH não anexada">
+      ${ic('person')}<span><b>Foto segurando a CNH</b>não anexada</span></div>`;
   }
 
   /**
@@ -131,8 +158,8 @@
   function fichas(listaCampos, docs, opts) {
     const o = opts || {};
     docs = docs || [];
-    const G = { condutor: [], cavalo: [], carreta: [], proprietario: [] };
-    const D2 = { condutor: [], cavalo: [], carreta: [], proprietario: [] };
+    const G = { condutor: [], cavalo: [], carreta: [], proprietario: [], cursos: [] };
+    const D2 = { condutor: [], cavalo: [], carreta: [], proprietario: [], cursos: [] };
     const outros = [];
     listaCampos.forEach((c) => { const g = grupoDoCampo(c[0]); (g ? G[g] : outros).push(c); });
     docs.forEach((d) => { const g = grupoDoDoc(d); if (g) D2[g].push(d); });
@@ -147,16 +174,20 @@
     const cards = [];
     const ficha = (icone, titulo, g, extra) => {
       if (!G[g].length && !D2[g].length && !extra) return;
-      cards.push(`<div class="ficha"><h4>${ic(icone)}${titulo}</h4>${extra || ''}
-        ${G[g].length ? dl(G[g]) : '<p class="mudo">Sem respostas nesta parte.</p>'}${anexos(D2[g].filter((d) => d !== foto))}</div>`);
+      // Cursos é feito de certificados: sem pergunta, não diz "sem respostas".
+      const corpo = G[g].length ? dl(G[g]) : g === 'cursos' ? '' : '<p class="mudo">Sem respostas nesta parte.</p>';
+      const docsDoCard = D2[g].filter((d) => d !== foto);
+      cards.push(`<div class="ficha ficha--${g}"><h4>${ic(icone)}${titulo}${g === 'cursos' && docsDoCard.length
+        ? `<span class="ficha__n">${docsDoCard.length} ${docsDoCard.length === 1 ? 'certificado' : 'certificados'}</span>` : ''}</h4>${extra || ''}
+        ${corpo}${anexos(docsDoCard)}</div>`);
     };
-    const fotoHtml = foto
-      ? `<a class="foto-cnh ac-foto" href="${esc(foto.url)}" target="_blank" rel="noopener" title="Abrir a foto do condutor"><img src="${esc(foto.url)}" alt="Foto do condutor" loading="lazy" onerror="this.parentNode.remove()"></a>`
-      : '';
-    ficha('badge', 'Condutor', 'condutor', fotoHtml);
+    // O espaço da foto só existe quando há card do Condutor (e não no meio do carregamento).
+    const temCondutor = G.condutor.length || D2.condutor.length;
+    ficha('badge', 'Condutor', 'condutor', temCondutor || foto ? fotoDoCondutor(foto, o.carregandoDocs) : '');
     ficha('local_shipping', 'Cavalo', 'cavalo');
     ficha('rv_hookup', 'Carreta', 'carreta');
     ficha('business', 'Proprietário', 'proprietario');
+    ficha('school', 'Cursos', 'cursos');
     const nota = o.carregandoDocs ? `<p class="nota">${ic('hourglass')} Carregando os documentos…</p>` : '';
     return { html: cards.length ? `<div class="fichas fichas--auto">${cards.join('')}</div>${nota}` : nota, outros };
   }

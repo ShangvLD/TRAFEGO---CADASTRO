@@ -407,8 +407,16 @@ function repositorioSql() {
         acompanhou o motorista: não existe coluna própria para isso. */
     async respostasDoForms() {
       const tabelas = require('./modulos').MODULOS.map((m) => m.tabela);
-      const sql = tabelas.map((t) => `SELECT id, criado_em, detalhes FROM ${t}`).join(' UNION ALL ');
+      const sql = tabelas.map((t) => `SELECT '${t}' AS tabela, id, criado_em, detalhes FROM ${t}`).join(' UNION ALL ');
       return db.prepare(`SELECT * FROM (${sql}) AS t ORDER BY criado_em DESC, id DESC`).all();
+    },
+    /** Anexos ({ nome, url }) de UMA resposta do Forms. A tabela vem da lista
+        fixa de módulos, nunca do pedido. */
+    async anexosDoForms(tabela, id) {
+      const ok = require('./modulos').MODULOS.some((m) => m.tabela === tabela);
+      if (!ok) return [];
+      const r = await db.prepare(`SELECT anexos FROM ${tabela} WHERE id = ?`).get(id);
+      try { const a = JSON.parse((r && r.anexos) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
     },
     /** Todas as respostas guardadas da BRK, para quem não está em condutores. */
     async pesquisasBrk() {
@@ -560,6 +568,34 @@ function criar(opts = {}) {
     }
     return consultar(cpf, opcoes);
   }
+  /**
+   * A solicitação MAIS NOVA do Forms deste CPF, para a janela de detalhe montar
+   * os cards (Condutor, Cavalo, Carreta, Proprietário, Cursos) e os documentos.
+   * Só respostas e anexos que o painel já mostra; CPF fora de log e de URL.
+   * @returns { ok, ficha: { detalhes, anexos, criado_em, solicitacoes } | null }
+   */
+  async function fichaDoForms(cpfBruto) {
+    const cpf = apenasDigitos(cpfBruto);
+    if (!cpfValido(cpf)) return { ok: false, motivo: 'cpf_invalido', erro: 'CPF inválido.' };
+    const respostas = typeof repo.respostasDoForms === 'function' ? await repo.respostasDoForms() : [];
+    const doCpf = respostas.filter((r) => {
+      const c = camposDoForms(r.detalhes);
+      return apenasDigitos(c['CPF'] || c['CPF DO CONDUTOR'] || '') === cpf;
+    });
+    if (!doCpf.length) return { ok: true, ficha: null };
+    const r = doCpf[0]; // já vem da mais nova para a mais antiga
+    const anexos = typeof repo.anexosDoForms === 'function' ? await repo.anexosDoForms(r.tabela, r.id) : [];
+    return {
+      ok: true,
+      ficha: {
+        detalhes: r.detalhes || '',
+        anexos: anexos.filter((a) => a && (a.nome || a.url)).map((a) => ({ nome: a.nome || null, url: a.url || null })),
+        criado_em: r.criado_em || null,
+        solicitacoes: doCpf.length,
+      },
+    };
+  }
+
   async function consultarPorCondutor(condutorId, opcoes) {
     const c = await repo.condutorPorId(condutorId);
     if (!c) return { ok: false, origem: 'erro', motivo: 'nao_encontrado', erro: 'Condutor não encontrado.' };
@@ -655,7 +691,7 @@ function criar(opts = {}) {
     return { itens, veiculos, resumo, situacoes: SITUACOES, ativa: ativa() };
   }
 
-  return { consultar, consultarPorCondutor, consultarDaLista, listar, ativa, _cfg: cfg };
+  return { consultar, consultarPorCondutor, consultarDaLista, fichaDoForms, listar, ativa, _cfg: cfg };
 }
 
 module.exports = {

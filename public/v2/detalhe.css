@@ -144,3 +144,11 @@
 .av .modal--larga .fichas.fichas--auto { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 /* CPF, telefone e placa não quebram no meio: o time copia esses números. */
 .av .ficha dd.num, .av .ficha dd.placa { overflow-wrap: normal; word-break: normal; white-space: nowrap; }
+
+/* Foto segurando a CNH que veio do Forms: mora no SharePoint, então é um link
+   (abre no Microsoft 365) com o mesmo formato do espaço reservado. */
+.av a.foto-cnh--link { cursor: pointer; border-style: solid; color: var(--c-text2); text-decoration: none; }
+.av a.foto-cnh--link > span { flex: 1; min-width: 0; }
+.av a.foto-cnh--link > .ic:last-child { width: 18px; height: 18px; color: var(--c-muted); }
+.av a.foto-cnh--link:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.av a.foto-cnh--link:hover b { color: var(--c-primary); }
