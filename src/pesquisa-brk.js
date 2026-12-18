@@ -237,14 +237,17 @@ function motoristasDoForms(respostas) {
    "15 - MOTORISTA AGREGADO", "19 - MOTORISTA FROTA", "52 - MOTORISTA FROTA -
    INTERNA | LEVE", "12 - MOTORISTA CANDIDATO EM AVALIAÇÃO"...); o "Tipo" só diz
    MOTORISTA / OUTROS CONDUTORES / FUNCIONÁRIO INTERNO. Só reconhece o que é
-   inequívoco; o resto (desligado, PX, manobrista...) fica sem vínculo e o texto
-   original aparece no detalhe — ninguém some da tela. */
+   inequívoco; o resto (PX, manobrista...) fica sem vínculo e o texto original
+   aparece no detalhe — ninguém some da tela.
+   "34 - MOTORISTA DESLIGADO" é a exceção: conta como TERCEIRO (decisão do
+   Victor, 18/12/2026) — está ATIVO no Datapar, sem vínculo de frota/agregado. */
 function vinculoDoDatapar(classificacao) {
   const t = String(classificacao || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   if (/AGREGAD/.test(t)) return 'agregado';
   if (/TERCEIR/.test(t)) return 'terceiro';
   if (/FROTA/.test(t)) return 'frota';
   if (/CANDIDATO/.test(t)) return 'candidato';
+  if (/DESLIG/.test(t)) return 'terceiro';
   return null;
 }
 
@@ -420,10 +423,12 @@ function repositorioSql() {
       ).get();
       if (!t) return [];
       return db.prepare(
-        // Só os ATIVOS (decisão de 18/12/2026): inativo e "AG. LIBERAÇÃO" ficam fora.
+        // ATIVO e "AG. LIBERAÇÃO" (decisão do Victor, 18/12/2026): os em
+        // liberação aparecem normalmente, respeitando o vínculo da
+        // classificação. Só os INATIVO ficam de fora.
         `SELECT cpf, nome, tipo, situacao, status_gr, classificacao, centro_custo, visto_em
            FROM motoristas_wr
-          WHERE upper(trim(situacao)) = 'ATIVO'`
+          WHERE upper(trim(situacao)) IN ('ATIVO', 'AG. LIBERAÇÃO')`
       ).all();
     },
     async condutorPorId(id) {
