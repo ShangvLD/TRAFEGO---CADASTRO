@@ -1,0 +1,55 @@
+/* ============================================================================
+   Acompanhamento real: o que o protótipo não tinha e o detalhe real precisa
+   (campos do cadastro, RDO, documentos, histórico). Tokens do visual V2;
+   tudo escopado em .av, como o resto do v2.css.
+   A janela de detalhe (medidas, documentos, fichas, histórico) mora em
+   public/v2/detalhe.css, que as telas de Solicitações também usam.
+   ========================================================================== */
+
+/* O contêiner da página: o .av herda o fundo da página do sistema. */
+.av#av-pagina { background: transparent; display: flex; flex-direction: column; gap: 16px; }
+
+.av .ac-rdo { border: 1px solid var(--c-border); border-left-width: 4px; border-radius: 10px; padding: 12px 14px; margin: 14px 0 6px; }
+.av .ac-rdo--ok { border-left-color: var(--c-ok); background: var(--c-ok-bg); }
+.av .ac-rdo--err { border-left-color: var(--c-err); background: var(--c-err-bg); }
+.av .ac-rdo .bloco-tit { margin-top: 0; }
+.av .ac-rdo p { margin: 4px 0; }
+
+.av .gr-st__t th small { display: block; color: var(--c-muted); font-weight: 400; font-size: .78rem; margin-top: 2px; }
+
+/* O teste prático usa a ficha do sistema (fora do .av); aqui só o resumo. */
+.av #bloco-teste { margin: 6px 0; }
+
+/* Largura da página: a mesma do Painel (regra em public/css/caixa.css, que
+   esta página não carrega). */
+.page-container--larga { max-width: min(1760px, 94vw); }
+
+/* As etiquetas [4.1] do protótipo servem para citar trecho na conversa: na tela real ficam escondidas.
+   (A regra do v2.css que as escondia perde para a de estilo que vem depois dela.) */
+.av .etq { display: none !important; }
+
+/* Faixas de largura do protótipo (.conteudo[data-faixa] em sistema.css): na tela real
+   quem recebe data-largura é o próprio #av-pagina.av, medido por public/v2/faixa.js. */
+.av[data-largura="4"] .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.av[data-largura="3"] .grade-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.av[data-largura="3"] .g2, .av[data-largura="3"] .g3 { grid-template-columns: minmax(0, 1fr); }
+.av[data-largura="2"] .grade-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.av[data-largura="2"] .g2, .av[data-largura="2"] .g3 { grid-template-columns: minmax(0, 1fr); }
+.av[data-largura="1"] .grade-kpis, .av[data-largura="1"] .g2, .av[data-largura="1"] .g3 { grid-template-columns: minmax(0, 1fr); }
+.av[data-largura="2"] .paradas__i, .av[data-largura="1"] .paradas__i {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-areas: "id nome t" "id sit sit" "id barra barra";
+  gap: 4px 10px; }
+.av[data-largura="2"] .paradas__id, .av[data-largura="1"] .paradas__id { grid-area: id; align-self: start; }
+.av[data-largura="2"] .paradas__nome, .av[data-largura="1"] .paradas__nome { grid-area: nome; }
+.av[data-largura="2"] .paradas__sit, .av[data-largura="1"] .paradas__sit { grid-area: sit; }
+.av[data-largura="2"] .paradas__barra, .av[data-largura="1"] .paradas__barra { grid-area: barra; }
+.av[data-largura="2"] .paradas__t, .av[data-largura="1"] .paradas__t { grid-area: t; }
+.av[data-largura="1"] .form-corpo, .av[data-largura="2"] .form-corpo { grid-template-columns: minmax(0, 1fr); }
+.av[data-largura="1"] .form-nav, .av[data-largura="2"] .form-nav { display: none; }
+.av[data-largura="1"] .form-pe .btn { flex: 1; }
+.av[data-largura="1"] .form-pe .btn:last-child { margin-left: 0; }
+.av[data-largura="1"] .antes-depois, .av[data-largura="2"] .antes-depois, .av[data-largura="3"] .antes-depois { grid-template-columns: minmax(0, 1fr); }
+
+#ac-fichas:empty { display: none; }
+#ac-fichas { margin-bottom: 4px; }

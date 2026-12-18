@@ -1,0 +1,36 @@
+/* ============================================================================
+   Pesquisa motorista: o pouco que a tela real precisa além do v2.css (que já
+   tem as peças pb-* do protótipo). Tudo escopado em .av.
+   ========================================================================== */
+
+/* O contêiner da página: o .av herda o fundo da página do sistema. */
+.av#av-pagina { background: transparent; display: flex; flex-direction: column; gap: 16px; }
+
+/* Lista de trabalho larga: a tabela "Todas" tem 11 colunas. */
+.page-container--larga { max-width: min(1760px, 94vw); }
+
+/* As etiquetas [9.1] do protótipo servem para citar trecho na conversa. */
+.av .etq { display: none !important; }
+
+/* A tabela "Todas" tem 11 colunas: no sistema real o texto sai maior que no
+   protótipo (a raiz aqui é 16px; lá, 14px), e ela passava da largura com
+   rolagem de lado. Um pouco mais compacta, cabe como no protótipo. */
+.av .pb-grade--todas { font-size: .9rem; }
+.av .pb-grade--todas td { padding: 10px 10px; }
+.av .pb-grade--todas .pb-fixa { min-width: 190px; }
+
+/* Linha clicável (abre o detalhe). */
+.av .pb-grade tbody tr { cursor: pointer; }
+
+/* Faixas de largura (public/v2/faixa.js mede o #av-pagina). */
+.av[data-largura="3"] .grade-kpis, .av[data-largura="2"] .grade-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.av[data-largura="1"] .grade-kpis { grid-template-columns: minmax(0, 1fr); }
+
+/* A janela de detalhe usa as medidas comuns de public/v2/detalhe.css. */
+
+/* Celular: os seletores do cabeçalho passavam da borda direita. Cada um ocupa
+   a linha inteira, com o rótulo à esquerda; o Exportar vai na linha de baixo. */
+.av[data-largura="1"] .pcab__acoes { margin-left: 0; width: 100%; }
+.av[data-largura="1"] .pb-ger { flex: 1 1 100%; min-width: 0; }
+.av[data-largura="1"] .pb-ger .pb-sel { flex: 1; min-width: 0; width: 100%; }
+.av[data-largura="1"] .pb-ger > span { min-width: 92px; }

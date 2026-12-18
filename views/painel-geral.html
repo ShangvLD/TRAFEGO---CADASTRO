@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Caixa de entrada geral — Tráfego | Jomed</title>
+    <title>Solicitações de cadastro — Tráfego | Jomed</title>
     <link rel="icon" type="image/png" href="/img/logo-jomed.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,12 +12,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
-    <link rel="stylesheet" href="/css/lateral.css">
+    <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
-    <link rel="stylesheet" href="/css/caixa.css">
+    <link rel="stylesheet" href="/css/caixa.css?v=20261218s">
+    <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
+    <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
 </head>
-<body class="has-header">
+<body class="has-header pele-v2">
 
     <header class="app-header">
         <div class="app-header__inner">
@@ -56,34 +58,34 @@
 
     <main class="page-container page-container--larga">
 
-        <section class="card card--hero">
-            <h2>Caixa de entrada geral</h2>
-            <p>Tudo o que chegou, de todos os formulários, numa fila só. Clique em um
-               cadastro para abri-lo no painel do módulo dele, que é onde se decide.</p>
+        <section class="pv-cab">
+            <div class="pv-cab__linha">
+                <div class="pv-cab__tit">
+                    <h2>Solicitações de cadastro</h2>
+                    <p>Analisar, pesquisar no RDO e decidir. Todos os formulários numa fila só.</p>
+                </div>
+                <div class="pv-cab__acoes">
+                    <span class="pv-fontes" id="fontes" title="Formulários somados nesta lista"></span>
+                    <button class="pv-btn-sec" id="btn-atualizar" type="button">
+                        <span class="material-symbols-rounded">refresh</span> Atualizar
+                    </button>
+                </div>
+            </div>
+            <div class="cx-modulos" id="filtro-modulo" role="group" aria-label="Formulário" hidden></div>
         </section>
 
         <div id="cx-topo"></div>
 
-        <section class="card">
-            <div class="card-header">
-                <h3><span class="material-symbols-rounded" style="color:var(--primary);vertical-align:-5px">inbox</span> Tudo o que chegou</h3>
-                <div class="acoes-painel">
-                    <span class="badge" id="fontes" title="Formulários somados nesta caixa"></span>
-                    <button class="badge is-info" id="btn-atualizar" type="button" style="border:none;cursor:pointer">
-                        <span class="material-symbols-rounded" style="font-size:16px">refresh</span> Atualizar
-                    </button>
-                </div>
-            </div>
-
+        <section class="pv-cartao">
             <div id="cx-raiz"></div>
         </section>
     </main>
 
     <script src="/js/app.js"></script>
-    <script src="/js/lateral.js"></script>
+    <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
     <script src="/js/atendimento.js"></script>
-    <script src="/js/caixa.js"></script>
+    <script src="/js/caixa.js?v=20261218t"></script>
     <script>
         /* ====================================================================
            CAIXA DE ENTRADA GERAL
@@ -113,6 +115,46 @@
         let anexos = {};                // por chave
         let meuId = null;
         let rotulos = {};               // slug -> rótulo curto
+
+        /* --------------------------------------------------------------------
+           FILTRO POR FORMULÁRIO (18/12/2026)
+
+           Substitui os três itens de menu "Painel Terceiro/Agregado/Candidato".
+           Só recorta a lista que JÁ veio do servidor: quem não tem um painel
+           não recebe aquele módulo e não vê o botão dele. Indicadores e pastas
+           passam a contar só o recorte, para os números fecharem com a lista.
+           A escolha fica guardada (e ?modulo=<slug> na URL também vale).
+           ------------------------------------------------------------------ */
+        const elModulo = document.getElementById('filtro-modulo');
+        const CHAVE_MODULO = 'acomp-modulo';
+        let filtroModulo = new URLSearchParams(location.search).get('modulo')
+            || localStorage.getItem(CHAVE_MODULO) || 'todos';
+        const recorte = () => filtroModulo === 'todos' ? lista : lista.filter((s) => s.cx_modulo === filtroModulo);
+
+        function desenharFiltroModulo() {
+            const slugs = Object.keys(rotulos);
+            if (slugs.length < 2) {           // um módulo só: nada a filtrar
+                elModulo.hidden = true;
+                filtroModulo = slugs[0] || 'todos';
+                return;
+            }
+            if (filtroModulo !== 'todos' && !rotulos[filtroModulo]) filtroModulo = 'todos';
+            const conta = (slug) => slug === 'todos' ? lista.length : lista.filter((s) => s.cx_modulo === slug).length;
+            const botao = (slug, rotulo) =>
+                '<button type="button" class="cx-modulo" data-modulo="' + esc(slug) + '" aria-pressed="' + (filtroModulo === slug) + '">'
+                + esc(rotulo) + ' <span class="cx-modulo__n">' + conta(slug) + '</span></button>';
+            elModulo.innerHTML = botao('todos', 'Todos') + slugs.map((s) => botao(s, rotulos[s])).join('');
+            elModulo.hidden = false;
+        }
+
+        elModulo.addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-modulo]');
+            if (!b) return;
+            filtroModulo = b.dataset.modulo;
+            try { localStorage.setItem(CHAVE_MODULO, filtroModulo); } catch (e) { /* modo privado */ }
+            desenharFiltroModulo();
+            caixa.desenhar();
+        });
 
         /* --------------------------------------------------------------------
            CHAVE: por que não dá para usar o id
@@ -189,7 +231,7 @@
             elFontes.textContent = fontes === paineis.length
                 ? fontes + ' formulário(s)'
                 : fontes + ' de ' + paineis.length + ' formulários';
-            elFontes.className = fontes === paineis.length ? 'badge' : 'badge is-warning';
+            elFontes.className = 'pv-fontes' + (fontes === paineis.length ? '' : ' pv-fontes--aviso');
             if (fontes !== paineis.length) {
                 elFontes.title = 'Um formulário não respondeu: a lista está incompleta.';
             }
@@ -198,6 +240,7 @@
             // número do aviso no menu — veja public/js/novos.js.
             if (window.Novos) window.Novos.marcarVisto(lista);
 
+            desenharFiltroModulo();
             caixa.desenhar();
         }
 
@@ -213,8 +256,14 @@
             raiz: raiz,
             topo: document.getElementById('cx-topo'),
             escopo: 'geral',
+            // Sem "Buscas salvas" no Painel único (pedido de 18/12/2026):
+            // o filtro por formulário e as pastas já fazem esse papel aqui.
+            semSalvas: true,
+            visual: 'prototipo',
+            anexosDe: (s) => (anexos[s.cx_chave] != null ? Number(anexos[s.cx_chave]) : null),
+            marcaTexto: (s) => s.cx_rotulo,
             dados: () => ({
-                lista: lista,
+                lista: recorte(),
                 atendimentos: atendimentos,
                 anexos: anexos,
                 // Excluir é ação do painel do módulo, onde está o cadastro
@@ -244,8 +293,10 @@
             },
             vazioHtml: () => `
                 <span class="material-symbols-rounded">inbox</span>
-                <h4 style="margin:8px 0 4px;color:var(--text)">Nada na caixa</h4>
-                <p style="margin:0">Quando um cadastro chegar por qualquer um dos formulários, ele aparece aqui.</p>`,
+                <h4 style="margin:8px 0 4px;color:var(--text)">${filtroModulo === 'todos' ? 'Nada no painel' : 'Nada em ' + esc(rotulos[filtroModulo] || filtroModulo)}</h4>
+                <p style="margin:0">${filtroModulo === 'todos'
+                    ? 'Quando um cadastro chegar por qualquer um dos formulários, ele aparece aqui.'
+                    : 'Nenhum cadastro deste formulário. Troque o filtro acima para ver os outros.'}</p>`,
             // Decidir é no painel do módulo. A tela de lá abre o cadastro
             // direto quando recebe ?abrir=<id>.
             aoAbrir: (k) => {
@@ -257,6 +308,10 @@
         document.getElementById('btn-atualizar').addEventListener('click', carregar);
 
         // O app.js busca /api/eu e avisa; é de lá que vêm os painéis liberados.
+        // Se o aviso já passou antes de este script rodar (a resposta de
+        // /api/eu pode chegar enquanto caixa.js ainda baixa), carrega já:
+        // senão a tela ficava vazia, sem erro nenhum.
+        if (window.permissoes) carregar();
         document.addEventListener('usuario-carregado', carregar);
     </script>
 </body>

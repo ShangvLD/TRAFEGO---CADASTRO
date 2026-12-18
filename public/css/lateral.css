@@ -389,3 +389,85 @@
 @media (prefers-reduced-motion: reduce) {
     .lx, body.tem-lateral { transition: none; }
 }
+
+/* ==================================================================
+   10. VISUAL DO PROTÓTIPO (18/12/2026)
+   docs/v2/visual-geral/prototipo/v1/css/app.css (.menu, .topo, .conteudo):
+   o menu é um cartão azul arredondado, solto da borda por 12 px, aberto
+   por padrão em 256 px (76 px recolhido); títulos de grupo sem caixa-alta;
+   no pé, a pessoa (nome e papel) e "Recolher menu". Só aparência: a lista
+   de itens continua vindo do servidor.
+   ================================================================== */
+:root {
+    --lx-recolhida: 76px;
+    --lx-aberta: 256px;
+}
+@media (min-width: 1025px) {
+    .lx {
+        top: 12px; left: 12px; bottom: 12px;
+        width: calc(var(--lx-recolhida) - 12px);
+        padding: 14px 0;
+        border-radius: 20px;
+        background: linear-gradient(180deg, #00447a, #003257);
+        box-shadow: 0 20px 40px -20px rgba(0, 50, 87, 0.6);
+    }
+    .lx--aberta { width: calc(var(--lx-aberta) - 12px); }
+}
+.lx__marca { gap: 10px; height: auto; min-height: 48px; padding: 4px 18px 12px; }
+.lx--aberta .lx__marca, .lx--gaveta .lx__marca { padding: 4px 18px 12px; }
+.lx:not(.lx--aberta):not(.lx--gaveta) .lx__marca { justify-content: center; padding: 4px 0 12px; }
+.lx__logo {
+    width: 36px; height: 36px; flex: none; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14); display: grid; place-items: center;
+    font-weight: 700; font-size: 1rem; letter-spacing: -0.02em;
+}
+.lx__marca-txt strong { font-size: 0.98rem; font-weight: 700; }
+.lx__marca-txt span { font-size: 0.8rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, 0.72); }
+
+.lx__secao {
+    margin-top: 8px; padding: 6px 22px;
+    font-size: 0.78rem; font-weight: 600; letter-spacing: 0; text-transform: none;
+    color: rgba(255, 255, 255, 0.66);
+}
+.lx__item {
+    height: auto; min-height: 42px; margin: 0 10px; border-radius: 12px;
+    font-size: 0.95rem; font-weight: 600; color: rgba(255, 255, 255, 0.8);
+}
+.lx--aberta .lx__item, .lx--gaveta .lx__item { padding: 0 12px; }
+.lx__item .material-symbols-rounded { font-size: 20px; font-variation-settings: 'wght' 300; }
+.lx__item:hover { background: rgba(255, 255, 255, 0.08); }
+.lx__item[aria-current="page"]::before { right: -10px; border-radius: 4px; }
+
+.lx__pe { margin: 4px 0 0; padding-top: 10px; border-top-color: rgba(255, 255, 255, 0.14); }
+.lx__pe [data-lx-conta] { min-height: 52px; }
+.lx__avatar { width: 36px; height: 36px; background: rgba(255, 255, 255, 0.18); font-size: 0.82rem; font-weight: 700; }
+.lx__conta-txt { line-height: 1.2; }
+.lx__conta-txt b { display: block; font-weight: 700; font-size: 0.92rem; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.lx__conta-txt small { display: block; font-weight: 500; font-size: 0.78rem; color: rgba(255, 255, 255, 0.72); }
+
+/* Barra do topo: nome da página (e a linha de explicação, se houver). */
+.lx-topo { display: none; }
+@media (min-width: 1025px) {
+    .lx-topo {
+        position: sticky; top: 0; z-index: 30; min-height: 64px;
+        display: flex; align-items: center; gap: 16px; padding: 10px 28px 10px 24px;
+        background: color-mix(in srgb, var(--background, #f1f4f8) 86%, transparent);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--border, #e2e8f0);
+    }
+    .lx-topo__menu {
+        width: 36px; height: 36px; flex: none; display: grid; place-items: center;
+        border: 0; border-radius: 10px; background: transparent; color: var(--text, #0f172a); cursor: pointer;
+    }
+    .lx-topo__menu:hover { background: rgba(15, 23, 42, 0.06); }
+    .lx-topo__menu:focus-visible { outline: 2px solid var(--primary, #005ea8); outline-offset: 2px; }
+    .lx-topo__titulo { min-width: 0; }
+    .lx-topo__titulo h1 { margin: 0; font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lx-topo__titulo p { margin: 0; font-size: 0.85rem; color: var(--text-secondary, #64748b); }
+
+    /* Página larga (Acompanhamento) ocupa a área toda, como .conteudo do protótipo. */
+    body.tem-lateral .page-container--larga { max-width: none; margin: 0; padding: 20px 28px 48px 24px; }
+}
+/* Nome comprido ("Solicitações de cadastro") quebra em duas linhas em vez de ser cortado. */
+.lx--aberta .lx__item-txt, .lx--gaveta .lx__item-txt { white-space: normal; line-height: 1.2; padding: 6px 0; }
+.lx--aberta .lx__conta-txt, .lx--gaveta .lx__conta-txt { padding: 0; }

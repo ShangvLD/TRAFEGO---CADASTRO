@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel — Tráfego | Jomed</title>
+    <title>Solicitações de cadastro — Tráfego | Jomed</title>
     <link rel="icon" type="image/png" href="/img/logo-jomed.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,15 +12,20 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
-    <link rel="stylesheet" href="/css/lateral.css">
+    <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
     <link rel="stylesheet" href="/css/acompanhamento.css">
     <link rel="stylesheet" href="/css/cadastro.css">
     <link rel="stylesheet" href="/css/teste-pratico.css">
-    <link rel="stylesheet" href="/css/caixa.css">
+    <link rel="stylesheet" href="/css/caixa.css?v=20261218s">
+    <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
+    <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
+    <!-- Janela de detalhe no desenho do protótipo (peças em public/v2, escopadas em .av). -->
+    <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
+    <link rel="stylesheet" href="/v2/detalhe.css?v=20261218t">
 </head>
-<body class="has-header">
+<body class="has-header pele-v2">
 
     <header class="app-header">
         <div class="app-header__inner">
@@ -60,7 +65,7 @@
     <main class="page-container page-container--larga">
 
         <section class="card card--hero">
-            <h2 id="titulo">Painel de aprovação</h2>
+            <h2 id="titulo">Solicitações de cadastro</h2>
             <p id="descricao">Carregando...</p>
         </section>
 
@@ -71,7 +76,7 @@
         -->
         <div id="cx-topo"></div>
 
-        <section class="card">
+        <section class="card card--lista">
             <div class="card-header">
                 <h3><span class="material-symbols-rounded" style="color:var(--primary);vertical-align:-5px">list_alt</span> Solicitações recebidas</h3>
                 <div class="acoes-painel">
@@ -95,16 +100,18 @@
     </main>
 
     <!-- Modal de detalhes da solicitação -->
-    <div class="modal-overlay" id="modal-detalhe" hidden>
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
-            <div class="modal-header">
-                <h3 id="modal-titulo"><span class="material-symbols-rounded" style="color:var(--primary);vertical-align:-5px">assignment</span> Detalhes da solicitação</h3>
-                <button class="modal-close" id="modal-fechar" type="button" aria-label="Fechar">
-                    <span class="material-symbols-rounded">close</span>
-                </button>
+    <!-- Janela "Detalhes da solicitação": desenho do protótipo (janela(id) de
+         docs/v2/visual-geral/prototipo/v1/js/pg-outras.js). O conteúdo é
+         montado com as peças de public/v2/janela-solicitacao.js. -->
+    <div class="av det-camada" id="modal-detalhe" hidden>
+        <div class="fundo" data-fechar-janela></div>
+        <div class="modal modal--larga" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+            <div class="modal__cab">
+                <div><h2 id="modal-titulo">Detalhes da solicitação</h2><p id="modal-sub"></p></div>
+                <button class="btn btn--icone btn--fantasma" id="modal-fechar" type="button" aria-label="Fechar"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
             </div>
-            <div class="modal-body" id="modal-body"></div>
-            <div class="modal-footer" id="modal-footer"></div>
+            <div class="modal__corpo" id="modal-body"></div>
+            <div class="modal__pe" id="modal-footer"></div>
         </div>
     </div>
 
@@ -114,12 +121,16 @@
     </div>
 
     <script src="/js/app.js"></script>
-    <script src="/js/lateral.js"></script>
+    <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
-    <script src="/js/caixa.js"></script>
+    <script src="/js/caixa.js?v=20261218t"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
+    <script src="/v2/icones.js?v=20261218g"></script>
+    <script src="/v2/base.js?v=20261218g"></script>
+    <script src="/v2/fichas.js?v=20261218t"></script>
+    <script src="/v2/janela-solicitacao.js?v=20261218t"></script>
     <script src="/js/teste-pratico.js"></script>
     <script>
         /* ==================================================================
@@ -198,39 +209,8 @@
             return window.dataBR ? window.dataBR(iso) : (iso || '—');
         }
 
-        const BADGE = {
-            pendente:  '<span class="badge is-warning">Pendente</span>',
-            aprovado:  '<span class="badge is-success">Aprovado</span>',
-            reprovado: '<span class="badge is-danger">Reprovado</span>',
-        };
-
-
-        /**
-         * Badge da SITUAÇÃO, quando o módulo tem etapas (o agregado passa pelo
-         * RDO antes da decisão). O rótulo vem do servidor — src/fluxo.js é a
-         * única tabela de nomes, para a tela não manter uma segunda
-         * envelhecendo em separado.
-         *
-         * Sem etapas (candidato), cai no status simples: é o que existe, e
-         * anunciar uma situação inventada seria pior que não ter nenhuma.
-         */
-        const CLASSE_COR = {
-            espera: 'is-warning',
-            andamento: 'is-info',
-            externo: 'is-parcial',
-            aprovado: 'is-success',
-            reprovado: 'is-danger',
-            'meio-termo': 'is-parcial',
-        };
-
-        function badgeSituacao(s) {
-            const sit = s.situacao;
-            if (!sit) return BADGE[s.status] || esc(s.status);
-            const check = sit.finalizado
-                ? '<span class="material-symbols-rounded" style="font-size:14px;vertical-align:-2px">task_alt</span> '
-                : '';
-            return `<span class="badge ${CLASSE_COR[sit.cor] || 'is-warning'}" title="${esc(sit.ajuda || '')}">${check}${esc(sit.rotulo)}</span>`;
-        }
+        // O selo da situação (cor, ícone e rótulo dos estados do fluxo) vive em
+        // public/js/caixa.js (Caixa.selo), o mesmo da lista e do terceiro.
 
         /**
          * Clientes do cadastro.
@@ -279,21 +259,6 @@
                 : '<span style="color:var(--text-secondary)">—</span>';
         }
 
-        function ehImagem(nome, url) {
-            const alvo = String(nome || url || '').toLowerCase();
-            return /\.(png|jpe?g|gif|webp|bmp|heic)(\?|$)/.test(alvo);
-        }
-
-        function iconeArquivo(nome, url) {
-            const alvo = String(nome || url || '').toLowerCase();
-            if (/\.pdf(\?|$)/.test(alvo)) return 'picture_as_pdf';
-            if (/\.(docx?|odt|rtf)(\?|$)/.test(alvo)) return 'description';
-            if (/\.(xlsx?|csv|ods)(\?|$)/.test(alvo)) return 'table';
-            if (/\.(png|jpe?g|gif|webp|bmp|svg|heic)(\?|$)/.test(alvo)) return 'image';
-            if (/\.(zip|rar|7z)(\?|$)/.test(alvo)) return 'folder_zip';
-            return 'attach_file';
-        }
-
         // ------------------------------------------------------------------
         // Ordenação e filtros
         // ------------------------------------------------------------------
@@ -319,6 +284,13 @@
         const caixa = Caixa.criar({
             raiz: document.getElementById('cx-raiz'),
             topo: document.getElementById('cx-topo'),
+            // Visual do protótipo aprovado, o mesmo das Solicitações de cadastro.
+            visual: 'prototipo',
+            semSalvas: true,
+            // Portal + Microsoft Forms: a pré-análise (linha e janela) diz
+            // "nenhum anexo" só quando não há anexo em nenhuma das duas origens.
+            // contagemAnexos vem com a lista; id ausente é zero no portal.
+            anexosDe: (s) => Number(contagemAnexos[s.id] || 0) + (Array.isArray(s.anexos) ? s.anexos.length : 0),
             escopo: SLUG,
             // Cliente e período: o que a barra antiga filtrava e as pastas não
             // cobrem. O filtro de cliente some sozinho no módulo sem clientes
@@ -406,85 +378,29 @@
         // documentos enviados — que é justamente o que embasa a decisão.
         // ------------------------------------------------------------------
 
-        /**
-         * Quebra "Condutor: X | CPF: Y" em linhas, na ordem em que vieram,
-         * ocultando campos vazios ou com placeholder ("." / "-").
-         */
-        function detalhesCampos(detalhes) {
-            const txt = String(detalhes || '').trim();
-            if (!txt) return '<p class="modal-vazio">Sem detalhes informados.</p>';
+        /* ==================================================================
+           JANELA "DETALHES DA SOLICITAÇÃO" — desenho do protótipo
+           (janela(id) de docs/v2/visual-geral/prototipo/v1/js/pg-outras.js).
 
-            const linhas = [];
-            for (const parte of txt.split(/\s*\|\s*/)) {
-                const i = parte.indexOf(':');
-                let rot = '', val = parte.trim();
-                if (i >= 0) { rot = parte.slice(0, i).trim(); val = parte.slice(i + 1).trim(); }
-                if (!val || /^[.\-–—\s]*$/.test(val)) continue;
+           As peças comuns (chips, pré-análise, fichas, tempo, documentos,
+           histórico) estão em public/v2/janela-solicitacao.js, as mesmas do
+           painel do terceiro. Aqui fica o que é desta tela: a pesquisa RDO,
+           o teste prático e a decisão do CADASTRO INTEIRO (aqui não há
+           decisão por cliente). Os ids e classes que os tratadores de clique
+           procuram (.btn-rdo, #rdo-*, .rdo-desfazer, [data-abrir-teste],
+           .btn-modal) continuam os mesmos.
+           ================================================================== */
+        const J = window.JanelaSolicitacao;
+        const ic = (n) => window.ic(n);
+        let rotuloModulo = SLUG ? SLUG.charAt(0).toUpperCase() + SLUG.slice(1) : 'Cadastro';
 
-                // "Operações" já aparece como chips no topo do modal; repetir
-                // como texto cru seria a mesma informação em dois formatos.
-                if (/^opera[cç][õo]es$/i.test(rot)) continue;
-
-                const valor = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
-                    ? `<a href="mailto:${esc(val)}">${esc(val)}</a>`
-                    : esc(val);
-                linhas.push(
-                    `<div class="campo">${rot ? `<span class="campo-rot">${esc(rot)}</span>` : ''}` +
-                    `<span class="campo-val"><span class="campo-texto">${valor}</span></span></div>`
-                );
-            }
-            return linhas.length
-                ? `<div class="detalhe-campos">${linhas.join('')}</div>`
-                : '<p class="modal-vazio">Sem detalhes informados.</p>';
-        }
-
-        /** Card de um documento enviado pelo portal. */
-        function documentoCard(d) {
-            const nome = esc(d.tipo || d.nome_arquivo);
-            const tamanho = d.tamanho ? Math.max(1, Math.round(d.tamanho / 1024)) + ' KB' : '';
-
-            if (!d.url) {
-                return `<div class="anexo-card is-indisponivel">
-                    <span class="anexo-card__icon material-symbols-rounded">error</span>
-                    <span class="anexo-card__info"><strong>${nome}</strong>
-                        <small>${esc(d.indisponivel || 'Arquivo indisponível')}</small></span>
-                </div>`;
-            }
-
-            const icone = ehImagem(d.nome_arquivo, d.url) ? 'image' : 'description';
-            const visual = ehImagem(d.nome_arquivo, d.url)
-                ? `<span class="anexo-card__thumb">
-                       <img src="${esc(d.url)}" alt="" loading="lazy" onerror="this.remove()">
-                       <span class="material-symbols-rounded">${icone}</span>
-                   </span>`
-                : `<span class="anexo-card__icon material-symbols-rounded">${icone}</span>`;
-
-            return `<a class="anexo-card" href="${esc(d.url)}" target="_blank" rel="noopener">
-                ${visual}
-                <span class="anexo-card__info"><strong>${nome}</strong>
-                    <small>${esc(d.nome_original || d.nome_arquivo)}${tamanho ? ' · ' + tamanho : ''}</small></span>
-                <span class="anexo-card__open material-symbols-rounded">open_in_new</span>
-            </a>`;
-        }
-
-        /** Card de um anexo do Microsoft Forms (mora no SharePoint). */
-        function anexoFormsCard(a) {
-            const nome = esc(a.nome || 'Documento');
-            if (!a.url) {
-                return `<div class="anexo-card is-plain">
-                    <span class="anexo-card__icon material-symbols-rounded">${iconeArquivo(a.nome)}</span>
-                    <span class="anexo-card__info"><strong>${nome}</strong><small>Sem link disponível</small></span>
-                </div>`;
-            }
-            return `<a class="anexo-card" href="${esc(a.url)}" target="_blank" rel="noopener">
-                <span class="anexo-card__icon material-symbols-rounded">${iconeArquivo(a.nome, a.url)}</span>
-                <span class="anexo-card__info"><strong>${nome}</strong><small>Abrir no Microsoft 365</small></span>
-                <span class="anexo-card__open material-symbols-rounded">open_in_new</span>
-            </a>`;
+        /** Terminou? Com etapas, quem diz é o fluxo; sem etapas, o status. */
+        function finalizada(s) {
+            return s.situacao ? !!s.situacao.finalizado : (s.status === 'aprovado' || s.status === 'reprovado');
         }
 
         /**
-         * Bloco da pesquisa RDO — a etapa que vem ANTES da decisão.
+         * Pesquisa RDO — a etapa que vem ANTES da decisão.
          *
          * Três estados: não pesquisado (pergunta), aprovado (liberado) e
          * reprovado (fim de linha, com o comprovante à vista).
@@ -502,70 +418,59 @@
             const docs = (pacote && pacote.documentos) || [];
 
             // O arquivo vem para quem ACOMPANHA o painel (admin e
-            // responsável) — era restrito a admin, e isso fazia quem acabara
-            // de anexar ver o documento sumir da tela. Para quem não o recebe,
-            // resta o SINAL de que existe (rdo.temComprovante), suficiente
-            // para confirmar a reprovação.
+            // responsável). Para quem não o recebe, resta o SINAL de que
+            // existe (rdo.temComprovante), suficiente para confirmar.
             const comprovante = docs.find((d) => ehRdo(d.tipo));
             const anexado = !!comprovante || rdo.temComprovante === true;
+            const tit = J.secao('travel_explore', 'Pesquisa RDO');
 
             if (rdo.aprovado === null || rdo.aprovado === undefined) {
-                return `<div class="rdo-bloco rdo-bloco--pergunta">
-                    <div class="rdo-titulo"><span class="material-symbols-rounded">travel_explore</span> RDO aprovado?</div>
-                    <p class="rdo-ajuda">Pesquisa interna, feita antes de decidir o cadastro.</p>
-                    <div class="rdo-acoes">
-                        <button type="button" class="btn-rdo sim" data-rdo="sim">
-                            <span class="material-symbols-rounded">check</span> Sim
-                        </button>
-                        <button type="button" class="btn-rdo nao" data-rdo="nao">
-                            <span class="material-symbols-rounded">close</span> Não
-                        </button>
+                return tit + `<div class="alerta alerta--warn rdo-v2">
+                    <div class="rdo-v2__linha">${ic('warning')}<span><strong>Ainda não pesquisado</strong>
+                        Pesquisa interna, feita antes de decidir o cadastro. A decisão só abre depois desta etapa.</span></div>
+                    <div class="rdo-v2__acoes">
+                        <button type="button" class="btn btn--ok btn-rdo" data-rdo="sim">${ic('check')}RDO aprovado</button>
+                        <button type="button" class="btn btn--err btn-rdo" data-rdo="nao">${ic('close')}Reprovado no RDO</button>
                     </div>
-                    <div id="rdo-reprova" hidden>
-                        <p class="rdo-exigencia">
-                            <span class="material-symbols-rounded">attach_file</span>
-                            Anexe o resultado do RDO e escreva o motivo para confirmar a
-                            reprovação. Sem os dois o cadastro não pode ser reprovado.
-                        </p>
+                    <div class="rdo-v2__form" id="rdo-reprova" hidden>
+                        <label class="campo"><span>Motivo da reprovação *</span>
+                            <textarea id="rdo-obs" rows="2" placeholder="Por que este cadastro foi reprovado?"></textarea></label>
+                        <div class="campo"><span>Documento do RDO *</span>
                         ${anexado
-                            ? `<p class="rdo-ok"><span class="material-symbols-rounded">check_circle</span>
-                                 ${comprovante
-                                     ? esc(comprovante.nome_original || comprovante.nome_arquivo) + ' anexado.'
-                                     : 'Comprovante anexado.'}</p>`
-                            : `<input type="file" id="rdo-arquivo" accept=".pdf,.jpg,.jpeg,.png">`}
-                        <textarea id="rdo-obs" rows="2" placeholder="Motivo da reprovação (obrigatório)"></textarea>
-                        <button type="button" class="btn-rdo confirmar" id="rdo-confirmar" disabled>
-                            Confirmar reprovação
-                        </button>
-                        <div class="rdo-erro" id="rdo-erro" hidden></div>
+                            ? `<p class="rdo-v2__msg is-ok">${ic('check_circle')} ${comprovante
+                                 ? esc(comprovante.nome_original || comprovante.nome_arquivo) + ' anexado.'
+                                 : 'Comprovante anexado.'}</p>`
+                            : `<input type="file" id="rdo-arquivo" accept=".pdf,.jpg,.jpeg,.png">
+                               <small>PDF, JPG ou PNG</small>`}
+                        </div>
+                        <p class="rdo-v2__msg mudo">${ic('info')} Sem o motivo e o documento anexado o cadastro não pode ser reprovado.</p>
+                        <div><button type="button" class="btn btn--err btn-rdo" id="rdo-confirmar" disabled>Confirmar reprovação</button></div>
+                        <div class="rdo-v2__erro" id="rdo-erro" hidden></div>
                     </div>
                 </div>`;
             }
 
-            const quem = `${esc(rdo.por || '—')}${rdo.em ? ' · ' + formatarData(rdo.em) : ''}`;
-            const obs = rdo.obs ? `<div class="rdo-obs">${esc(rdo.obs)}</div>` : '';
+            const quem = `${rdo.em ? esc(formatarData(rdo.em)) + ' · ' : ''}${esc(rdo.por || '—')}`;
 
             if (rdo.aprovado === false) {
-                return `<div class="rdo-bloco rdo-bloco--reprovado">
-                    <div class="rdo-titulo"><span class="material-symbols-rounded">block</span> Reprovado no RDO</div>
-                    <p class="rdo-ajuda">O cadastro não segue para a decisão. Reprovado por ${quem}.</p>
-                    ${obs}
+                return tit + `<div class="alerta alerta--err rdo-v2">
+                    <div class="rdo-v2__linha">${ic('block')}<span><strong>Reprovado no RDO</strong>
+                        O cadastro não segue para a decisão. ${quem}</span></div>
+                    <p><b>Motivo:</b> ${rdo.obs ? esc(rdo.obs) : 'nenhum motivo foi registrado.'}</p>
                     ${comprovante
-                        ? `<a class="rdo-doc" href="${esc(comprovante.url || '#')}" target="_blank" rel="noopener">
-                             <span class="material-symbols-rounded">description</span>
-                             Ver o resultado do RDO</a>`
+                        ? `<div class="rdo-v2__docs"><a class="rdo-v2__doc" href="${esc(comprovante.url || '#')}" target="_blank" rel="noopener">
+                             ${ic('description')}<b>Ver o resultado do RDO</b>${ic('open_in_new')}</a></div>`
                         : anexado
-                            ? `<p class="rdo-ok"><span class="material-symbols-rounded">check_circle</span>
-                                 Comprovante anexado — o arquivo é visível ao administrador.</p>`
-                            : '<p class="rdo-exigencia">Comprovante não localizado.</p>'}
+                            ? `<p>${ic('check_circle')} Comprovante anexado — o arquivo é visível ao administrador.</p>`
+                            : '<p>Comprovante não localizado.</p>'}
                     ${botaoDesfazerRdo(s)}
                 </div>`;
             }
 
-            return `<div class="rdo-bloco rdo-bloco--aprovado">
-                <div class="rdo-titulo"><span class="material-symbols-rounded">verified</span> RDO aprovado</div>
-                <p class="rdo-ajuda">Liberado para a decisão. Aprovado por ${quem}.</p>
-                ${obs}
+            return tit + `<div class="alerta alerta--ok rdo-v2">
+                <div class="rdo-v2__linha">${ic('check_circle')}<span><strong>RDO aprovado</strong>
+                    Liberado para a decisão. ${quem}</span></div>
+                ${rdo.obs ? `<p><b>Observação:</b> ${esc(rdo.obs)}</p>` : ''}
                 ${botaoDesfazerRdo(s)}
             </div>`;
         }
@@ -573,159 +478,111 @@
         /**
          * "Refazer pesquisa": desfaz a resposta do RDO.
          *
-         * Os dois botões gravam no primeiro clique, e errar o lado é fácil.
-         * Fica discreto, no rodapé do bloco, porque é conserto de engano e não
-         * uma etapa do processo.
-         *
          * Aqui a decisão é ÚNICA (não há uma por cliente), então o que o aviso
          * precisa dizer é se o cadastro já foi decidido.
          */
         function botaoDesfazerRdo(s) {
             const decidido = s.status === 'aprovado' || s.status === 'reprovado';
-            return `<button type="button" class="rdo-desfazer" data-decidido="${decidido ? 1 : 0}">
-                <span class="material-symbols-rounded">undo</span> Refazer pesquisa
-            </button>`;
-        }
-
-        function linhaDetalhe(rot, val) {
-            return `<div class="detalhe-linha"><span class="detalhe-rot">${rot}</span><span class="detalhe-val">${val}</span></div>`;
-        }
-
-        function secao(icone, titulo) {
-            return `<h4 class="detalhe-secao">
-                <span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">${icone}</span>
-                ${titulo}
-            </h4>`;
+            return `<button type="button" class="rdo-v2__desfazer rdo-desfazer" data-decidido="${decidido ? 1 : 0}">
+                ${ic('undo')}Refazer pesquisa</button>`;
         }
 
         /**
-         * O teste prático dentro do detalhe do cadastro.
-         *
-         * Vazio — não "nenhum teste" — nos módulos que não aplicam teste: dizer
-         * "sem teste prático" num cadastro de terceiro anunciaria uma etapa que
-         * não existe para ele, que é o mesmo erro de mostrar coluna vazia.
-         *
-         * O estado vem da listagem (testePorId) e, quando o detalhe já chegou,
-         * do próprio detalhe — que é mais novo e traz a ficha inteira.
+         * O teste prático dentro do detalhe. Vazio — não "nenhum teste" — nos
+         * módulos que não aplicam teste: anunciaria uma etapa que não existe.
+         * Aqui é SÓ LEITURA: o teste é aplicado por quem cadastrou o candidato.
          */
         function blocoTeste(s) {
             if (!temTestePratico) return '';
             const pacote = detalheDoModal[s.id];
             const teste = (pacote && pacote.teste !== undefined) ? pacote.teste : testePorId[s.id];
-            // cartaoNota, e não resumo(): aqui o cartão vem SEM o botão de
-            // aplicar. O teste é aplicado em "Minhas solicitações", por quem
-            // cadastrou o candidato; neste painel o trabalho é acompanhar o
-            // resultado. Dois lugares para preencher a mesma ficha seriam dois
-            // lugares para preenchê-la por engano.
-            return secao('assignment_turned_in', 'Teste prático de direção') +
+            return J.secao('fact_check', 'Teste prático de direção') +
                    TestePratico.cartaoNota(teste) +
                    (teste
-                       ? '<div class="tp-resumo"><button type="button" class="btn-modal" ' +
-                         'data-abrir-teste="' + s.id + '">' +
-                         '<span class="material-symbols-rounded">visibility</span> ' +
-                         'Ver a ficha preenchida</button></div>'
+                       ? `<div><button type="button" class="btn btn--pequeno" data-abrir-teste="${s.id}">${ic('visibility')}Ver a ficha preenchida</button></div>`
                        : '');
         }
 
+        /** A decisão do cadastro inteiro: quem decidiu e a observação. */
+        function blocoDecisao(s) {
+            const decidido = s.status === 'aprovado' || s.status === 'reprovado';
+            const barrado = s.situacao && s.situacao.podeDecidir === false;
+            const corpo = decidido
+                ? `<div class="alerta alerta--${s.status === 'aprovado' ? 'ok' : 'err'}">${ic(s.status === 'aprovado' ? 'check_circle' : 'cancel')}
+                     <span><strong>${s.status === 'aprovado' ? 'Aprovado' : 'Reprovado'}</strong>
+                     por ${esc(s.revisado_por || '—')}${s.revisado_em ? ' · ' + esc(formatarData(s.revisado_em)) : ''}.
+                     Para corrigir, use Aprovar ou Reprovar no rodapé.</span></div>`
+                : `<p class="det-vazio">${barrado
+                     ? esc(s.situacao.ajuda || 'Esta etapa ainda não foi liberada.')
+                     : 'Ainda sem decisão. Use Aprovar ou Reprovar no rodapé.'}</p>`;
+            const obs = s.observacao
+                ? `<dl class="ac-campos"><div class="ac-campo"><dt>Observação</dt><dd>${esc(s.observacao)}</dd></div></dl>` : '';
+            return J.secao('verified_user', 'Decisão') + corpo + obs;
+        }
+
+        /** Título e subtítulo da janela, como no protótipo: "#id · condutor". */
+        function cabecalhoJanela(s) {
+            const d = s.dados || {};
+            document.getElementById('modal-titulo').textContent =
+                '#' + s.id + ' · ' + (d.condutor_nome || d.proprietario_nome || s.assunto || s.solicitante_nome || 'Cadastro');
+            document.getElementById('modal-sub').textContent = [rotuloModulo, formatarData(s.criado_em),
+                s.solicitante_email ? 'enviada por ' + s.solicitante_email : ''].filter(Boolean).join(' · ');
+        }
+
+        // Conteúdo da janela, na ordem do protótipo.
         function detalheHtml(s) {
             const pacote = detalheDoModal[s.id];
-            const docs = pacote && pacote.documentos;
-            const anexos = Array.isArray(s.anexos) ? s.anexos : [];
-
-            // Três estados, e vale distinguir: carregando, nenhum documento, e
-            // a lista. Mostrar "nenhum documento" enquanto a consulta está em
-            // curso faz parecer que o anexo se perdeu.
-            let blocoDocs;
-            if (docs === undefined) {
-                blocoDocs = '<p class="modal-vazio">Carregando os documentos...</p>';
-            } else if (!docs.length) {
-                blocoDocs = '<p class="modal-vazio">Nenhum documento enviado pelo portal.</p>';
-            } else {
-                blocoDocs = `<div class="anexo-lista">${docs.map(documentoCard).join('')}</div>`;
-            }
-
-            const historico = (pacote && pacote.historico) || [];
-            const blocoHistorico = historico.length
-                ? secao('history', 'Quem passou por este cadastro') +
-                  '<div class="detalhe-grid">' + historico.map((h) =>
-                      linhaDetalhe(
-                          esc(h.papel === 'responsavel' ? 'Responsável' : 'Colaborador'),
-                          esc(h.usuario_nome) +
-                              (h.entrou_em ? ' · ' + esc(Atendimento.quando(h.entrou_em)) : '') +
-                              // Quem já saiu continua no histórico: é o que
-                              // responde "com quem eu falo sobre isso" depois
-                              // de a pessoa trocar.
-                              (h.saiu_em ? ' <small>(saiu)</small>' : '')
-                      )
-                  ).join('') + '</div>'
-                : '';
-
-            const decisao = s.status && s.status !== 'pendente'
-                ? linhaDetalhe('Decidido por', esc(s.revisado_por || '—') +
-                    (s.revisado_em ? ' · ' + formatarData(s.revisado_em) : ''))
-                : '';
-
-            return `
-                <div class="detalhe-topo">
-                    <div>
-                        <strong class="detalhe-nome">${esc(s.solicitante_nome)}</strong>
-                        <div class="detalhe-email">${esc(s.solicitante_email)}</div>
-                    </div>
-                    ${badgeSituacao(s)}
-                </div>
-                ${s.situacao && s.situacao.falta && s.situacao.falta.length
-                    ? '<div class="detalhe-falta">Falta: ' + s.situacao.falta.map(esc).join(' · ') + '</div>'
-                    : ''}
-                <div class="detalhe-grid">
-                    ${linhaDetalhe('Recebida em', formatarData(s.criado_em))}
-                    ${linhaDetalhe('Cadastro', esc(s.assunto))}
-                    ${temOperacoes ? linhaDetalhe('Clientes', chipsDeClientes(s)) : ''}
-                    ${decisao}
-                </div>
-                ${s.observacao ? `<div class="detalhe-grid">${linhaDetalhe('Observação', esc(s.observacao))}</div>` : ''}
-                ${blocoRdo(s)}
-                ${blocoTeste(s)}
-                ${secao('list_alt', 'Dados do cadastro')}
-                ${detalhesCampos(s.detalhes)}
-                ${secao('cloud_done', 'Documentos enviados pelo portal' + (docs ? ` (${docs.length})` : ''))}
-                ${blocoDocs}
-                ${anexos.length
-                    ? secao('folder_open', `Anexos do Microsoft Forms (${anexos.length})`) +
-                      `<div class="anexo-lista">${anexos.map(anexoFormsCard).join('')}</div>`
-                    : ''}
-                ${blocoHistorico}
-            `;
+            const docs = pacote ? pacote.documentos : undefined; // undefined = ainda carregando
+            const fim = finalizada(s);
+            const decorrido = J.minutosDesde(s.criado_em);
+            return [
+                J.topo({
+                    selo: Caixa.selo(s),
+                    clientes: temOperacoes ? clientesDe(s).map((c) => String(c).toUpperCase()) : [],
+                    falta: s.situacao && s.situacao.falta,
+                }),
+                J.atendimento(atendimentoPorId[s.id]),
+                J.preAnalise(caixa.sinais(s)),
+                // "Operações" já aparece como chips no topo: repetir como texto
+                // cru seria a mesma informação em dois formatos.
+                J.cadastro({ detalhes: s.detalhes, docsPortal: docs, anexosForms: s.anexos, pular: /^opera[cç][õo]es$/i }),
+                blocoRdo(s),
+                blocoTeste(s),
+                blocoDecisao(s),
+                J.tempo({
+                    abertaMin: fim ? null : decorrido,
+                    totalMin: fim && s.revisado_em ? J.minutosDesde(s.criado_em, s.revisado_em) : null,
+                    finalizado: fim,
+                }),
+                J.documentos({ docsPortal: docs, anexosForms: s.anexos }),
+                J.historico(pacote && pacote.historico),
+            ].join('');
         }
 
+        // Rodapé: excluir à esquerda; fechar e decidir à direita.
         function footerHtml(s) {
-            const botoes = [];
-            if (podeExcluir) {
-                botoes.push(`<button class="btn-modal excluir" data-id="${s.id}" type="button">
-                    <span class="material-symbols-rounded">delete</span> Excluir
-                </button>`);
-            }
-            // Nos módulos com etapas, decidir antes do RDO não faz sentido —
-            // e o servidor recusa. Desabilitar o botão com a explicação no
-            // title evita o clique que só produz um erro.
+            // Nos módulos com etapas, decidir antes do RDO não faz sentido — e
+            // o servidor recusa. Botão travado, com a explicação no title.
             const barrado = s.situacao && s.situacao.podeDecidir === false;
-            const motivo = barrado ? esc(s.situacao.ajuda || 'Esta etapa ainda não foi liberada.') : '';
-            const trava = barrado ? ` disabled title="${motivo}"` : '';
-
-            // Decisão já tomada continua reversível pelos mesmos botões: o
-            // registro guarda quem decidiu por último, e corrigir engano sem
-            // mexer no banco é o que faltava aqui.
-            botoes.push(`<button class="btn-modal reprovar" data-id="${s.id}" type="button"${trava}>
-                <span class="material-symbols-rounded">close</span> Reprovar
-            </button>`);
-            botoes.push(`<button class="btn-modal aprovar" data-id="${s.id}" type="button"${trava}>
-                <span class="material-symbols-rounded">check</span> Aprovar
-            </button>`);
-            return botoes.join('');
+            const trava = barrado ? ` disabled title="${esc(s.situacao.ajuda || 'Esta etapa ainda não foi liberada.')}"` : '';
+            // Decisão já tomada continua reversível pelos mesmos botões.
+            return [
+                podeExcluir ? `<button class="btn btn--err btn--fantasma btn-modal excluir pe-esq" data-id="${s.id}" type="button">${ic('delete')}Excluir</button>` : '',
+                '<button class="btn" type="button" data-fechar-janela>Fechar</button>',
+                `<button class="btn btn--err btn-modal reprovar" data-id="${s.id}" type="button"${trava}>${ic('close')}Reprovar</button>`,
+                `<button class="btn btn--ok btn-modal aprovar" data-id="${s.id}" type="button"${trava}>${ic('check')}Aprovar</button>`,
+            ].join('');
         }
 
+        let voltaFoco = null; // quem tinha o foco antes de abrir (volta para ele ao fechar)
         function redesenharDetalhe(s) {
-            modalBody.innerHTML = Atendimento.detalhe(atendimentoPorId[s.id]) + detalheHtml(s);
+            // Preserva a rolagem: o detalhe chega depois e redesenha o corpo.
+            const caixaRolagem = overlay.querySelector('.modal');
+            const topo = caixaRolagem ? caixaRolagem.scrollTop : 0;
+            cabecalhoJanela(s);
+            modalBody.innerHTML = detalheHtml(s);
             modalFooter.innerHTML = footerHtml(s);
+            if (caixaRolagem) caixaRolagem.scrollTop = topo;
         }
 
         /**
@@ -769,10 +626,15 @@
         function abrirModal(id) {
             const s = lista.find((x) => String(x.id) === String(id));
             if (!s) return;
+            const jaAberta = !overlay.hidden && idAtual === s.id;
             idAtual = s.id;
             redesenharDetalhe(s);
-            overlay.hidden = false;
-            document.body.style.overflow = 'hidden';
+            if (!jaAberta) {
+                voltaFoco = document.activeElement;
+                overlay.hidden = false;
+                document.body.style.overflow = 'hidden';
+                document.getElementById('modal-fechar').focus();
+            }
             carregarDetalhe(s);
         }
 
@@ -780,6 +642,10 @@
             overlay.hidden = true;
             idAtual = null;
             document.body.style.overflow = '';
+            if (voltaFoco && voltaFoco.isConnected && voltaFoco.focus) voltaFoco.focus();
+            voltaFoco = null;
+            // Aplica o que tiver chegado enquanto a janela estava aberta.
+            setTimeout(verificarNovidades, 300);
         }
 
         /**
@@ -1052,17 +918,24 @@
         });
 
         document.getElementById('modal-fechar').addEventListener('click', fecharModal);
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) fecharModal(); });
+        // O fundo escuro e o "Fechar" do rodapé fecham a janela.
+        overlay.addEventListener('click', (e) => { if (e.target.closest('[data-fechar-janela]')) fecharModal(); });
+        // Tab não escapa da janela para a página que está atrás dela.
+        overlay.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab') return;
+            const foco = Array.from(overlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), textarea, select'))
+                .filter((x) => x.offsetParent !== null);
+            if (!foco.length) return;
+            const pri = foco[0], ult = foco[foco.length - 1];
+            if (e.shiftKey && document.activeElement === pri) { e.preventDefault(); ult.focus(); }
+            else if (!e.shiftKey && document.activeElement === ult) { e.preventDefault(); pri.focus(); }
+        });
         document.addEventListener('keydown', (e) => {
             // Com a ficha do teste aberta por cima, o Esc é dela.
             if (document.querySelector('.modal-overlay.tp-ficha')) return;
             if (e.key === 'Escape' && !overlay.hidden) fecharModal();
         });
 
-        // Ao fechar o modal, aplica o que tiver chegado enquanto ele estava aberto.
-        document.getElementById('modal-fechar').addEventListener('click', () => {
-            setTimeout(verificarNovidades, 300);
-        });
 
         // Busca, ordenação e filtros são da caixa agora — ela cuida dos próprios
         // eventos. Aqui ficam só as ações do cabeçalho do cartão.
@@ -1081,11 +954,12 @@
                 const j = await r.json();
                 if (!j.ok) return;
 
-                document.getElementById('titulo').textContent = 'Painel — ' + j.modulo.rotulo;
+                document.getElementById('titulo').textContent = 'Solicitações de cadastro — ' + j.modulo.rotulo;
                 document.getElementById('descricao').textContent =
                     'Revise as solicitações recebidas, consulte os dados e os documentos, e decida cada cadastro. ' +
                     j.modulo.descricao;
-                document.title = 'Painel ' + j.modulo.rotuloCurto + ' — Tráfego | Jomed';
+                document.title = 'Solicitações ' + j.modulo.rotuloCurto + ' — Tráfego | Jomed';
+                rotuloModulo = j.modulo.rotuloCurto || rotuloModulo;
 
                 // Candidato não se vincula a cliente: a coluna some, e o filtro
                 // de cliente da caixa some junto (ela o esconde quando a lista

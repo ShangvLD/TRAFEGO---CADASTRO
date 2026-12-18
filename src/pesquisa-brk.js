@@ -43,8 +43,12 @@
    "SEM DADO NUNCA VIRA ZERO": motorista nunca consultado, ou cuja consulta não
    teve resposta conclusiva, é 'sem_dado' — nunca 'vencida' nem 'não apto'.
 
-   CPF: gravado só com dígitos (chave), mas NUNCA devolvido nem registrado em
-   log por inteiro — a tela recebe mascarado e age por id do condutor.
+   CPF: gravado só com dígitos (chave) e NUNCA registrado em log. A LISTA da
+   tela Pesquisa motorista recebe também o CPF inteiro (campo `cpf`, formatado):
+   decisão de 18/12/2026 — "na página o CPF não pode estar mascarado, eles usam
+   para os cadastros" (o time copia para o Datapar e as gerenciadoras). A
+   consulta individual e as mensagens de erro continuam só com o mascarado, e
+   a tela age sempre pelo id do condutor: o CPF não vai para URL.
    ========================================================================== */
 
 'use strict';
@@ -89,6 +93,12 @@ const CODIGOS_CONCLUSIVOS = new Set(['1', '2', '3', '4', '5', '7']);
 function cpfMascarado(cpf) {
   const d = apenasDigitos(cpf);
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : '***';
+}
+
+/** 000.000.000-00 — o CPF inteiro, como o time copia para as gerenciadoras. */
+function cpfFormatado(cpf) {
+  const d = apenasDigitos(cpf);
+  return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : null;
 }
 
 /** Tira qualquer CPF (com ou sem pontuação) de um texto livre. */
@@ -298,7 +308,9 @@ function criar(opts = {}) {
   const maxPorJanela = Number(env.BR_MAX_CHAMADAS || 20);
   const janelaMs = Number(env.BR_JANELA_MS || 60000);
   const timeoutMs = Number(env.BR_TIMEOUT_MS || 20000);
-  const cooldownForcarMs = Number(env.BR_COOLDOWN_FORCAR_MIN || 5) * 60000;
+  // 5 min por motorista (confirmado pelo Victor em 18/12/2026).
+  const cooldownForcarMin = Number(env.BR_COOLDOWN_FORCAR_MIN || 5);
+  const cooldownForcarMs = cooldownForcarMin * 60000;
 
   const ativa = () => env.BR_ATIVA === 'true' && !!env.BR_LOGIN && !!env.BR_SENHA;
 
@@ -317,7 +329,9 @@ function criar(opts = {}) {
       codigo_retorno: reg ? reg.codigo_retorno : null,
       data_pesquisa: reg ? reg.data_pesquisa : null,
       data_validade: reg ? reg.data_validade : null,
+      codigo_pesquisa: reg ? reg.codigo_pesquisa || null : null,
       consultado_em: reg ? reg.consultado_em : null,
+      consultado_por: reg ? reg.consultado_por || null : null,
     }, extra);
   }
 
@@ -335,11 +349,12 @@ function criar(opts = {}) {
    * Nunca lança por recusa de ritmo, integração desligada ou falha de rede:
    * devolve o que há no cache e explica em `aviso`.
    *
-   * @returns { ok, origem: 'cache'|'brk'|'cache-antigo'|'erro', aviso?, erro?, ...publico }
+   * @returns { ok, origem: 'cache'|'brk'|'cache-antigo'|'erro', motivo?, aviso?, erro?, ...publico }
+   *   motivo (quando não consultou): cpf_invalido | nao_encontrado | desligada | ritmo | rede | inconclusiva
    */
   async function consultar(cpfBruto, { forcar = false, por = null } = {}) {
     const cpf = apenasDigitos(cpfBruto);
-    if (!cpfValido(cpf)) return { ok: false, origem: 'erro', erro: 'CPF inválido.' };
+    if (!cpfValido(cpf)) return { ok: false, origem: 'erro', motivo: 'cpf_invalido', erro: 'CPF inválido.' };
 
     const reg = await repo.obter(cpf);
     const t = agora();
@@ -349,16 +364,17 @@ function criar(opts = {}) {
     }
     // "Atualizar" em sequência não pode virar martelada: dentro do cooldown vale o que há.
     if (reg && forcar && t.getTime() - lerUtc(reg.consultado_em).getTime() < cooldownForcarMs) {
-      return publico(cpf, reg, { ok: true, origem: 'cache', aviso: 'Consultado há poucos minutos; mostrando o resultado guardado.' });
+      return publico(cpf, reg, { ok: true, origem: 'cache', aviso: 'Consultado há menos de ' + cooldownForcarMin + ' minutos; mostrando o resultado guardado.' });
     }
 
-    const recusa = async (motivo) => reg
-      ? publico(cpf, reg, { ok: true, origem: 'cache-antigo', aviso: motivo })
-      : { ok: false, origem: 'erro', cpf_mascarado: cpfMascarado(cpf), situacao: 'sem_dado', situacao_rotulo: SITUACAO.sem_dado.rotulo, tom: 'neutro', erro: motivo };
+    // `codigo` diz POR QUE não consultou (a rota o traduz em status HTTP).
+    const recusa = (codigo, texto) => reg
+      ? publico(cpf, reg, { ok: true, origem: 'cache-antigo', motivo: codigo, aviso: texto })
+      : { ok: false, origem: 'erro', motivo: codigo, cpf_mascarado: cpfMascarado(cpf), situacao: 'sem_dado', situacao_rotulo: SITUACAO.sem_dado.rotulo, tom: 'neutro', erro: texto };
 
-    if (!ativa()) return recusa('A consulta à BRK está desligada neste ambiente.');
+    if (!ativa()) return recusa('desligada', 'A consulta à BRK está desligada neste ambiente.');
     const motivo = await bloqueioDeRitmo();
-    if (motivo) return recusa('Limite de ritmo da BRK: ' + motivo + '.');
+    if (motivo) return recusa('ritmo', 'Limite de ritmo da BRK: ' + motivo + '.');
 
     const idChamada = await repo.abrirChamada(fmtUtc(t), por || 'sistema');
     let resp;
@@ -370,13 +386,13 @@ function criar(opts = {}) {
       });
     } catch (e) {
       await repo.fecharChamada(idChamada, 'falha');
-      return recusa('A BRK não respondeu (' + mascararTexto(e && e.message) + ').');
+      return recusa('rede', 'A BRK não respondeu (' + mascararTexto(e && e.message) + ').');
     }
 
     const d = interpretar(resp.texto);
     if (!d.conclusiva) {
       await repo.fecharChamada(idChamada, 'falha');
-      return recusa('A BRK não deu resposta conclusiva: ' + d.erro);
+      return recusa('inconclusiva', 'A BRK não deu resposta conclusiva: ' + d.erro);
     }
 
     await repo.salvar(cpf, d, por || 'sistema', fmtUtc(agora()));
@@ -388,7 +404,7 @@ function criar(opts = {}) {
   /** Mesma consulta, mas pelo id do condutor: a tela nunca precisa saber o CPF. */
   async function consultarPorCondutor(condutorId, opcoes) {
     const c = await repo.condutorPorId(condutorId);
-    if (!c) return { ok: false, origem: 'erro', erro: 'Condutor não encontrado.' };
+    if (!c) return { ok: false, origem: 'erro', motivo: 'nao_encontrado', erro: 'Condutor não encontrado.' };
     return consultar(c.cpf, opcoes);
   }
 
@@ -407,7 +423,8 @@ function criar(opts = {}) {
       const reg = l.consultado_em ? l : null; // LEFT JOIN sem linha = nunca consultado
       const c = classificar(reg, t);
       resumo[c.situacao] += 1;
-      return Object.assign({ condutor_id: l.condutor_id, nome: l.nome }, publico(l.cpf, reg, {}));
+      // CPF inteiro só na lista da tela de trabalho (ver o cabeçalho deste arquivo).
+      return Object.assign({ condutor_id: l.condutor_id, nome: l.nome, cpf: cpfFormatado(l.cpf) }, publico(l.cpf, reg, {}));
     });
     return { itens, resumo, situacoes: SITUACOES, ativa: ativa() };
   }
@@ -417,6 +434,6 @@ function criar(opts = {}) {
 
 module.exports = {
   criar, classificar, precisaConsultar, interpretar,
-  cpfMascarado, mascararTexto, soData, diaSP, diasEntre,
+  cpfMascarado, cpfFormatado, mascararTexto, soData, diaSP, diasEntre,
   SITUACOES, SITUACAO, CODIGOS_CONCLUSIVOS, DIAS_AVISO,
 };

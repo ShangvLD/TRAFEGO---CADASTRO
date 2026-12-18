@@ -483,3 +483,153 @@
     .cx-espera__apoio { display: inline; margin-left: 6px; }
     .cx-busca { max-width: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* ACOMPANHAMENTO: filtro por formulário (18/12/2026)                 */
+/* ------------------------------------------------------------------ */
+.cx-modulos { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 var(--space-3); }
+.cx-modulos[hidden] { display: none; }
+.cx-modulo {
+    font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: var(--radius-pill);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
+}
+.cx-modulo:hover { border-color: #c3ccd8; color: var(--text); }
+.cx-modulo[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
+.cx-modulo__n {
+    font-size: 0.74rem; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill);
+    background: var(--surface-muted); border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+.cx-modulo[aria-pressed="true"] .cx-modulo__n { background: #fff; border-color: #b9d6ef; }
+.cx-modulo:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+
+/* ================================================================== */
+/* VISUAL DO PROTÓTIPO, aplicado ao Painel único (18/12/2026)         */
+/* Origem: docs/v2/visual-geral/prototipo/v1 (pcab, kpi, abas, caixa) */
+/* Tokens do sistema real (base.css); nada de cor nova fora daqui.    */
+/* ================================================================== */
+.pv-cab { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; }
+.pv-cab__linha { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pv-cab__tit h2 { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+.pv-cab__tit p { margin: 2px 0 0; font-size: .88rem; color: var(--text-secondary); }
+.pv-cab__acoes { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pv-fontes { font-size: .84rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pv-fontes--aviso { color: var(--warning); font-weight: 600; }
+.pv-btn-sec {
+    font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; height: 38px; padding: 0 14px;
+    display: inline-flex; align-items: center; gap: 6px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.pv-btn-sec .material-symbols-rounded { font-size: 18px; }
+.pv-btn-sec:hover { background: var(--surface-muted); border-color: #c3ccd8; }
+.pv-btn-sec:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.pv-cab .cx-modulos { margin: 0; }
+
+.pv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 900px) { .pv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pv-kpi {
+    position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; min-width: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 2px;
+}
+.pv-kpi:hover { border-color: #c3ccd8; }
+.pv-kpi[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.pv-kpi:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.pv-kpi__rot { font-size: .88rem; font-weight: 600; color: #334155; }
+.pv-kpi__val { font-size: 1.85rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text); }
+.pv-kpi__apoio { font-size: .82rem; color: var(--text-secondary); }
+.pv-kpi--warn .pv-kpi__val { color: #8a5a05; }
+.pv-kpi--err .pv-kpi__val { color: #a4262c; }
+.pv-kpi__marca { position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; }
+.pv-kpi--warn .pv-kpi__marca { background: var(--warning); }
+.pv-kpi--err .pv-kpi__marca { background: var(--danger); }
+
+.pv-cartao { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.cx--proto .cx-pastas { padding: 10px 16px 0; margin: 0; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.cx--proto .cx-pasta { padding: 10px 12px; margin-bottom: -1px; white-space: nowrap; font-size: .95rem; color: #334155; }
+.cx--proto .cx-pasta__n { border: 0; background: #eef2f6; color: #334155; }
+.pv-ferr { padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #eef2f6; }
+.pv-busca { position: relative; flex: 1 1 260px; max-width: 420px; }
+.pv-busca .material-symbols-rounded { position: absolute; left: 10px; top: 9px; font-size: 20px; color: var(--text-secondary); }
+.pv-busca input { width: 100%; height: 38px; padding: 0 10px 0 36px; font: inherit; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.pv-busca input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+.pv-caixa { list-style: none; margin: 0; padding: 0; }
+.pv-l {
+    display: grid; grid-template-columns: auto minmax(150px, 1.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(130px, 1fr) minmax(104px, auto) 84px;
+    gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eef2f6; cursor: pointer; background: var(--surface-muted);
+}
+.pv-l:last-child { border-bottom: 0; }
+.pv-l:hover { background: #f1f5f9; box-shadow: inset 0 0 0 1px var(--border); }
+.pv-l:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #9ec6ea; }
+.pv-l--nova { background: var(--surface); border-left: 3px solid var(--primary); padding-left: 13px; }
+.pv-l--nova .pv-de b, .pv-l--nova .pv-as { font-weight: 700; color: var(--text); }
+.pv-sema { display: inline-flex; gap: 3px; }
+.pv-sema__s { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; border: 1px solid transparent; }
+.pv-sema__s .material-symbols-rounded { font-size: 16px; }
+.pv-sema__s--ok { background: var(--success-soft); color: var(--success); }
+.pv-sema__s--warn { background: var(--warning-soft); color: #8a5a05; }
+.pv-sema__s--err { background: var(--danger); color: #fff; }
+.pv-sema__s--neu { background: #f1f5f9; color: var(--text-secondary); border: 1px dashed #cbd5e1; }
+.pv-de, .pv-txt { display: grid; min-width: 0; }
+.pv-de b { font-weight: 600; font-size: .94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.pv-de small, .pv-sit small { font-size: .76rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-as { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-placa { font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.pv-pv { font-size: .84rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cli { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.pv-sit { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.pv-dt { display: grid; justify-items: end; gap: 4px; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.pv-espera { font-weight: 700; color: var(--text); }
+.pv-espera--err { color: #a4262c; }
+.pv-bi { display: block; width: 84px; height: 6px; border-radius: 3px; background: #eef2f6; overflow: hidden; }
+.pv-bi > span { display: block; height: 100%; border-radius: 3px; }
+.pv-bi--ok > span { background: var(--success); }
+.pv-bi--warn > span { background: var(--warning); }
+.pv-bi--err > span { background: var(--danger); }
+.pv-ac { display: flex; justify-content: flex-end; }
+.pv-btn {
+    font: inherit; font-weight: 600; font-size: .86rem; cursor: pointer; height: 32px; padding: 0 14px;
+    border-radius: var(--radius-sm); border: 1px solid var(--primary); background: var(--primary); color: #fff;
+}
+.pv-btn:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.pv-btn:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+/* Celular: a linha vira cartão, sem perder nenhuma informação. */
+@media (max-width: 860px) {
+    .pv-l { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sema de ac" "txt txt txt" "cli cli cli" "sit sit dt"; row-gap: 8px; }
+    .pv-sema { grid-area: sema; } .pv-de { grid-area: de; } .pv-ac { grid-area: ac; }
+    .pv-txt { grid-area: txt; } .pv-cli { grid-area: cli; } .pv-sit { grid-area: sit; } .pv-dt { grid-area: dt; }
+}
+
+/* ---- Visual do protótipo nos painéis de formulário (18/12/2026) ----------
+   Seleção para exportar documentos, prioridade e ações da tela dona. */
+.pv-l--sel { grid-template-columns: 22px auto minmax(150px, 1.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(130px, 1fr) minmax(104px, auto) minmax(84px, auto); }
+.pv-sel input, .pv-todas input { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+.pv-todas { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; color: var(--text-secondary); cursor: pointer; margin-left: auto; }
+.pv-prio { display: block; line-height: 1; margin-top: 2px; }
+.pv-ac { gap: 6px; align-items: center; }
+.cx--proto .cx-filtros { padding: 12px 16px; margin: 0; border-bottom: 1px solid #eef2f6; }
+@media (max-width: 860px) {
+    .pv-l--sel { grid-template-columns: 22px auto minmax(0, 1fr) auto; grid-template-areas: "sel sema de ac" "txt txt txt txt" "cli cli cli cli" "sit sit sit dt"; }
+    .pv-sel { grid-area: sel; }
+}
+
+/* A última coluna (ações) cresce com o botão: com o menu aberto a lista ficou
+   mais estreita e o "Abrir" de 84 px fixos era cortado na borda.
+   O :not() preserva a linha com caixa de seleção, que tem uma coluna a mais e
+   é definida antes daqui (mesma especificidade: a última venceria). */
+.pv-l:not(.pv-l--sel) { grid-template-columns: auto minmax(150px, 1.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(130px, 1fr) minmax(104px, auto) minmax(84px, auto); }
+@media (max-width: 860px) {
+    .pv-l:not(.pv-l--sel) { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+/* "Abrir" usa .btn-acao (botão de ícone, 34 px quadrado em paginas.css) só
+   para o clique ser o mesmo; com texto ele precisa da largura do texto. */
+.pv-btn.btn-acao { width: auto; display: inline-flex; align-items: center; white-space: nowrap; color: #fff; }
+.pv-btn.btn-acao:hover { color: #fff; }
+
+/* Chip de situação como o do protótipo (chipSituacao em nucleo.js): só cor e
+   rótulo. O ícone dentro da pílula não diz nada que o texto já não diga e
+   deixa a linha visualmente ruidosa. Vale só na lista no desenho novo. */
+.cx--proto .pv-sit .est .material-symbols-rounded { display: none; }
+.cx--proto .pv-sit .est { padding: .18em .65em; font-size: .84rem; font-weight: 600; border-radius: 999px; }

@@ -256,6 +256,10 @@ function hidratar(row, ctx = {}) {
     // Campos que a tela de acompanhamento filtra e mostra em coluna.
     condutor: util(campos['CONDUTOR']) || util(campos['NOME']),
     proprietario: util(campos['PROPRIETÁRIO']) || util(campos['PROPRIETARIO']),
+    // CPF do condutor, inteiro: quem cadastra copia ele para o Datapar e as
+    // gerenciadoras. Já viajava nesta mesma resposta dentro de "detalhes";
+    // aqui só vem separado para a lista mostrar e buscar. Nunca vai para log.
+    cpf: util(campos['CPF']) || util(campos['CPF DO CONDUTOR']),
     placas,
     // As duas placas SEPARADAS, além do array acima. O array serve ao filtro
     // ("esta placa aparece no cadastro?"), mas não diz qual é cavalo e qual é

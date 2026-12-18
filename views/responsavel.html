@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel de aprovação — Tráfego | Jomed</title>
+    <title>Solicitações de cadastro — Tráfego | Jomed</title>
     <link rel="icon" type="image/png" href="/img/logo-jomed.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,12 +12,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
-    <link rel="stylesheet" href="/css/lateral.css">
+    <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
-    <link rel="stylesheet" href="/css/caixa.css">
+    <link rel="stylesheet" href="/css/caixa.css?v=20261218s">
+    <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
+    <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
+    <!-- Janela de detalhe no desenho do protótipo (peças em public/v2, escopadas em .av). -->
+    <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
+    <link rel="stylesheet" href="/v2/detalhe.css?v=20261218t">
 </head>
-<body class="has-header">
+<body class="has-header pele-v2">
 
     <!-- ============================= HEADER ============================= -->
     <header class="app-header">
@@ -62,7 +67,7 @@
 
         <!-- Hero -->
         <section class="card card--hero">
-            <h2>Painel de aprovação</h2>
+            <h2>Solicitações de cadastro</h2>
             <p>Aqui você revisa as solicitações recebidas, consulta as respostas e os anexos, e define se cada cadastro é aprovado ou reprovado.</p>
         </section>
 
@@ -80,7 +85,7 @@
         <div id="cx-topo"></div>
 
         <!-- Lista de solicitações -->
-        <section class="card">
+        <section class="card card--lista">
             <div class="card-header">
                 <h3><span class="material-symbols-rounded" style="color:var(--primary);vertical-align:-5px">list_alt</span> Solicitações recebidas</h3>
                 <div class="acoes-painel">
@@ -106,16 +111,18 @@
     </main>
 
     <!-- Modal de detalhes da solicitação -->
-    <div class="modal-overlay" id="modal-detalhe" hidden>
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
-            <div class="modal-header">
-                <h3 id="modal-titulo"><span class="material-symbols-rounded" style="color:var(--primary);vertical-align:-5px">assignment</span> Detalhes da solicitação</h3>
-                <button class="modal-close" id="modal-fechar" type="button" aria-label="Fechar">
-                    <span class="material-symbols-rounded">close</span>
-                </button>
+    <!-- Janela "Detalhes da solicitação": desenho do protótipo (janela(id) de
+         docs/v2/visual-geral/prototipo/v1/js/pg-outras.js). O conteúdo é
+         montado com as peças de public/v2/janela-solicitacao.js. -->
+    <div class="av det-camada" id="modal-detalhe" hidden>
+        <div class="fundo" data-fechar-janela></div>
+        <div class="modal modal--larga" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+            <div class="modal__cab">
+                <div><h2 id="modal-titulo">Detalhes da solicitação</h2><p id="modal-sub"></p></div>
+                <button class="btn btn--icone btn--fantasma" id="modal-fechar" type="button" aria-label="Fechar"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
             </div>
-            <div class="modal-body" id="modal-body"></div>
-            <div class="modal-footer" id="modal-footer"></div>
+            <div class="modal__corpo" id="modal-body"></div>
+            <div class="modal__pe" id="modal-footer"></div>
         </div>
     </div>
 
@@ -126,12 +133,16 @@
     </div>
 
     <script src="/js/app.js"></script>
-    <script src="/js/lateral.js"></script>
+    <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
-    <script src="/js/caixa.js"></script>
+    <script src="/js/caixa.js?v=20261218t"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
+    <script src="/v2/icones.js?v=20261218g"></script>
+    <script src="/v2/base.js?v=20261218g"></script>
+    <script src="/v2/fichas.js?v=20261218t"></script>
+    <script src="/v2/janela-solicitacao.js?v=20261218t"></script>
     <script>
         /**
          * É o resultado do RDO?
@@ -200,25 +211,8 @@
          * O rótulo e a ajuda continuam vindo do servidor (src/fluxo.js).
          */
 
-        // As cores dos clientes e os chips vivem em public/js/app.js: as outras
-        // telas (relatórios, minhas solicitações, painel genérico) precisavam do
-        // MESMO tratamento, e era a cópia por tela que deixava uma certa e as
-        // demais mostrando o assunto cru — com os "| | | |" das colunas vazias
-        // que vieram do Microsoft Forms.
-        const corCliente = window.corCliente;
-        const clientesChips = window.clientesChips;
-
-        // Ícone do documento conforme a extensão do arquivo.
-        function iconeArquivo(nome, url) {
-            const alvo = String(nome || url || '').toLowerCase();
-            if (/\.pdf(\?|$)/.test(alvo)) return 'picture_as_pdf';
-            if (/\.(docx?|odt|rtf)(\?|$)/.test(alvo)) return 'description';
-            if (/\.(xlsx?|csv|ods)(\?|$)/.test(alvo)) return 'table';
-            if (/\.(pptx?|odp)(\?|$)/.test(alvo)) return 'slideshow';
-            if (/\.(png|jpe?g|gif|webp|bmp|svg|heic)(\?|$)/.test(alvo)) return 'image';
-            if (/\.(zip|rar|7z)(\?|$)/.test(alvo)) return 'folder_zip';
-            return 'attach_file';
-        }
+        // As cores e os chips de cliente vivem em public/js/app.js (lista) e em
+        // public/v2/base.js (janela, CVG.chipCliente) — a mesma tabela de cores.
 
         // Resumo do anexo para a coluna da tabela (só a contagem).
         function anexosResumo(anexos, nativos) {
@@ -243,195 +237,105 @@
                 : '<span style="color:var(--text-secondary)">—</span>';
         }
 
-        // O anexo é uma imagem? (para mostrar miniatura em vez de ícone genérico)
-        function ehImagem(nome, url) {
-            const alvo = String(nome || url || '').toLowerCase();
-            return /\.(png|jpe?g|gif|webp|bmp|heic)(\?|$)/.test(alvo);
+        /* ==================================================================
+           JANELA "DETALHES DA SOLICITAÇÃO" — desenho do protótipo
+           (janela(id) de docs/v2/visual-geral/prototipo/v1/js/pg-outras.js).
+
+           As peças comuns (chips, pré-análise, fichas, tempo, documentos)
+           estão em public/v2/janela-solicitacao.js, as mesmas do painel dos
+           módulos. Aqui fica o que é desta tela: a pesquisa RDO, a decisão
+           POR CLIENTE e o rodapé. Os ids e classes que os tratadores de
+           clique procuram (.btn-rdo, #rdo-*, .rdo-desfazer, .rdo-ver,
+           .btn-cli, .btn-modal) continuam os mesmos.
+           ================================================================== */
+        const J = window.JanelaSolicitacao;
+        const ic = (n) => window.ic(n);
+
+        /** Terminou? (o fluxo do servidor manda; telas antigas só têm status_geral) */
+        function finalizada(s) {
+            return s.situacao ? !!s.situacao.finalizado
+                : ['aprovado', 'reprovado', 'parcial'].includes(s.status_geral);
         }
 
-        // O anexo parece a foto do condutor/motorista? (pelo nome do arquivo)
-        function ehFotoCondutor(nome) {
-            return /condutor|motorista|foto/i.test(String(nome || ''));
-        }
-
-        // Deixa e-mail/link clicável dentro do valor de um detalhe.
-        function valorDetalhe(val) {
-            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return `<a href="mailto:${esc(val)}">${esc(val)}</a>`;
-            return esc(val);
-        }
-
-        // Acha o anexo que é a foto do condutor: prioriza nome com
-        // condutor/motorista/foto; senão, a primeira imagem anexada.
-        function acharFotoCondutor(anexos) {
-            const imgs = (Array.isArray(anexos) ? anexos : []).filter((a) => a.url && ehImagem(a.nome, a.url));
-            if (!imgs.length) return null;
-            return imgs.find((a) => ehFotoCondutor(a.nome)) || imgs[0];
-        }
-
-        // Quebra "Condutor: X | CPF: Y | Contato: ." em linhas organizadas,
-        // na ordem em que vieram do Forms, ocultando campos vazios/placeholder.
-        // Se houver foto do condutor, mostra uma miniatura ao lado do nome.
-        function detalhesCampos(detalhes, anexos) {
-            const txt = String(detalhes || '').trim();
-            if (!txt) return '<p class="modal-vazio">Sem detalhes informados.</p>';
-            const foto = acharFotoCondutor(anexos);
-            const linhas = [];
-            for (const parte of txt.split(/\s*\|\s*/)) {
-                const i = parte.indexOf(':');
-                let rot = '', val = parte.trim();
-                if (i >= 0) { rot = parte.slice(0, i).trim(); val = parte.slice(i + 1).trim(); }
-                if (!val || /^[.\-–—\s]*$/.test(val)) continue; // pula vazio ou "." / "-"
-                const ehCondutor = /^condutor$/i.test(rot);
-                const miniFoto = (ehCondutor && foto)
-                    ? `<a class="condutor-foto" href="${esc(foto.url)}" target="_blank" rel="noopener" title="Abrir foto do condutor">
-                           <img src="${esc(foto.url)}" alt="Foto do condutor" loading="lazy" onerror="this.remove()">
-                           <span class="material-symbols-rounded">account_circle</span>
-                       </a>`
-                    : '';
-                linhas.push(
-                    `<div class="campo${ehCondutor ? ' campo-condutor' : ''}">` +
-                    (rot ? `<span class="campo-rot">${esc(rot)}</span>` : '') +
-                    `<span class="campo-val">${miniFoto}<span class="campo-texto">${valorDetalhe(val)}</span></span></div>`
-                );
-            }
-            return linhas.length
-                ? `<div class="detalhe-campos">${linhas.join('')}</div>`
-                : '<p class="modal-vazio">Sem detalhes informados.</p>';
-        }
-
-        // Card de um documento anexado (dentro do modal).
-        function anexoCard(a) {
-            const icone = iconeArquivo(a.nome, a.url);
-            const nome = esc(a.nome || 'Documento');
-            const condutor = ehFotoCondutor(a.nome);
-
-            if (!a.url) {
-                return `<div class="anexo-card is-plain">
-                    <span class="anexo-card__icon material-symbols-rounded">${icone}</span>
-                    <span class="anexo-card__info"><strong>${nome}</strong><small>Sem link disponível</small></span>
-                </div>`;
-            }
-
-            // Imagens ganham miniatura (com fallback para ícone caso não carregue).
-            const visual = ehImagem(a.nome, a.url)
-                ? `<span class="anexo-card__thumb">
-                       <img src="${esc(a.url)}" alt="" loading="lazy" onerror="this.remove()">
-                       <span class="material-symbols-rounded">${icone}</span>
-                   </span>`
-                : `<span class="anexo-card__icon material-symbols-rounded">${icone}</span>`;
-            const legenda = condutor ? 'Foto do condutor' : 'Abrir no Microsoft 365';
-
-            return `<a class="anexo-card${condutor ? ' is-condutor' : ''}" href="${esc(a.url)}" target="_blank" rel="noopener">
-                ${visual}
-                <span class="anexo-card__info"><strong>${nome}</strong><small>${legenda}</small></span>
-                <span class="anexo-card__open material-symbols-rounded">open_in_new</span>
-            </a>`;
-        }
-
-        function linhaDetalhe(rot, val) {
-            return `<div class="detalhe-linha"><span class="detalhe-rot">${rot}</span><span class="detalhe-val">${val}</span></div>`;
-        }
-
-        // Seção "Decisão por cliente": um bloco por cliente com o selo atual e
-        // os botões Aprovar/Reprovar individuais.
         /**
-         * Bloco da pesquisa RDO — a etapa que vem ANTES das gerenciadoras.
+         * Pesquisa RDO — a etapa que vem ANTES das gerenciadoras.
          *
          * Três estados: não pesquisado (pergunta), aprovado (liberado) e
          * reprovado (fim de linha, com o comprovante à vista). O comprovante é
          * exigido ANTES de gravar a reprovação: gravar primeiro e cobrar depois
          * deixaria cadastros reprovados sem prova.
+         *
+         * Quem acompanha o painel (admin e responsável) responde a pesquisa.
+         * O SOLICITANTE não vê nada disso — para ele o servidor já apaga o
+         * resultado, e sobra só a situação do cadastro.
          */
         function blocoRdo(s) {
-            // Quem acompanha o painel (admin e responsável) responde a pesquisa.
-            // O SOLICITANTE não vê nada disso — para ele o servidor já apaga o
-            // resultado, e sobra só a situação do cadastro na linha e no badge.
             if (!podeVerRdo) return '';
 
             const rdo = s.rdo || {};
             const docs = docsDoModal[s.id] || [];
             // TODOS os comprovantes, não só o primeiro: o mesmo tipo enviado de
-            // novo vira RESULTADO_RDO_2 em vez de sobrescrever, então a partir
-            // do segundo envio existe mais de um arquivo para mostrar.
+            // novo vira RESULTADO_RDO_2 em vez de sobrescrever.
             const comprovantes = docs.filter((d) => ehRdo(d.tipo));
             // rdo.temComprovante é o SINAL de que existe anexo, usado por quem
-            // não recebe a lista de arquivos (o solicitante).
+            // não recebe a lista de arquivos.
             const anexado = comprovantes.length > 0 || rdo.temComprovante === true;
+            const tit = J.secao('travel_explore', 'Pesquisa RDO');
 
             if (rdo.aprovado === null || rdo.aprovado === undefined) {
-                return `<div class="rdo-bloco rdo-bloco--pergunta">
-                    <div class="rdo-titulo"><span class="material-symbols-rounded">travel_explore</span> RDO aprovado?</div>
-                    <p class="rdo-ajuda">Pesquisa interna, feita antes de acionar as gerenciadoras.</p>
-                    <div class="rdo-acoes">
-                        <button type="button" class="btn-rdo sim" data-rdo="sim">
-                            <span class="material-symbols-rounded">check</span> Sim
-                        </button>
-                        <button type="button" class="btn-rdo nao" data-rdo="nao">
-                            <span class="material-symbols-rounded">close</span> Não
-                        </button>
+                return tit + `<div class="alerta alerta--warn rdo-v2">
+                    <div class="rdo-v2__linha">${ic('warning')}<span><strong>Ainda não pesquisado</strong>
+                        Pesquisa interna, feita antes de acionar as gerenciadoras. A decisão por cliente só abre depois desta etapa.</span></div>
+                    <div class="rdo-v2__acoes">
+                        <button type="button" class="btn btn--ok btn-rdo" data-rdo="sim">${ic('check')}RDO aprovado</button>
+                        <button type="button" class="btn btn--err btn-rdo" data-rdo="nao">${ic('close')}Reprovado no RDO</button>
                     </div>
-                    <div id="rdo-reprova" hidden>
-                        <label class="rdo-campo" for="rdo-obs">Motivo da reprovação <span class="rdo-req">*</span></label>
-                        <textarea id="rdo-obs" rows="2" placeholder="Por que este cadastro foi reprovado?"></textarea>
-
-                        <label class="rdo-campo">Documento do RDO <span class="rdo-req">*</span></label>
+                    <div class="rdo-v2__form" id="rdo-reprova" hidden>
+                        <label class="campo"><span>Motivo da reprovação *</span>
+                            <textarea id="rdo-obs" rows="2" placeholder="Por que este cadastro foi reprovado?"></textarea></label>
+                        <div class="campo"><span>Documento do RDO *</span>
                         ${anexado
-                            ? `<p class="rdo-ok"><span class="material-symbols-rounded">check_circle</span>
-                                 ${comprovantes.length
-                                     ? esc(comprovantes[0].nome_original || comprovantes[0].nome_arquivo) + ' anexado.'
-                                     : 'Comprovante anexado.'}</p>`
-                            : `<label class="btn-rdo escolher" id="rdo-escolher">
-                                   <span class="material-symbols-rounded">attach_file</span> Selecionar PDF
-                                   <input type="file" id="rdo-arquivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
-                               </label>
-                               <div class="rdo-escolhido" id="rdo-escolhido" hidden></div>`}
-
-                        <p class="rdo-exigencia">
-                            <span class="material-symbols-rounded">info</span>
-                            Sem o motivo e o documento anexado o cadastro não pode ser reprovado.
-                        </p>
-
-                        <button type="button" class="btn-rdo confirmar" id="rdo-confirmar">
-                            Reprovar RDO
-                        </button>
+                            ? `<p class="rdo-v2__msg is-ok">${ic('check_circle')} ${comprovantes.length
+                                 ? esc(comprovantes[0].nome_original || comprovantes[0].nome_arquivo) + ' anexado.'
+                                 : 'Comprovante anexado.'}</p>`
+                            : `<div class="rdo-v2__arquivo">
+                                   <label class="btn btn--pequeno" id="rdo-escolher">${ic('attach_file')}Selecionar arquivo
+                                       <input type="file" id="rdo-arquivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden></label>
+                                   <small class="mudo">PDF, JPG ou PNG, até 15 MB</small>
+                               </div>
+                               <div class="rdo-v2__arquivo" id="rdo-escolhido" hidden></div>`}
+                        </div>
+                        <p class="rdo-v2__msg mudo">${ic('info')} Sem o motivo e o documento anexado o cadastro não pode ser reprovado.</p>
+                        <div><button type="button" class="btn btn--err btn-rdo" id="rdo-confirmar">Reprovar RDO</button></div>
                         <div class="rdo-estado" id="rdo-estado" hidden></div>
-                        <div class="rdo-erro" id="rdo-erro" hidden></div>
+                        <div class="rdo-v2__erro" id="rdo-erro" hidden></div>
                     </div>
                 </div>`;
             }
 
-            const quem = `${esc(rdo.por || '—')}${rdo.em ? ' · ' + formatarData(rdo.em) : ''}`;
-            const obs = rdo.obs ? `<div class="rdo-obs">${esc(rdo.obs)}</div>` : '';
+            const quem = `${rdo.em ? esc(formatarData(rdo.em)) + ' · ' : ''}${esc(rdo.por || '—')}`;
 
             if (rdo.aprovado === false) {
-                return `<div class="rdo-bloco rdo-bloco--reprovado">
-                    <div class="rdo-titulo"><span class="material-symbols-rounded">block</span> Reprovado no RDO</div>
-                    <p class="rdo-ajuda">Não segue para as gerenciadoras. Reprovado por ${quem}.</p>
-                    ${rdo.obs ? '<div class="rdo-rotulo-obs">Motivo</div>' : ''}
-                    ${obs}
+                return tit + `<div class="alerta alerta--err rdo-v2">
+                    <div class="rdo-v2__linha">${ic('block')}<span><strong>Reprovado no RDO</strong>
+                        Não segue para as gerenciadoras. ${quem}</span></div>
+                    <p><b>Motivo:</b> ${rdo.obs ? esc(rdo.obs) : 'nenhum motivo foi registrado.'}</p>
                     ${comprovantes.length
-                        ? `<div class="rdo-anexos">
-                             <div class="rdo-rotulo-obs">Documentos anexados</div>
-                             ${comprovantes.map((c) => `
-                               <div class="rdo-doc">
-                                 <span class="material-symbols-rounded">description</span>
-                                 <span class="rdo-doc-nome">${esc(c.nome_original || c.nome_arquivo)}</span>
-                                 <span class="rdo-doc-tam">${formatarTamanho(c.tamanho)}</span>
-                                 <button type="button" class="rdo-ver" data-doc="${c.id}">Visualizar</button>
-                               </div>`).join('')}
-                           </div>`
+                        ? `<div class="rdo-v2__docs">${comprovantes.map((c) => `
+                             <div class="rdo-v2__doc">${ic('description')}<b>${esc(c.nome_original || c.nome_arquivo)}</b>
+                               <span class="mudo">${formatarTamanho(c.tamanho)}</span>
+                               <button type="button" class="btn btn--pequeno rdo-ver" data-doc="${c.id}">Visualizar</button></div>`).join('')}</div>`
                         : anexado
-                            ? `<p class="rdo-ok"><span class="material-symbols-rounded">check_circle</span>
-                                 Comprovante anexado.</p>`
-                            : '<p class="rdo-exigencia">Comprovante não localizado.</p>'}
+                            ? `<p>${ic('check_circle')} Comprovante anexado.</p>`
+                            : '<p>Comprovante não localizado.</p>'}
                     ${botaoDesfazerRdo(s)}
                 </div>`;
             }
 
-            return `<div class="rdo-bloco rdo-bloco--aprovado">
-                <div class="rdo-titulo"><span class="material-symbols-rounded">verified</span> RDO aprovado</div>
-                <p class="rdo-ajuda">Liberado para as gerenciadoras. Aprovado por ${quem}.</p>
-                ${obs}
+            return tit + `<div class="alerta alerta--ok rdo-v2">
+                <div class="rdo-v2__linha">${ic('check_circle')}<span><strong>RDO aprovado</strong>
+                    Liberado para as gerenciadoras. ${quem}</span></div>
+                ${rdo.obs ? `<p><b>Observação:</b> ${esc(rdo.obs)}</p>` : ''}
                 ${botaoDesfazerRdo(s)}
             </div>`;
         }
@@ -439,189 +343,125 @@
         /**
          * "Refazer pesquisa": desfaz a resposta do RDO.
          *
-         * Os dois botões ("Sim" e "Não") gravam no primeiro clique, e errar o
-         * lado é fácil — foi o que motivou isto. Fica discreto, no rodapé do
-         * bloco, porque é conserto de engano e não uma etapa do processo.
+         * Os dois botões gravam no primeiro clique, e errar o lado é fácil —
+         * foi o que motivou isto. Fica discreto, no pé do bloco, porque é
+         * conserto de engano e não uma etapa do processo.
          */
         function botaoDesfazerRdo(s) {
             const decididos = Object.keys(s.decisoes || {}).length;
-            return `<button type="button" class="rdo-desfazer" data-decisoes="${decididos}">
-                <span class="material-symbols-rounded">undo</span> Refazer pesquisa
-            </button>`;
-        }
-
-        function decisaoPorCliente(s) {
-            const clientes = s.clientes || [];
-            if (!clientes.length) return '<p class="modal-vazio">Sem clientes nesta solicitação.</p>';
-
-            // Sem o RDO respondido (ou com ele reprovado), decidir cliente não
-            // faz sentido — o processo nem chegou nas gerenciadoras.
-            const barrado = s.situacao && !s.situacao.podeDecidirClientes;
-            if (barrado) {
-                return `<p class="modal-vazio">${esc(s.situacao.ajuda)}</p>`;
-            }
-            const decisoes = s.decisoes || {};
-            const linhas = clientes.map((c) => {
-                const d = decisoes[c] || {};
-                const st = d.status || 'pendente';
-                const cor = corCliente(c.toUpperCase());
-                const info = (st !== 'pendente' && (d.por || d.em))
-                    ? `<div class="cli-info">por ${esc(d.por || '—')}${d.em ? ' · ' + formatarData(d.em) : ''}</div>`
-                    : '';
-                const obs = d.obs
-                    ? `<div class="cli-obs"><span class="material-symbols-rounded">chat</span>${esc(d.obs)}</div>`
-                    : '';
-                return `<div class="cli-decisao" data-cliente="${esc(c)}">
-                    <div class="cli-topo">
-                        <span class="cliente-chip" style="--chip:${cor}">${esc(c)}</span>
-                        ${BADGE[st] || ''}
-                    </div>
-                    <div class="cli-acoes">
-                        <button type="button" class="btn-cli aprovar${st === 'aprovado' ? ' ativo' : ''}" data-cliente="${esc(c)}" data-status="aprovado">
-                            <span class="material-symbols-rounded">check</span> Aprovar
-                        </button>
-                        <button type="button" class="btn-cli reprovar${st === 'reprovado' ? ' ativo' : ''}" data-cliente="${esc(c)}" data-status="reprovado">
-                            <span class="material-symbols-rounded">close</span> Reprovar
-                        </button>
-                        ${st === 'pendente' ? '' : `
-                        <button type="button" class="btn-cli limpar" data-cliente="${esc(c)}" data-status="pendente"
-                                title="Desfaz a decisão e devolve este cliente para pendente">
-                            <span class="material-symbols-rounded">undo</span> Limpar
-                        </button>`}
-                    </div>
-                    ${info}${obs}
-                </div>`;
-            }).join('');
-            return `<div class="cli-lista">${linhas}</div>`;
+            return `<button type="button" class="rdo-v2__desfazer rdo-desfazer" data-decisoes="${decididos}">
+                ${ic('undo')}Refazer pesquisa</button>`;
         }
 
         /**
-         * Card de um documento enviado PELO PORTAL.
-         *
-         * Diferente do anexo antigo: aquele mora no SharePoint e abre no
-         * Microsoft 365; este mora no nosso storage e abre por URL assinada,
-         * com validade. Por isso os dois cards existem em separado, e a
-         * legenda diz de onde o arquivo veio — no meio de uma análise, saber
-         * a origem do documento importa.
+         * Decisão por cliente: um cartão por cliente com a decisão atual e os
+         * botões Aprovar / Reprovar (clientes-dec do protótipo). Decisão
+         * tomada continua corrigível pelos mesmos botões, e "Limpar decisão"
+         * devolve o cliente para pendente.
          */
-        function documentoCard(d) {
-            const nome = esc(d.tipo || d.nome_arquivo);
-            const tamanho = d.tamanho ? Math.max(1, Math.round(d.tamanho / 1024)) + ' KB' : '';
+        const DECISAO = {
+            aprovado: { tom: 'ok', rot: 'Aprovado' },
+            reprovado: { tom: 'err', rot: 'Reprovado' },
+        };
+        function decisaoPorCliente(s) {
+            const clientes = s.clientes || [];
+            if (!clientes.length) return '<p class="det-vazio">Sem clientes nesta solicitação.</p>';
 
-            if (!d.url) {
-                return `<div class="anexo-card is-indisponivel">
-                    <span class="anexo-card__icon material-symbols-rounded">error</span>
-                    <span class="anexo-card__info"><strong>${nome}</strong>
-                        <small>${esc(d.indisponivel || 'Arquivo indisponível')}</small></span>
-                </div>`;
-            }
-
-            const icone = ehImagem(d.nome_arquivo, d.url) ? 'image' : 'description';
-            const visual = ehImagem(d.nome_arquivo, d.url)
-                ? `<span class="anexo-card__thumb">
-                       <img src="${esc(d.url)}" alt="" loading="lazy" onerror="this.remove()">
-                       <span class="material-symbols-rounded">${icone}</span>
-                   </span>`
-                : `<span class="anexo-card__icon material-symbols-rounded">${icone}</span>`;
-
-            return `<a class="anexo-card" href="${esc(d.url)}" target="_blank" rel="noopener">
-                ${visual}
-                <span class="anexo-card__info"><strong>${nome}</strong>
-                    <small>${esc(d.nome_original || d.nome_arquivo)}${tamanho ? ' · ' + tamanho : ''}</small></span>
-                <span class="anexo-card__open material-symbols-rounded">open_in_new</span>
-            </a>`;
-        }
-
-        // Conteúdo do modal de detalhes.
-        function detalheHtml(s) {
-            const anexos = Array.isArray(s.anexos) ? s.anexos : [];
-            const doPortal = docsDoModal[s.id];
-
-            // Três estados, e vale distinguir: ainda carregando, nenhum
-            // documento, ou a lista. Mostrar "nenhum documento" enquanto a
-            // consulta está em curso foi exatamente o que fez parecer que o
-            // anexo tinha se perdido.
-            let blocoPortal;
-            if (doPortal === undefined) {
-                blocoPortal = '<p class="modal-vazio">Carregando os documentos...</p>';
-            } else if (!doPortal.length) {
-                blocoPortal = '';
-            } else {
-                blocoPortal =
-                    `<h4 class="detalhe-secao">
-                        <span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">cloud_done</span>
-                        Enviados pelo portal (${doPortal.length})
-                    </h4>
-                    <div class="anexo-lista">${doPortal.map(documentoCard).join('')}</div>`;
-            }
-
-            const anexosBloco = anexos.length
-                ? `<div class="anexo-lista">${anexos.map(anexoCard).join('')}</div>`
-                : (doPortal && doPortal.length)
-                    ? '<p class="modal-vazio">Nenhum anexo do Microsoft Forms — este cadastro veio pelo portal.</p>'
-                    : '<p class="modal-vazio">Nenhum documento anexado nesta solicitação.</p>';
-
-            return `
-                <div class="detalhe-topo">
-                    <div>
-                        <strong class="detalhe-nome">${esc(s.solicitante_nome)}</strong>
-                        <div class="detalhe-email">${esc(s.solicitante_email)}</div>
-                        ${s.situacao && s.situacao.falta.length
-                            ? '<div class="detalhe-falta">Falta: ' + s.situacao.falta.map(esc).join(' · ') + '</div>'
-                            : ''}
+            // Sem o RDO aprovado, decidir cliente não faz sentido — o processo
+            // nem chegou nas gerenciadoras. Os botões aparecem, travados, com
+            // o motivo escrito (como no protótipo).
+            const barrado = s.situacao && !s.situacao.podeDecidirClientes;
+            const trava = barrado ? ` disabled title="${esc(s.situacao.ajuda || 'Esta etapa ainda não foi liberada.')}"` : '';
+            const decisoes = s.decisoes || {};
+            const cartoes = clientes.map((c) => {
+                const d = decisoes[c] || {};
+                const st = d.status || 'pendente';
+                const x = DECISAO[st];
+                const quem = x && (d.por || d.em)
+                    ? `<small class="cli__quem">por ${esc(d.por || '—')}${d.em ? ' · ' + esc(formatarData(d.em)) : ''}</small>` : '';
+                const obs = d.obs ? `<span class="cli__obs">${esc(d.obs)}</span>` : '';
+                return `<div class="cli" data-cliente="${esc(c)}">
+                    <div class="cli__nome">${window.CVG.chipCliente(String(c).toUpperCase())}
+                        <span class="chip chip--${x ? x.tom : 'neu'}">${x ? x.rot : 'Sem decisão'}</span></div>
+                    ${quem}${obs}
+                    <div class="cli__botoes">
+                        <button type="button" class="btn btn--ok btn--pequeno btn-cli" data-cliente="${esc(c)}" data-status="aprovado" aria-pressed="${st === 'aprovado'}"${trava}>Aprovar</button>
+                        <button type="button" class="btn btn--err btn--pequeno btn-cli" data-cliente="${esc(c)}" data-status="reprovado" aria-pressed="${st === 'reprovado'}"${trava}>Reprovar</button>
                     </div>
-                    ${BADGE[s.status_geral] || esc(s.status_geral || s.status)}
-                </div>
-                <div class="detalhe-grid">
-                    ${linhaDetalhe('Data', formatarData(s.criado_em))}
-                    ${linhaDetalhe('Assunto', clientesChips(s.assunto))}
-                </div>
-                ${blocoRdo(s)}
-                <h4 class="detalhe-secao">
-                    <span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">how_to_reg</span>
-                    Decisão por cliente
-                </h4>
-                ${decisaoPorCliente(s)}
-                <h4 class="detalhe-secao">
-                    <span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">list_alt</span>
-                    Detalhes
-                </h4>
-                ${detalhesCampos(s.detalhes, anexos)}
-                ${blocoPortal}
-                <h4 class="detalhe-secao">
-                    <span class="material-symbols-rounded" style="vertical-align:-5px;color:var(--primary)">folder_open</span>
-                    Anexos do Microsoft Forms (${anexos.length})
-                </h4>
-                ${anexosBloco}
-            `;
+                    ${x && !barrado ? `<button type="button" class="cli__limpar btn-cli" data-cliente="${esc(c)}" data-status="pendente"
+                        title="Desfaz a decisão e devolve este cliente para pendente">Limpar decisão</button>` : ''}
+                </div>`;
+            }).join('');
+            return `<div class="clientes-dec">${cartoes}</div>` +
+                (barrado ? `<p class="det-vazio">${esc(s.situacao.ajuda || '')}</p>` : '');
         }
 
+        /** Título e subtítulo da janela, como no protótipo: "#id · condutor". */
+        function cabecalhoJanela(s) {
+            document.getElementById('modal-titulo').textContent =
+                '#' + s.id + ' · ' + (s.condutor || s.solicitante_nome || 'Cadastro');
+            document.getElementById('modal-sub').textContent = ['Terceiro', formatarData(s.criado_em),
+                s.solicitante_email ? 'enviada por ' + s.solicitante_email : ''].filter(Boolean).join(' · ');
+        }
+
+        // Conteúdo da janela, na ordem do protótipo.
+        function detalheHtml(s) {
+            const doPortal = docsDoModal[s.id]; // undefined = ainda carregando
+            const fim = finalizada(s);
+            const t = s.tempos || {};
+            return [
+                J.topo({
+                    selo: Caixa.selo(s),
+                    clientes: (s.clientes || []).map((c) => String(c).toUpperCase()),
+                    prioridade: s.prioridade && s.prioridade.rotulo,
+                    pesquisa: s.pesquisa && s.pesquisa.etiqueta,
+                    falta: s.situacao && s.situacao.falta,
+                }),
+                J.atendimento(atendimentoPorId[s.id]),
+                J.preAnalise(caixa.sinais(s)),
+                J.cadastro({ detalhes: s.detalhes, docsPortal: doPortal, anexosForms: s.anexos }),
+                blocoRdo(s),
+                J.secao('verified_user', 'Decisão por cliente') + decisaoPorCliente(s),
+                J.tempo({
+                    paraAssumirMin: t.paraAssumirMin,
+                    esperandoMin: !s.assumido_em && !fim ? t.decorridoMin : null,
+                    abertaMin: t.decorridoMin,
+                    totalMin: t.totalMin,
+                    metaMin: s.previsao && s.previsao.minutos,
+                    finalizado: fim,
+                }),
+                J.documentos({ docsPortal: doPortal, anexosForms: s.anexos }),
+            ].join('');
+        }
+
+        // Rodapé: excluir à esquerda; fechar e decidir todos à direita.
         function footerHtml(s) {
-            const botoes = [];
-            if (ehAdmin) {
-                botoes.push(`<button class="btn-modal excluir" data-id="${s.id}" type="button">
-                    <span class="material-symbols-rounded">delete</span> Excluir
-                </button>`);
-            }
-            botoes.push(`<button class="btn-modal reprovar" data-id="${s.id}" data-todos="1" type="button">
-                <span class="material-symbols-rounded">close</span> Reprovar todos
-            </button>`);
-            botoes.push(`<button class="btn-modal aprovar" data-id="${s.id}" data-todos="1" type="button">
-                <span class="material-symbols-rounded">check</span> Aprovar todos
-            </button>`);
-            return botoes.join('');
+            const barrado = s.situacao && !s.situacao.podeDecidirClientes;
+            const trava = barrado ? ` disabled title="${esc(s.situacao.ajuda || 'Esta etapa ainda não foi liberada.')}"` : '';
+            return [
+                ehAdmin ? `<button class="btn btn--err btn--fantasma btn-modal excluir pe-esq" data-id="${s.id}" type="button">${ic('delete')}Excluir</button>` : '',
+                '<button class="btn" type="button" data-fechar-janela>Fechar</button>',
+                `<button class="btn btn--err btn-modal reprovar" data-id="${s.id}" data-todos="1" type="button"${trava}>${ic('close')}Reprovar todos</button>`,
+                `<button class="btn btn--ok btn-modal aprovar" data-id="${s.id}" data-todos="1" type="button"${trava}>${ic('check')}Aprovar todos</button>`,
+            ].join('');
         }
 
         function abrirModal(id) {
             const s = solicitacoesCache.find((x) => String(x.id) === String(id));
             if (!s) return;
+            const jaAberta = !overlay.hidden && idAtual === s.id;
             idAtual = s.id;
-            // Quem está no cadastro aparece no topo do detalhe: é a primeira
+            // Quem está no cadastro aparece logo abaixo dos chips: é a primeira
             // coisa que importa antes de ligar para o motorista.
-            modalBody.innerHTML = Atendimento.detalhe(atendimentoPorId[s.id]) + detalheHtml(s);
+            cabecalhoJanela(s);
+            modalBody.innerHTML = detalheHtml(s);
             modalFooter.innerHTML = footerHtml(s);
-            overlay.hidden = false;
-            document.body.style.overflow = 'hidden';
+            if (!jaAberta) {
+                voltaFoco = document.activeElement;
+                overlay.hidden = false;
+                document.body.style.overflow = 'hidden';
+                document.getElementById('modal-fechar').focus();
+            }
 
             carregarDocumentos(s);
         }
@@ -667,13 +507,20 @@
         }
 
         function redesenharDetalhe(s) {
-            modalBody.innerHTML = Atendimento.detalhe(atendimentoPorId[s.id]) + detalheHtml(s);
+            // Preserva a rolagem: os documentos chegam depois e redesenham o corpo.
+            const caixaRolagem = overlay.querySelector('.modal');
+            const topo = caixaRolagem ? caixaRolagem.scrollTop : 0;
+            modalBody.innerHTML = detalheHtml(s);
+            if (caixaRolagem) caixaRolagem.scrollTop = topo;
         }
 
+        let voltaFoco = null; // quem tinha o foco antes de abrir (volta para ele ao fechar)
         function fecharModal() {
             overlay.hidden = true;
             idAtual = null;
             document.body.style.overflow = '';
+            if (voltaFoco && voltaFoco.isConnected && voltaFoco.focus) voltaFoco.focus();
+            voltaFoco = null;
         }
 
 
@@ -688,6 +535,13 @@
         const caixa = Caixa.criar({
             raiz: document.getElementById('cx-raiz'),
             topo: document.getElementById('cx-topo'),
+            // Visual do protótipo aprovado, o mesmo das Solicitações de cadastro.
+            visual: 'prototipo',
+            semSalvas: true,
+            // Portal + Microsoft Forms: a pré-análise (linha e janela) diz
+            // "nenhum anexo" só quando não há anexo em nenhuma das duas origens.
+            // contagemAnexos vem com a lista; id ausente é zero no portal.
+            anexosDe: (s) => Number(contagemAnexos[s.id] || 0) + (Array.isArray(s.anexos) ? s.anexos.length : 0),
             escopo: 'terceiro',
             dados: () => ({
                 lista: solicitacoesCache,
@@ -738,7 +592,8 @@
             if (idModal != null && !overlay.hidden) {
                 const s = solicitacoesCache.find((x) => String(x.id) === String(idModal));
                 if (s) {
-                    modalBody.innerHTML = detalheHtml(s);
+                    cabecalhoJanela(s);
+                    redesenharDetalhe(s);
                     modalFooter.innerHTML = footerHtml(s);
                 } else {
                     fecharModal();
@@ -927,11 +782,9 @@
             }
             alvo.hidden = false;
             if (escolher) escolher.hidden = true;
-            alvo.innerHTML = `
-                <span class="material-symbols-rounded">description</span>
-                <span class="rdo-doc-nome">${esc(arquivo.name)}</span>
-                <span class="rdo-doc-tam">${formatarTamanho(arquivo.size)}</span>
-                <button type="button" class="rdo-remover" id="rdo-remover">Remover arquivo</button>`;
+            alvo.innerHTML = `${ic('description')}<b>${esc(arquivo.name)}</b>
+                <span class="mudo">${formatarTamanho(arquivo.size)}</span>
+                <button type="button" class="btn btn--pequeno btn--fantasma" id="rdo-remover">Remover arquivo</button>`;
         }
 
         function estadoRdo(texto, classe) {
@@ -1146,8 +999,19 @@
 
         // Fechar o modal.
         document.getElementById('modal-fechar').addEventListener('click', fecharModal);
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) fecharModal(); });
+        // O fundo escuro e o "Fechar" do rodapé fecham a janela.
+        overlay.addEventListener('click', (e) => { if (e.target.closest('[data-fechar-janela]')) fecharModal(); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !overlay.hidden) fecharModal(); });
+        // Tab não escapa da janela para a página que está atrás dela.
+        overlay.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab') return;
+            const foco = Array.from(overlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), textarea, select'))
+                .filter((x) => x.offsetParent !== null);
+            if (!foco.length) return;
+            const pri = foco[0], ult = foco[foco.length - 1];
+            if (e.shiftKey && document.activeElement === pri) { e.preventDefault(); ult.focus(); }
+            else if (!e.shiftKey && document.activeElement === ult) { e.preventDefault(); pri.focus(); }
+        });
 
         /**
          * O botão de sempre, agora falando com a caixa.

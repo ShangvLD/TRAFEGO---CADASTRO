@@ -12,11 +12,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
-    <link rel="stylesheet" href="/css/lateral.css">
+    <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/cadastro.css">
+    <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
+    <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
 </head>
-<body class="has-header">
+<body class="has-header pele-v2">
 
     <header class="app-header">
         <div class="app-header__inner">
@@ -58,6 +60,7 @@
         <section class="card card--hero">
             <h2 id="titulo">Cadastro</h2>
             <p id="descricao">Carregando...</p>
+            <a class="hero-trocar" id="hero-trocar" href="/cadastro"><span class="material-symbols-rounded">swap_horiz</span> Trocar o tipo de cadastro</a>
         </section>
 
         <section class="card" id="painel-form">
@@ -98,7 +101,7 @@
                     <button type="button" class="btn btn--primario" id="btn-novo">
                         <span class="material-symbols-rounded">add</span> Enviar outra
                     </button>
-                    <a href="/minhas-solicitacoes" class="btn btn--secundario">
+                    <a href="/acompanhamento?visao=minhas" class="btn btn--secundario">
                         <span class="material-symbols-rounded">fact_check</span> Ver minhas solicitações
                     </a>
                 </div>
@@ -107,11 +110,12 @@
     </main>
 
     <script src="/js/app.js"></script>
-    <script src="/js/lateral.js"></script>
+    <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
     <!-- MESMO módulo de validação usado no servidor. -->
     <script src="/js/validacao.js"></script>
     <script src="/js/upload.js"></script>
+    <script src="/v2/progresso-form.js?v=20261218h" defer></script>
     <script>
         const V = window.Validacao;
         const SLUG = window.location.pathname.split('/').filter(Boolean)[1] || '';
@@ -537,9 +541,11 @@
                     return;
                 }
                 ESPEC = await r.json();
-                document.getElementById('titulo').textContent = ESPEC.modulo.rotulo;
+                document.getElementById('titulo').textContent = 'Solicitação de cadastro · ' + (ESPEC.modulo.rotuloCurto || ESPEC.modulo.rotulo);
+                const trocar = document.getElementById('hero-trocar');
+                if (trocar) trocar.href = '/cadastro?tipo=' + encodeURIComponent(SLUG);
                 document.getElementById('descricao').textContent = ESPEC.modulo.descricao;
-                document.title = ESPEC.modulo.rotulo + ' — Tráfego | Jomed';
+                document.title = 'Solicitação de cadastro · ' + (ESPEC.modulo.rotuloCurto || ESPEC.modulo.rotulo) + ' — Tráfego | Jomed';
                 desenhar();
             } catch (e) {
                 elSecoes.innerHTML = '<p class="form-secao__ajuda">Falha de conexão ao carregar o formulário.</p>';

@@ -217,6 +217,8 @@ window.Caixa = (function () {
     // 5. O CONTROLADOR
     // =====================================================================
     function criar(cfg) {
+        // visual: 'prototipo' liga o desenho do protótipo aprovado (Painel único).
+        const proto = cfg.visual === 'prototipo';
         const raiz = cfg.raiz;
         const escopo = cfg.escopo || 'geral';
         const CHAVE_DENS = 'cx.densidade';          // vale para todas as caixas
@@ -381,6 +383,22 @@ window.Caixa = (function () {
 
         // ---- desenhar -----------------------------------------------------
         function kpisHtml(c) {
+            if (proto) {
+                // Desenho do protótipo (docs/v2/visual-geral): cartão com rótulo,
+                // número grande e apoio; filete de cor só quando pede ação.
+                return `<div class="pv-kpis">` + kpisPadrao().map((x) => {
+                    const n = c.lista.filter(x.teste).length;
+                    const ativo = st.recorte === x.k;
+                    const tom = !n ? '' : x.k === 'atrasadas' ? 'err' : (x.k === 'livres' || x.k === 'rdo') ? 'warn' : '';
+                    return `<button class="pv-kpi ${tom ? 'pv-kpi--' + tom : ''}" type="button" data-cx-rec="${x.k}" aria-pressed="${ativo}"
+                        title="${ativo ? 'Tirar este recorte da lista' : 'Mostrar só estas na lista'}">
+                        ${tom ? '<span class="pv-kpi__marca"></span>' : ''}
+                        <span class="pv-kpi__rot">${esc(x.rot)}</span>
+                        <span class="pv-kpi__val">${n}</span>
+                        <span class="pv-kpi__apoio">${esc(x.apoio)}</span>
+                    </button>`;
+                }).join('') + `</div>`;
+            }
             return `<div class="cx-kpis">` + kpisPadrao().map((x) => {
                 const n = c.lista.filter(x.teste).length;
                 const ativo = st.recorte === x.k;
@@ -416,6 +434,15 @@ window.Caixa = (function () {
         }
 
         function barraHtml() {
+            if (proto) {
+                const todas = cfg.aoSelecao
+                    ? `<label class="pv-todas"><input type="checkbox" data-cx-todos> Selecionar todas desta lista</label>` : '';
+                if (cfg.semBusca && !todas) return '';
+                return `<div class="pv-ferr">${cfg.semBusca ? '' : `<div class="pv-busca">${ic('search')}
+                    <label class="cx-sr" for="cx-q-${escopo}">Buscar</label>
+                    <input id="cx-q-${escopo}" type="search" placeholder="Nº, motorista ou placa" value="${esc(st.busca)}">
+                </div>`}${todas}</div>`;
+            }
             return `<div class="cx-barra">
                 ${cfg.semBusca ? '' : `<div class="cx-busca">${ic('search')}
                     <label class="cx-sr" for="cx-q-${escopo}">Buscar nesta lista</label>
@@ -553,6 +580,82 @@ window.Caixa = (function () {
             </li>`;
         }
 
+        /**
+         * PRÉ-ANÁLISE (protótipo): sinais na mesma ordem, sempre com rótulo.
+         * Só o que o servidor JÁ manda: prazo (tempos/previsão) e anexos. A
+         * blacklist do protótipo fica de fora até haver o dado por cadastro —
+         * sinal inventado é pior que sinal nenhum.
+         */
+        function sinaisDe(s) {
+            const t = s.tempos || {};
+            const prazo = finalizado(s) ? { t: 'ok', ic: 'check', tit: 'Prazo', txt: 'concluída' }
+                : t.atrasado ? { t: 'err', ic: 'schedule', tit: 'Prazo', txt: 'passou da previsão' }
+                : t.decorrido ? { t: 'ok', ic: 'schedule', tit: 'Prazo', txt: 'dentro da previsão' }
+                : { t: 'neu', ic: 'help', tit: 'Prazo', txt: 'sem dado' };
+            const n = cfg.anexosDe ? cfg.anexosDe(s) : null;
+            const docs = n == null ? { t: 'neu', ic: 'help', tit: 'Documentos', txt: 'sem dado' }
+                : n > 0 ? { t: 'ok', ic: 'attach_file', tit: 'Documentos', txt: n + ' anexado(s)' }
+                : { t: 'warn', ic: 'warning', tit: 'Documentos', txt: 'nenhum anexo' };
+            // Ordem do protótipo: o que o cadastro TEM primeiro, o prazo por último.
+            return [docs, prazo];
+        }
+
+        /* A segunda linha da coluna do meio, como no protótipo: o que
+           identifica o cadastro além da placa. Nada de "—" sozinho: parte sem
+           dado simplesmente não entra. */
+        function subLinha(s, dono, n) {
+            return [
+                cfg.marcaTexto ? cfg.marcaTexto(s) : '',
+                s.pesquisa && s.pesquisa.etiqueta ? s.pesquisa.etiqueta : '',
+                dono || '',
+                n != null ? n + ' documento(s)' : '',
+            ].filter(Boolean).join(' · ');
+        }
+
+        function linhaProto(s, c) {
+            const resumo = c.resumoDe(s);
+            const placas = cfg.placasDe ? cfg.placasDe(s) : [s.placa_cavalo, s.placa_carreta].filter(Boolean);
+            const clientes = cfg.clientesHtml ? cfg.clientesHtml(s) : (window.clientesChips ? window.clientesChips(s.assunto) : '');
+            const dono = (cfg.proprietarioDe ? cfg.proprietarioDe(s) : s.proprietario) || '';
+            const nome = (cfg.nomeDe && cfg.nomeDe(s)) || s.condutor || dono || (placas.length ? 'Veículo ' + placas[0] : 'Cadastro ' + s.id);
+            const quem = resumo && resumo.emAtendimento
+                ? (resumo.responsavel ? String(resumo.responsavel.nome || '').split(/\s+/).slice(0, 2).join(' ') : 'sem responsável')
+                : 'ninguém assumiu';
+            const si = sinaisDe(s);
+            const siTxt = si.map((x) => x.tit + ': ' + x.txt).join('. ');
+            const n = cfg.anexosDe ? cfg.anexosDe(s) : null;
+            const t = s.tempos || {};
+            const min = finalizado(s) ? t.totalMin : t.decorridoMin;
+            const meta = s.previsao && s.previsao.minutos;
+            let barra = '';
+            if (min != null && meta) {
+                const prop = Math.min(1, min / Math.max(meta * 2, 1));
+                const tom = min > meta * 2 ? 'err' : min > meta ? 'warn' : 'ok';
+                barra = `<span class="pv-bi pv-bi--${tom}" title="previsão de ${esc(s.previsao.texto || meta + ' min')}"><span style="width:${(prop * 100).toFixed(0)}%"></span></span>`;
+            }
+            const tempo = finalizado(s) ? (t.total || t.decorrido) : t.decorrido;
+            // Painéis de formulário: a seleção (exportar documentos), a
+            // prioridade, a etiqueta da pesquisa e as ações da tela dona
+            // (teste prático, excluir do admin) continuam na linha.
+            const comSel = !!cfg.aoSelecao;
+            return `<li class="cx-linha pv-l ${comSel ? 'pv-l--sel' : ''} ${semDono(s) ? 'pv-l--nova' : ''}" data-id="${chaveDe(s)}" tabindex="0">
+                ${comSel ? `<span class="cx-linha__sel pv-sel"><input type="checkbox" class="sel-linha" data-id="${chaveDe(s)}" aria-label="Selecionar o cadastro ${s.id}"></span>` : ''}
+                <span class="pv-sema" role="img" aria-label="Pré-análise. ${esc(siTxt)}" title="${esc(siTxt)}">
+                    ${si.map((x) => `<span class="pv-sema__s pv-sema__s--${x.t}">${ic(x.ic)}</span>`).join('')}</span>
+                <span class="pv-de"><b>${esc(nome)}</b>
+                    <small>#${s.id} · ${esc(s.solicitante_nome || s.solicitante_email || '—')}</small>
+                    ${s.prioridade ? `<span class="pv-prio">${prioridadeHtml(s)}</span>` : ''}</span>
+                <span class="pv-txt"><span class="pv-as">${placas.length ? placas.map((p) => '<b class="pv-placa">' + esc(p) + '</b>').join(' ') : 'sem placa'}</span>
+                    <span class="pv-pv">${esc(subLinha(s, dono, n))}</span></span>
+                <span class="pv-cli">${clientes}</span>
+                <span class="pv-sit">${selo(s)}<small>${esc(quem)}</small></span>
+                <span class="pv-dt"><span class="pv-espera ${t.atrasado && !finalizado(s) ? 'pv-espera--err' : ''}">${esc(tempo || '—')}</span>${barra}</span>
+                <span class="pv-ac"><button class="btn-acao ver pv-btn" type="button" data-id="${chaveDe(s)}">Abrir</button>
+                    ${cfg.acoesHtml ? cfg.acoesHtml(s) : ''}
+                    ${c.ehAdmin ? `<button class="btn-acao excluir" type="button" data-id="${chaveDe(s)}" title="Excluir" aria-label="Excluir o cadastro ${s.id}">${ic('delete')}</button>` : ''}</span>
+            </li>`;
+        }
+
         function desenhar() {
             const c = ctx();
             const lista = aplicar(c, st);
@@ -560,12 +663,15 @@ window.Caixa = (function () {
             // semClientes: o candidato não se vincula a cliente. Mostrar uma
             // coluna sempre vazia só rouba largura de quem tem o que dizer.
             raiz.className = 'cx'
-                + (densidade === 'compacto' ? ' cx--compacto' : '')
+                + (proto ? ' cx--proto' : '')
+                + (densidade === 'compacto' && !proto ? ' cx--compacto' : '')
                 + (cfg.semClientes && cfg.semClientes() ? ' cx--sem-cli' : '');
             if (cfg.topo) cfg.topo.innerHTML = kpisHtml(c);
 
             const corpoHtml = (lista.length
-                    ? cabHtml() + `<ul class="cx-lista" role="list">${lista.map((s) => linhaHtml(s, c)).join('')}</ul>`
+                    ? (proto
+                        ? `<ul class="pv-caixa" role="list">${lista.map((s) => linhaProto(s, c)).join('')}</ul>`
+                        : cabHtml() + `<ul class="cx-lista" role="list">${lista.map((s) => linhaHtml(s, c)).join('')}</ul>`)
                     : (!c.lista.length && cfg.vazioHtml
                         // Caixa vazia de verdade é diferente de filtro que não
                         // achou nada: a primeira merece explicação, a segunda
@@ -699,6 +805,9 @@ window.Caixa = (function () {
             desenhar,
             ordenarPor,
             ordem: () => ({ k: st.ord.k, dir: st.ord.dir }),
+            // A janela de detalhe mostra a MESMA pré-análise da linha: os
+            // dois lugares não podem discordar sobre o mesmo cadastro.
+            sinais: sinaisDe,
         };
     }
 

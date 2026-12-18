@@ -22,7 +22,10 @@
 (function () {
     'use strict';
 
-    var CHAVE_MODO = 'lx.modo';        // 'recolhida' | 'aberta'
+    // Chave NOVA (18/12/2026): o padrão passou a ser ABERTA, como no protótipo,
+    // e a chave antiga já guardava "recolhida" para todo mundo (ela era gravada
+    // na primeira visita, sem a pessoa escolher nada).
+    var CHAVE_MODO = 'lx.modo.v2';     // 'recolhida' | 'aberta'
     var raiz = null;
     var veu = null;
     var dica = null;
@@ -43,6 +46,9 @@
     function ehAtual(href) {
         var atual = window.location.pathname;
         if (href === atual) return true;
+        // O Painel continua aceso quando a pessoa está dentro do painel
+        // de um módulo (é para lá que ele leva ao abrir um cadastro).
+        if (href === '/painel/geral' && atual.indexOf('/painel/') === 0) return true;
         return href !== '/' && atual.indexOf(href + '/') === 0;
     }
 
@@ -62,8 +68,9 @@
         },
         {
             nome: 'Acompanhar',
-            // O que esta pessoa mandou, e os números do que passou por aqui.
-            cabe: function (i) { return i.href === '/minhas-solicitacoes' || i.href === '/relatorios'; },
+            // O que esta pessoa mandou, os números do que passou por aqui e a
+            // validade da pesquisa de cada motorista nas gerenciadoras.
+            cabe: function (i) { return i.href === '/acompanhamento' || i.href === '/pesquisa-motorista'; },
         },
         {
             nome: 'Aprovar',
@@ -102,7 +109,28 @@
            ------------------------------------------------------------------ */
         var temPainel = unicos.some(function (i) { return i.href.indexOf('/painel') === 0; });
         if (temPainel) {
-            unicos.unshift({ href: '/painel/geral', rotulo: 'Caixa de entrada geral', icone: 'inbox', aviso: true });
+            /* PAINEL ÚNICO (decisão de 18/12/2026): a caixa geral virou O
+               lugar de atender, e os painéis de cada módulo saíram da coluna
+               — o time troca de formulário pelo filtro de lá. As rotas
+               /painel/<módulo> continuam existindo (o Painel abre o
+               cadastro nelas, e favoritos antigos não quebram); só deixaram de
+               ser três itens de menu. Permissão não muda: o filtro só mostra
+               os módulos que o servidor já liberou. */
+            unicos = unicos.filter(function (i) { return i.href.indexOf('/painel/') !== 0; });
+            unicos.unshift({ href: '/painel/geral', rotulo: 'Solicitações de cadastro', icone: 'inbox', aviso: true });
+        }
+
+        /* SOLICITAÇÃO DE CADASTRO ÚNICA (18/12/2026): os formulários de cada
+           módulo viram UM item, que leva à tela de escolha (/cadastro). As
+           rotas /cadastro/<módulo> continuam (é para lá que a escolha leva).
+           Quem pode qual formulário continua vindo do servidor: a tela de
+           escolha só oferece os itens que estavam aqui. */
+        var forms = unicos.filter(function (i) { return i.href.indexOf('/cadastro/') === 0; });
+        if (forms.length) {
+            window.formulariosDoMenu = forms;
+            var pos = unicos.indexOf(forms[0]);
+            unicos = unicos.filter(function (i) { return i.href.indexOf('/cadastro/') !== 0; });
+            unicos.splice(pos, 0, { href: '/cadastro', rotulo: 'Solicitação de cadastro', icone: 'edit_note' });
         }
 
         var grupos = [];
@@ -139,9 +167,10 @@
         var grupos = agrupar(dados.menu, dados.menuConta);
         var u = dados.usuario || {};
 
-        var html = '<a class="lx__marca" href="/" title="Tráfego — Aprovação">' +
-            '<img src="/img/logo-jomed.png" alt="Jomed Transportes e Logística">' +
-            '<span class="lx__marca-txt"><strong>Tráfego</strong><span>Aprovação</span></span></a>' +
+        // Marca como no protótipo: o "J" num quadrado e o nome do sistema.
+        var html = '<a class="lx__marca" href="/" title="Tráfego · Cadastro — Jomed" data-nome="Tráfego · Cadastro">' +
+            '<span class="lx__logo" aria-hidden="true">J</span>' +
+            '<span class="lx__marca-txt"><strong>Tráfego · Cadastro</strong><span>Jomed</span></span></a>' +
             '<nav class="lx__nav" aria-label="Menu principal">';
 
         for (var g = 0; g < grupos.length; g++) {
@@ -154,10 +183,11 @@
         html += '</nav><div class="lx__pe">' +
             '<button class="lx__item" type="button" data-lx-conta data-nome="' + esc(u.nome || 'Conta') + '">' +
             '<span class="lx__avatar">' + esc(iniciais(u.nome)) + '</span>' +
-            '<span class="lx__item-txt">' + esc(u.nome || 'Conta') + '</span></button>' +
+            '<span class="lx__item-txt lx__conta-txt"><b>' + esc(u.nome || 'Conta') + '</b>' +
+            '<small>' + esc(dados.papelRotulo || u.papel || '') + '</small></span></button>' +
             '<button class="lx__item" type="button" data-lx-alternar data-nome="Expandir o menu" aria-expanded="false">' +
-            '<span class="material-symbols-rounded">menu_open</span>' +
-            '<span class="lx__item-txt">Recolher o menu</span></button>' +
+            '<span class="material-symbols-rounded">chevron_left</span>' +
+            '<span class="lx__item-txt">Recolher menu</span></button>' +
             '</div>';
 
         raiz.innerHTML = html;
@@ -178,14 +208,14 @@
         if (btn) {
             btn.setAttribute('aria-expanded', String(aberta));
             btn.setAttribute('data-nome', aberta ? 'Recolher o menu' : 'Expandir o menu');
-            btn.querySelector('.material-symbols-rounded').textContent = aberta ? 'menu_open' : 'menu';
-            btn.querySelector('.lx__item-txt').textContent = 'Recolher o menu';
+            btn.querySelector('.material-symbols-rounded').textContent = aberta ? 'chevron_left' : 'chevron_right';
+            btn.querySelector('.lx__item-txt').textContent = 'Recolher menu';
         }
         try { localStorage.setItem(CHAVE_MODO, modo); } catch (e) { /* navegador sem storage */ }
     }
 
     function modoSalvo() {
-        try { return localStorage.getItem(CHAVE_MODO) === 'aberta' ? 'aberta' : 'recolhida'; } catch (e) { return 'recolhida'; }
+        try { return localStorage.getItem(CHAVE_MODO) === 'recolhida' ? 'recolhida' : 'aberta'; } catch (e) { return 'aberta'; }
     }
 
     function abrirGaveta(abrir) {
@@ -266,6 +296,39 @@
     }
 
     /* ----------------------------------------------------------------------
+       BARRA DO TOPO (como no protótipo)
+
+       Nome da página e, se a página tiver, uma linha de explicação
+       (<meta name="subtitulo">). O botão de três traços abre e fecha o menu.
+       Só nas telas largas: nas estreitas quem manda é o cabeçalho antigo.
+       -------------------------------------------------------------------- */
+    function montarTopo() {
+        if (document.querySelector('.lx-topo')) return;
+        var titulo = String(document.title || '').split(/\s+[—|-]\s+/)[0];
+        var meta = document.querySelector('meta[name="subtitulo"]');
+        var topo = document.createElement('header');
+        topo.className = 'lx-topo';
+        topo.innerHTML = '<button type="button" class="lx-topo__menu" aria-label="Abrir ou recolher o menu">' +
+            '<span class="material-symbols-rounded">menu</span></button>' +
+            '<div class="lx-topo__titulo"><h1>' + esc(titulo) + '</h1>' +
+            (meta && meta.content ? '<p>' + esc(meta.content) + '</p>' : '') + '</div>';
+        topo.querySelector('button').addEventListener('click', function () {
+            aplicarModo(raiz.classList.contains('lx--aberta') ? 'recolhida' : 'aberta');
+        });
+        // A página pode trocar o título depois de carregar (o formulário de
+        // cada módulo faz isso): a barra acompanha.
+        var tag = document.querySelector('title');
+        if (tag && window.MutationObserver) {
+            new MutationObserver(function () {
+                topo.querySelector('h1').textContent = String(document.title || '').split(/\s+[—|-]\s+/)[0];
+            }).observe(tag, { childList: true, characterData: true, subtree: true });
+        }
+        var cab = document.querySelector('.app-header');
+        if (cab && cab.parentNode) cab.parentNode.insertBefore(topo, cab.nextSibling);
+        else document.body.insertBefore(topo, raiz.nextSibling);
+    }
+
+    /* ----------------------------------------------------------------------
        MONTAGEM
        -------------------------------------------------------------------- */
     function ligar(dados) {
@@ -277,6 +340,7 @@
 
         desenhar(dados);
         aplicarModo(modoSalvo());
+        montarTopo();
 
         // O botão que abre a gaveta entra no cabeçalho antigo, no lugar onde o
         // menu do topo ficava — que abaixo de 1024 px estava vazio.
@@ -341,4 +405,7 @@
     document.addEventListener('usuario-carregado', function (ev) {
         if (!document.getElementById('lx')) ligar(ev.detail || {});
     });
+    // Se a resposta do /api/eu chegou enquanto este arquivo ainda baixava, o
+    // evento já passou: o app.js deixa os dados em window.dadosUsuario.
+    if (window.dadosUsuario && !document.getElementById('lx')) ligar(window.dadosUsuario);
 })();

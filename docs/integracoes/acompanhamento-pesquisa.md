@@ -1,7 +1,7 @@
 # Módulo de acompanhamento de pesquisa (BrasilRisk)
 
-**15/12/2026** · montagem em etapas. **Etapa 1 pronta e aguardando validação.**
-Nada foi aplicado em banco, nada foi publicado, nenhuma rota nem tela existe ainda.
+**15/12/2026** · montagem em etapas. **Etapas 1 e 2 prontas; a 2 aguarda validação.**
+Nada foi aplicado em banco e nada foi publicado. As rotas existem no código, mas a tela ainda não.
 
 ## O que o módulo faz
 
@@ -63,8 +63,10 @@ tinha essa falha; o serviço novo, não.
 6. **Desligado por padrão.** Sem `BR_ATIVA=true` nenhuma chamada sai. Publicar o código sem
    configurar nada não fala com a BRK.
 7. **Só leitura.** Consulta. Não cadastra nem renova pesquisa.
-8. **CPF** guardado só com dígitos (é a chave), mas **nunca devolvido nem logado inteiro**: a tela
-   recebe `***.982.247-**` e age pelo id do condutor. A tabela de chamadas não guarda CPF.
+8. **CPF** guardado só com dígitos (é a chave). Desde 18/12 a **lista** devolve o CPF inteiro,
+   formatado (`cpf`), porque as telas de trabalho mostram o CPF inteiro (decisão do Victor). Ele
+   continua fora de log, URL e mensagem de erro, a consulta age pelo id do condutor e a tabela de
+   chamadas não guarda CPF.
 
 ## Etapa 1 — o que está pronto (aguardando validação)
 
@@ -112,14 +114,71 @@ tinha essa falha; o serviço novo, não.
 | `BR_REVERIFICAR_ANDAMENTO_H` / `_PENDENCIA_H` | 6 / 24 | quanto esperar para reconsultar |
 | `BR_TIMEOUT_MS` | 20000 | tempo limite da chamada |
 
+## Etapa 2 — as rotas (aguardando validação)
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/pesquisa-brk` | a lista e o resumo por situação. **Lê só o cache**: abrir a tela nunca chama a BRK |
+| `POST /api/pesquisa-brk/:condutorId/consultar` | **uma** consulta, com todas as travas. Corpo opcional `{"forcar": true}` = "Atualizar" |
+
+**Acesso:** a mesma regra da Blacklist e dos Relatórios: admin, ou quem acompanha algum painel.
+Quem só preenche formulário (`terceiro`, `agregado`, `candidato`, `solicitante`) recebe 403 e o
+serviço nem é chamado. **Nenhuma regra de permissão existente foi alterada**: a regra foi
+aplicada a uma rota nova.
+
+**Status HTTP da consulta** (quando não há nada guardado para mostrar):
+
+| Motivo | Status |
+|---|---|
+| CPF do cadastro inválido | 422 |
+| condutor não existe | 404 |
+| `BR_ATIVA` desligada | 503 |
+| freio de ritmo | 429 |
+| BRK fora do ar / resposta inconclusiva | 502 |
+
+Se **há** resultado guardado, a rota responde **200** com `origem: "cache-antigo"` e um `aviso`: a
+tela mostra o que tem e explica, em vez de um erro.
+
+**Detalhes que importam:**
+- A lista traz o CPF inteiro formatado (decisão de 18/12); a consulta age pelo id do condutor, e
+  o CPF não vai na URL nem nas mensagens de erro.
+- `forcar` só vale com o booleano `true` literal. A string `"true"`, `1` ou um objeto **não** forçam.
+- O id precisa ser só dígitos (1 a 9). Qualquer outra coisa é 400 e o serviço não é chamado.
+- Toda resposta leva `Cache-Control: no-store` (a lista tem dado pessoal).
+- Erro inesperado devolve 500 genérico, sem vazar a mensagem.
+- Sem token CSRF, como o resto do projeto: a proteção é o cookie `sameSite: lax`, e a rota só
+  aceita JSON.
+
+**Onde está:** `src/rotas-pesquisa-brk.js` (roteador) e duas linhas aditivas no `server.js`
+(`require` e `app.use('/api/pesquisa-brk', exigirLogin, ...)`, depois da Blacklist). Ficou num
+roteador próprio, e não inline, para ser provado com um serviço de mentira, sem banco e sem BRK.
+
+**Como foi testado:** 30 verificações com o roteador real numa app de teste: permissão por papel
+(os 9 papéis do projeto), validação de entrada, o que a rota repassa ao serviço, status por
+motivo, `no-store`, vazamento de erro. **Teste de mutação:** sabotei a guarda de permissão, o
+`forcar`, o mapa de status, o `no-store` e a validação do id; as 5 foram acusadas. (A 1ª rodada
+do teste de mutação rodou em branco, por dependência faltando, e eu só percebi porque "zero falhas
+em tudo" não era crível. Refiz com um controle.)
+
+**Não verificado:**
+- O `exigirLogin` real: ele consulta o banco. Na bancada usei um equivalente com o mesmo contrato
+  (401 sem sessão). É o mesmo middleware de todas as outras rotas.
+- O `server.js` não foi iniciado (regra do projeto). A sintaxe passa (`node --check`), mas a
+  montagem das rotas na app real só se prova subindo o app.
+- Não há `node_modules` neste checkout; a bancada usou o Express 4 da pasta temporária.
+
+**Limite conhecido:** o teto de chamadas é **global**. Quem apertar "Atualizar" em muitos
+motoristas seguidos gasta o teto de todos por um minuto (20 chamadas): os outros veem o cache
+com aviso, não erro. Protege a BRK, mas um usuário pode atrapalhar a atualização dos demais.
+Um teto por usuário é possível; não fiz por ser decisão de produto.
+
 ## Próximas etapas (cada uma espera sua validação)
 
-- **Etapa 2 — rotas e permissão:** `GET /api/pesquisa-brk` (lista, lê só o cache) e
-  `POST /api/pesquisa-brk/:condutorId/consultar` (uma consulta, com freio). Acesso: a mesma
-  regra da Blacklist e dos Relatórios (quem analisa cadastro). **Nenhuma regra de permissão
-  existente é alterada.**
-- **Etapa 3 — tela:** `/pesquisa-brk` no modelo da Caixa (recortes por situação, busca, selo de
-  vencimento, CPF mascarado), com protótipo estático antes. Entrada no menu da conta.
+- **Etapa 3 — tela: FEITA em 18/12 (à espera de validação).** `/pesquisa-motorista`, porte da tela
+  "Pesquisa motorista" do protótipo (`pg-pesquisa-motorista.js`), no menu principal em
+  "Acompanhar". Acesso: admin e quem tem painel (mesma regra da API). A lista passou a trazer
+  também `codigo_pesquisa` e `consultado_por`. Pendente: teto de 5 por minuto **por pessoa** no
+  servidor (hoje só a tela conta; o freio do servidor é global).
 - **Etapa 4 — avaliar o lote:** um job diário que revalida só quem vence nos próximos dias.
   Só se a consulta sob demanda não bastar. Depende de decisão sobre onde roda (Vercel Cron).
 
@@ -135,7 +194,7 @@ tinha essa falha; o serviço novo, não.
 
 ## O que NÃO foi feito (de propósito)
 
-- Nenhuma rota, tela ou item de menu. Nenhum arquivo compartilhado além de `src/db.js`
-  (bloco aditivo no fim do schema) e do índice de migrations.
+- (Etapas 1 e 2) Nenhuma tela nem item de menu: a tela veio na Etapa 3. Arquivos compartilhados tocados, todos de forma aditiva:
+  `src/db.js` (bloco no fim do schema), o índice de migrations e `server.js` (duas linhas).
 - Nenhuma migration aplicada. Nenhuma consulta nova à BRK.
-- Nenhum commit nem push.
+- Nenhum push. A Etapa 2 ainda não foi commitada.
