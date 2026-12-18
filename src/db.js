@@ -232,7 +232,8 @@ const VISAO_TESTE_SQL = (() => {
 
   return `
   DROP VIEW IF EXISTS vw_teste_pratico_respostas;
-  CREATE VIEW vw_teste_pratico_respostas AS
+  CREATE VIEW vw_teste_pratico_respostas
+    WITH (security_invoker = true) AS
     SELECT t.id,
            t.solicitacao_id,
            t.candidato_nome,
@@ -618,7 +619,8 @@ const SCHEMA_SQL = `
   -- condutor no JSON "dados". Por isso o LEFT JOIN, e por isso as colunas
   -- vêm nulas nesses módulos — o que é a verdade, não uma falha da view.
   -- ------------------------------------------------------------------------
-  CREATE OR REPLACE VIEW vw_documentos AS
+  CREATE OR REPLACE VIEW vw_documentos
+    WITH (security_invoker = true) AS
     SELECT d.*,
            COALESCE(d.condutor_id,     sc.condutor_id)     AS condutor_efetivo,
            COALESCE(d.proprietario_id, sc.proprietario_id) AS proprietario_efetivo,
@@ -1048,6 +1050,21 @@ const RLS_SQL = `
       END IF;
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
         EXECUTE format('REVOKE ALL ON public.%I FROM authenticated', t.tablename);
+      END IF;
+    END LOOP;
+
+    -- Views do schema public: o DROP+CREATE / CREATE OR REPLACE das views roda no
+    -- SCHEMA_SQL (antes deste bloco) e as recria abertas — o Supabase reconcede a
+    -- anon/authenticated no objeto novo. Aqui elas são fechadas a cada boot:
+    -- SECURITY INVOKER (respeitam as permissões de quem consulta, não as do dono)
+    -- e sem grant para anon/authenticated. Cobre também qualquer view futura.
+    FOR t IN SELECT viewname FROM pg_views WHERE schemaname = 'public' LOOP
+      EXECUTE format('ALTER VIEW public.%I SET (security_invoker = true)', t.viewname);
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE format('REVOKE ALL ON public.%I FROM anon', t.viewname);
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE format('REVOKE ALL ON public.%I FROM authenticated', t.viewname);
       END IF;
     END LOOP;
   END
