@@ -418,6 +418,24 @@ function repositorioSql() {
       const r = await db.prepare(`SELECT anexos FROM ${tabela} WHERE id = ?`).get(id);
       try { const a = JSON.parse((r && r.anexos) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
     },
+    /** O módulo (slug) dono de uma tabela de solicitações, pela lista fixa. */
+    moduloDaTabela(tabela) {
+      const m = require('./modulos').MODULOS.find((x) => x.tabela === tabela);
+      return m ? m.slug : null;
+    },
+    /** Documentos guardados NO PORTAL (formulário nativo) de uma solicitação,
+        com link assinado. Sem o comprovante do RDO: é conferência interna. */
+    async documentosDaSolicitacao(slug, id) {
+      const documentos = require('./documentos');
+      const { ehResultadoRdo } = require('./tipos-documento');
+      const m = require('./modulos').MODULOS.find((x) => x.slug === slug);
+      const rotulos = Object.fromEntries(((m && m.documentosIniciais) || []).map((d) => [d.codigo, d.rotulo]));
+      const docs = (await documentos.listar(slug, id)).filter((d) => !ehResultadoRdo(d.tipo));
+      return (await documentos.comUrls(docs)).map((d) => ({
+        tipo: rotulos[d.tipo] || d.tipo, codigo: d.tipo, nome_arquivo: d.nome_arquivo, nome_original: d.nome_original,
+        content_type: d.content_type, tamanho: d.tamanho, url: d.url || null, indisponivel: d.indisponivel || null,
+      }));
+    },
     /** Todas as respostas guardadas da BRK, para quem não está em condutores. */
     async pesquisasBrk() {
       return db.prepare('SELECT * FROM pesquisa_brk').all();
@@ -572,9 +590,10 @@ function criar(opts = {}) {
    * A solicitação MAIS NOVA do Forms deste CPF, para a janela de detalhe montar
    * os cards (Condutor, Cavalo, Carreta, Proprietário, Cursos) e os documentos.
    * Só respostas e anexos que o painel já mostra; CPF fora de log e de URL.
-   * @returns { ok, ficha: { detalhes, anexos, criado_em, solicitacoes } | null }
+   * @param podeModulo (slug) => true se quem pede vê o painel daquele módulo
+   * @returns { ok, ficha: { detalhes, anexos, documentos, criado_em, solicitacoes } | null }
    */
-  async function fichaDoForms(cpfBruto) {
+  async function fichaDoForms(cpfBruto, { podeModulo } = {}) {
     const cpf = apenasDigitos(cpfBruto);
     if (!cpfValido(cpf)) return { ok: false, motivo: 'cpf_invalido', erro: 'CPF inválido.' };
     const respostas = typeof repo.respostasDoForms === 'function' ? await repo.respostasDoForms() : [];
@@ -585,11 +604,19 @@ function criar(opts = {}) {
     if (!doCpf.length) return { ok: true, ficha: null };
     const r = doCpf[0]; // já vem da mais nova para a mais antiga
     const anexos = typeof repo.anexosDoForms === 'function' ? await repo.anexosDoForms(r.tabela, r.id) : [];
+    // Formulário nativo: os arquivos ficam no portal. Só vão para quem pode ver
+    // o painel daquele módulo (mesma regra da janela da solicitação).
+    let documentos = [];
+    const slug = typeof repo.moduloDaTabela === 'function' ? repo.moduloDaTabela(r.tabela) : null;
+    if (slug && typeof repo.documentosDaSolicitacao === 'function' && (!podeModulo || podeModulo(slug))) {
+      documentos = await repo.documentosDaSolicitacao(slug, r.id);
+    }
     return {
       ok: true,
       ficha: {
         detalhes: r.detalhes || '',
         anexos: anexos.filter((a) => a && (a.nome || a.url)).map((a) => ({ nome: a.nome || null, url: a.url || null })),
+        documentos,
         criado_em: r.criado_em || null,
         solicitacoes: doCpf.length,
       },

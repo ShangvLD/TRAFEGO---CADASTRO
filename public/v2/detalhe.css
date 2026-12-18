@@ -152,3 +152,6 @@
 .av a.foto-cnh--link > .ic:last-child { width: 18px; height: 18px; color: var(--c-muted); }
 .av a.foto-cnh--link:hover { border-color: var(--c-primary); color: var(--c-primary); }
 .av a.foto-cnh--link:hover b { color: var(--c-primary); }
+/* Miniatura da foto (formulário nativo): se o link expirar, fica a legenda. */
+.av .foto-cnh.ac-foto { cursor: pointer; }
+.av .foto-cnh--falhou { min-height: 40px; }

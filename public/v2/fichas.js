@@ -123,25 +123,36 @@
   }
 
   /**
-   * A foto do condutor segurando a CNH. No portal: um anexo de imagem com
-   * "foto/selfie/condutor/motorista" no nome ou no tipo (aparece na janela).
-   * No Forms: a resposta "Foto do condutor com CNH" chega como "SELFIE ..." ou
-   * "Foto ..." — mora no SharePoint, então vira um link que abre no M365.
+   * A foto do condutor segurando a CNH.
+   *   Portal (formulário nativo): o arquivo está no armazenamento do portal, com
+   *   link assinado: aparece em MINIATURA, mostrando o rosto. Só imagem é aceita
+   *   no envio; a foto antiga que veio em PDF vira link.
+   *   Microsoft Forms: chega como "SELFIE ..." ou "Foto ..." e mora no
+   *   SharePoint, que só abre logado no M365: vira link (decisão de 18/12/2026).
    */
+  const imagemDoPortal = (d) => d.url && d.origem !== 'forms'
+    && (ehImagem(d.nome_arquivo || d.nome_original || d.url) || /^image\//i.test(d.content_type || ''));
   function acharFoto(docs) {
-    const imgs = docs.filter((d) => d.url && d.origem !== 'forms' && ehImagem(d.nome_arquivo || d.url));
-    return imgs.find((d) => /FOTO|SELFIE/i.test(d.tipo || ''))
-      || imgs.find((d) => /condutor|motorista|foto|selfie/i.test(String(d.nome_original || d.nome_arquivo || '')))
+    const doPortal = docs.filter((d) => d.url && d.origem !== 'forms');
+    const ehFoto = (d) => /FOTO|SELFIE/i.test(d.tipo || '');
+    const nomeFoto = (d) => /condutor|motorista|foto|selfie/i.test(String(d.nome_original || d.nome_arquivo || ''));
+    return doPortal.find((d) => ehFoto(d) && imagemDoPortal(d))
+      || doPortal.find((d) => nomeFoto(d) && imagemDoPortal(d))
+      || doPortal.find(ehFoto)
       || docs.find((d) => d.url && d.origem === 'forms' && /^\s*(selfie|foto)\b/i.test(String(d.nome_original || d.nome_arquivo || '')))
       || null;
   }
   function fotoDoCondutor(foto, carregando) {
-    if (foto && foto.origem === 'forms') {
-      return `<a class="foto-cnh foto-cnh--vazia foto-cnh--link" href="${esc(foto.url)}" target="_blank" rel="noopener"
-        title="Abrir a foto do condutor com a CNH">${ic('person')}<span><b>Foto segurando a CNH</b>Microsoft Forms · abre no Microsoft 365</span>${ic('open_in_new')}</a>`;
+    if (foto && imagemDoPortal(foto)) {
+      return `<a class="foto-cnh ac-foto" href="${esc(foto.url)}" target="_blank" rel="noopener" title="Abrir a foto em tamanho real">
+        <img src="${esc(foto.url)}" alt="Foto do condutor segurando a CNH" loading="lazy"
+          onerror="this.parentNode.classList.add('foto-cnh--falhou');this.remove()">
+        <span class="foto-cnh__leg">${ic('visibility')}Foto segurando a CNH</span></a>`;
     }
     if (foto) {
-      return `<a class="foto-cnh ac-foto" href="${esc(foto.url)}" target="_blank" rel="noopener" title="Abrir a foto do condutor"><img src="${esc(foto.url)}" alt="Foto do condutor" loading="lazy" onerror="this.parentNode.remove()"></a>`;
+      const apoio = foto.origem === 'forms' ? 'Microsoft Forms · abre no Microsoft 365' : 'Enviada em PDF · abre o arquivo';
+      return `<a class="foto-cnh foto-cnh--vazia foto-cnh--link" href="${esc(foto.url)}" target="_blank" rel="noopener"
+        title="Abrir a foto do condutor com a CNH">${ic('person')}<span><b>Foto segurando a CNH</b>${apoio}</span>${ic('open_in_new')}</a>`;
     }
     if (carregando) return '';
     return `<div class="foto-cnh foto-cnh--vazia" role="img" aria-label="Foto segurando a CNH não anexada">

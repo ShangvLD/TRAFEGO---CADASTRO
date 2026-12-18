@@ -85,7 +85,10 @@ function criarRotas({ servico } = {}) {
   r.post('/ficha', wrap(async (req, res) => {
     const cpf = String((req.body && req.body.cpf) || '').replace(/\D/g, '');
     if (cpf.length !== 11) return res.status(400).json({ ok: false, erro: 'CPF inválido.' });
-    const resultado = await sv.fichaDoForms(cpf);
+    const u = req.session.usuario;
+    const resultado = await sv.fichaDoForms(cpf, {
+      podeModulo: (slug) => papeis.ehAdmin(u.papel) || papeis.podePainel(u.papel, slug),
+    });
     res.set('Cache-Control', 'no-store');
     if (resultado.ok) return res.json(resultado);
     return res.status(STATUS_POR_MOTIVO[resultado.motivo] || 500).json(resultado);

@@ -769,19 +769,23 @@
      CNH), Cavalo, Carreta, Proprietário e Cursos, com os anexos de cada parte.
      Busca uma vez por motorista na visita: reabrir a janela ou "Atualizar" não
      busca de novo. O CPF vai no corpo, nunca na URL.                          */
-  const FICHAS = new Map();          // cpf (dígitos) -> { ficha } (ficha null = nunca veio pelo Forms)
+  // Os links dos arquivos do portal são assinados e expiram em 30 min: a ficha
+  // guardada vale 20 min e depois é buscada de novo.
+  const FICHA_VALE_MS = 20 * 60000;
+  const FICHAS = new Map();          // cpf (dígitos) -> { ficha, em } (ficha null = nunca veio pelo Forms)
   const FICHAS_A_CAMINHO = new Map();
   const digitos = (t) => String(t || '').replace(/\D/g, '');
   function carregarFicha(m) {
     const k = digitos(m.cpf);
-    if (FICHAS.has(k)) return Promise.resolve(FICHAS.get(k));
+    const guardada = fichaGuardada(m);
+    if (guardada) return Promise.resolve(guardada);
     if (FICHAS_A_CAMINHO.has(k)) return FICHAS_A_CAMINHO.get(k);
     const p = fetch('/api/pesquisa-brk/ficha', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cpf: k }),
     }).then(async (r) => {
       if (r.status === 401) { window.location.href = '/login'; return { erro: true }; }
       const j = await r.json().catch(() => ({}));
-      const res = j.ok ? { ficha: j.ficha || null } : { erro: true };
+      const res = j.ok ? { ficha: j.ficha || null, em: Date.now() } : { erro: true };
       if (!res.erro) FICHAS.set(k, res);
       return res;
     }).catch(() => ({ erro: true })).finally(() => FICHAS_A_CAMINHO.delete(k));
@@ -789,18 +793,28 @@
     return p;
   }
 
+  function fichaGuardada(m) {
+    const e = FICHAS.get(digitos(m.cpf));
+    return e && Date.now() - e.em < FICHA_VALE_MS ? e : undefined;
+  }
+  /** Arquivos da solicitação: os do portal (formulário nativo) e os do Forms. */
+  function docsDaFicha(f) {
+    const F = window.FichasCadastro;
+    return (f.documentos || []).concat(F.anexosDoForms(f.anexos));
+  }
+
   function blocoCadastro(m, est) {
     const F = window.FichasCadastro;
     if (!F) return '';
-    if (!est) return `<p class="det-vazio">${ic('hourglass')} Carregando o cadastro do Forms…</p>`;
+    if (!est) return `<p class="det-vazio">${ic('hourglass')} Carregando o cadastro…</p>`;
     const f = est.ficha;
     if (f) {
-      const fx = F.fichas(F.campos(f.detalhes), F.anexosDoForms(f.anexos), {});
+      const fx = F.fichas(F.campos(f.detalhes), docsDaFicha(f), {});
       const outras = fx.outros.length
         ? `<h4 class="bloco-tit">${ic('description')}Outras respostas</h4><dl class="ac-campos">${fx.outros.map(([rot, val]) =>
           `<div class="ac-campo"><dt>${esc(rot)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>` : '';
       const dia = dataCurta(String(f.criado_em || '').slice(0, 10));
-      return fx.html + outras + `<p class="nota">${ic('info')} Da solicitação do Forms${dia ? ' de ' + esc(dia) : ''}${f.solicitacoes > 1
+      return fx.html + outras + `<p class="nota">${ic('info')} Da solicitação${dia ? ' de ' + esc(dia) : ''}${f.solicitacoes > 1
         ? ', a mais recente de ' + f.solicitacoes : ''}.</p>`;
     }
     // Não veio pelo Forms (Datapar ou cadastro do portal): os cards com o que a lista sabe.
@@ -817,7 +831,7 @@
   function blocoDocs(est) {
     const F = window.FichasCadastro;
     if (!F || !est || !est.ficha) return '';
-    const docs = F.anexosDoForms(est.ficha.anexos);
+    const docs = docsDaFicha(est.ficha);
     return `<h4 class="bloco-tit">${ic('folder')}Documentos (${docs.length})</h4>` + (docs.length
       ? `<div class="ac-docs">${docs.map(F.docCard).join('')}</div>`
       : '<p class="det-vazio">Nenhum documento anexado nesta solicitação.</p>');
@@ -852,7 +866,7 @@
   function detalheMotorista(m, ligarJanela) {
     const gs = gerId === 'todas' ? GERENCIADORAS : [G_POR_ID[gerId]];
     const placas = [...m.cavalos.map((v) => ({ tipo: 'cavalo', ...v })), ...m.carretas.map((v) => ({ tipo: 'carreta', ...v }))];
-    const est = FICHAS.get(digitos(m.cpf));
+    const est = fichaGuardada(m);
     C.modal({
       titulo: m.nome,
       sub: 'CPF ' + esc(cpfDe(m)) + ' · ' + esc(V_POR_ID[vinculoDe(m)].rotulo)
