@@ -804,6 +804,82 @@
     });
   }
 
+  /* ---- Status em cada gerenciadora (Motorista | Veículo) -------------------
+     Fonte HOJE: o Tráfego informa no painel. Amanhã: a execução de cada
+     destino (conector ligado) atualiza sozinha. A tela é a mesma.
+     Recorte pela pesquisa: "só motorista" não tem linha de veículo e vice-versa;
+     candidato não tem veículo. */
+  const ST_GR = {
+    aprovado:    { r: 'Aprovado',         tom: 'ok',   ic: 'check' },
+    reprovado:   { r: 'Reprovado',        tom: 'err',  ic: 'close' },
+    analise:     { r: 'Em análise',       tom: 'info', ic: 'schedule' },
+    aguardando:  { r: 'Aguardando envio', tom: '',     ic: 'schedule' },
+    nao_enviado: { r: 'Não enviado',      tom: '',     ic: 'close' },
+  };
+  const FINAL = (x) => x === 'aprovado' || x === 'reprovado';
+
+  function statusGerenciadoras(s) {
+    const tp = s.tipoPesquisa;
+    const temMot = ['completo', 'motorista', 'renovacao'].includes(tp) || s.modulo === 'candidato';
+    const temVei = s.modulo !== 'candidato' && ['completo', 'veiculo', 'carreta', 'renovacao'].includes(tp);
+    const G = Object.fromEntries(D.GERENCIADORAS.map((g) => [g.id, g]));
+    const linhas = [];
+    s.clientes.forEach((c) => (D.GR_DO_CLIENTE[c] || []).forEach((gid) => {
+      let l = linhas.find((x) => x.g.id === gid);
+      if (!l) { l = { g: G[gid], clientes: [] }; linhas.push(l); }
+      l.clientes.push(c);
+    }));
+    linhas.forEach((l, i) => {
+      let base, quando = null, rotQuando = '';
+      if (s.rdoAprovado === false) { base = 'nao_enviado'; rotQuando = 'RDO reprovado'; }
+      else if (!s.rdoAprovado) { base = 'aguardando'; rotQuando = 'sai depois do RDO aprovado'; }
+      else {
+        const decs = l.clientes.map((c) => s.decisoes[c]).filter(Boolean);
+        if (decs.length === l.clientes.length) {
+          base = decs.some((d) => d.status === 'reprovado') ? 'reprovado' : 'aprovado';
+          quando = decs.map((d) => d.em).sort().pop(); rotQuando = 'respondeu ';
+        } else { base = 'analise'; quando = s.rdoEm; rotQuando = 'enviado '; }
+      }
+      // Motorista e veículo respondem separado: exemplo fixo pelo nº.
+      let mot = base, vei = base;
+      if (base === 'reprovado' && temMot && temVei) { if ((s.id + i) % 2) vei = 'aprovado'; else mot = 'aprovado'; }
+      if (base === 'analise' && temMot && temVei && (s.id + i) % 3 === 0) mot = 'aprovado';
+      l.mot = temMot ? mot : null;
+      l.vei = temVei ? vei : null;
+      l.quando = quando; l.rotQuando = rotQuando;
+      l.respondeu = [l.mot, l.vei].filter(Boolean).every(FINAL);
+    });
+    return { linhas, temMot, temVei };
+  }
+
+  function blocoGerenciadoras(s) {
+    const { linhas, temMot, temVei } = statusGerenciadoras(s);
+    const tit = `<h4 class="bloco-tit">${ic('verified_user')}Gerenciadoras</h4>`;
+    if (!linhas.length) {
+      return tit + '<p class="mudo">Nenhuma gerenciadora ligada aos clientes deste cadastro.</p>';
+    }
+    const chip = (k, oQue) => {
+      if (!k) return `<td class="gr-st__fora" title="Não faz parte desta pesquisa">—</td>`;
+      const x = ST_GR[k];
+      return `<td><span class="chip${x.tom ? ' chip--' + x.tom : ''}" aria-label="${esc(oQue + ': ' + x.r)}">${ic(x.ic)}${esc(x.r)}</span></td>`;
+    };
+    const resp = linhas.filter((l) => l.respondeu).length;
+    const enviadas = linhas.filter((l) => l.quando && s.rdoAprovado).length;
+    const resumo = !s.rdoAprovado
+      ? (s.rdoAprovado === false ? 'Não foi enviado: o RDO reprovou.' : 'Ainda não enviado: sai depois do RDO aprovado.')
+      : `${resp} de ${linhas.length} ${linhas.length === 1 ? 'respondeu' : 'responderam'}` + (enviadas - resp > 0 ? ` · ${enviadas - resp} em análise` : '');
+    return tit + `
+      <p class="gr-st__resumo">${esc(resumo)}</p>
+      <div class="gr-st__caixa"><table class="gr-st__t">
+        <thead><tr><th scope="col">Gerenciadora</th><th scope="col">Motorista</th><th scope="col">Veículo</th></tr></thead>
+        <tbody>${linhas.map((l) => `<tr>
+          <th scope="row"><span class="gr-st__nome" style="--pg:${l.g.cor}"><i class="pb-pino" aria-hidden="true"></i>${esc(l.g.nome)}</span>
+            <small>${esc(l.clientes.map(C.nomeCliente || ((c) => c)).join(', '))}${l.rotQuando ? ' · ' + esc(l.rotQuando) : ''}${l.quando ? esc(C.fmtData(l.quando, true)) : ''}</small></th>
+          ${chip(l.mot, 'Motorista')}${chip(l.vei, 'Veículo')}</tr>`).join('')}</tbody>
+      </table></div>
+      <p class="nota">${!temMot ? 'Pesquisa só do veículo: sem linha de motorista. ' : !temVei ? 'Sem veículo nesta pesquisa. ' : ''}Hoje o status é informado pelo Tráfego no painel. Quando a integração de cada gerenciadora for ligada, ele chega sozinho. No sistema real esta lista se atualiza sem recarregar a página.</p>`;
+  }
+
   /* ---- Detalhe de uma solicitação ----------------------------------------- */
   function detalhe(id) {
     const s = D.SOLICITACOES.find((x) => x.id === id);
@@ -818,27 +894,22 @@
     C.modal({
       titulo: '#' + s.id + ' · ' + s.condutor,
       sub: s.moduloRotulo + ' · enviada por ' + esc(s.solicitante.email),
+      larga: true,
       corpo: `
         <div class="det-topo">${C.chipSituacao(s)}
           <span class="chips">${C.chipsCliente(s.clientes)}</span>
           <span class="chip chip--contorno">${esc(s.prioridade.rotulo)}</span></div>
-        <div class="fichas">
-          <div class="ficha"><h4>${ic('badge')}Condutor</h4>
-            <div class="ficha-cond">
-              <div class="rosto" title="Foto do condutor — obrigatória no formulário">${ic('person')}<span>Foto</span></div>
-              <dl><dt>Nome</dt><dd>${esc(s.condutor)}</dd><dt>CPF</dt><dd>${esc(s.cpf)}</dd></dl>
-            </div></div>
-          <div class="ficha"><h4>${ic('local_shipping')}Veículo</h4><dl>
-            ${s.placas.length ? s.placas.map((p, i) => `<dt>${i ? 'Carreta' : 'Cavalo'}</dt><dd class="placa">${esc(p)}</dd>`).join('')
-              : '<dt>Placas</dt><dd class="mudo">—</dd>'}</dl></div>
-          <div class="ficha"><h4>${ic('business')}Proprietário</h4><dl>
-            <dt>Nome</dt><dd>${esc(s.proprietario || '—')}</dd></dl></div>
+        ${window.PECAS.fichasCadastro(s)}
+        <div class="det-dupla">
+          <section class="det-dupla__etapa">
+            <h4 class="bloco-tit">${ic('history')}Etapa</h4>
+            <ul class="tempo">${etapas.map((e) => `<li class="${e.erro ? 'erro' : e.q ? 'feito' : ''}">
+              <span class="tempo__p">${ic(e.erro ? 'close' : e.q ? 'check' : 'schedule')}</span>
+              <span><span class="tempo__t">${esc(e.r)}</span>
+              <span class="tempo__m">${e.q ? esc(e.q) : 'ainda não'}</span></span></li>`).join('')}</ul>
+          </section>
+          <section class="det-dupla__gr gr-st">${blocoGerenciadoras(s)}</section>
         </div>
-        <h4 class="bloco-tit">${ic('history')}Etapa</h4>
-        <ul class="tempo">${etapas.map((e) => `<li class="${e.erro ? 'erro' : e.q ? 'feito' : ''}">
-          <span class="tempo__p">${ic(e.erro ? 'close' : e.q ? 'check' : 'schedule')}</span>
-          <span><span class="tempo__t">${esc(e.r)}</span>
-          <span class="tempo__m">${e.q ? esc(e.q) : 'ainda não'}</span></span></li>`).join('')}</ul>
         <h4 class="bloco-tit">${ic('schedule')}Tempos</h4>
         <div class="bm-lista">
           ${P.barraMeta({ rotulo: 'Esperando ser assumida', valor: t.esperaAssumir, meta: 30 })}

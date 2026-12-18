@@ -261,6 +261,8 @@
     painel: (p) => listaDe(p, 'paineis').length > 0,
     formulario: (p) => listaDe(p, 'formularios').length > 0,
     admin: (p) => !!(D.USUARIOS[p] && D.USUARIOS[p].admin),
+    // Pesquisa motorista: só Administrador e Responsável (decisão de 18/12/2026).
+    responsavelOuAdmin: (p) => !!(D.USUARIOS[p] && D.USUARIOS[p].admin) || /^responsavel(_|$)/.test(p),
     todos: () => true,
   };
 
@@ -273,6 +275,8 @@
       titulo: 'Cadastro Terceiro', sub: 'Amostra do sistema de design aplicada a um formulário' },
     { id: 'acompanhamento', grupo: 'Acompanhar', rotulo: 'Acompanhamento', icone: 'monitoring', pode: PERM.todos,
       titulo: 'Acompanhamento', sub: 'Minhas solicitações e Relatórios numa página só' },
+    { id: 'pesquisa-motorista', grupo: 'Acompanhar', rotulo: 'Pesquisa motorista', icone: 'verified_user', pode: PERM.responsavelOuAdmin,
+      titulo: 'Pesquisa motorista', sub: 'Validade da pesquisa de cada motorista na gerenciadora de risco' },
     { id: 'painel', grupo: 'Aprovar', rotulo: 'Painel Terceiro', icone: 'playlist_add_check', pode: PERM.painel,
       titulo: 'Painel Terceiro', sub: 'Amostra do sistema de design aplicada a um painel de análise' },
     { id: 'usuarios', grupo: 'Administração', rotulo: 'Usuários', icone: 'group', pode: PERM.admin,

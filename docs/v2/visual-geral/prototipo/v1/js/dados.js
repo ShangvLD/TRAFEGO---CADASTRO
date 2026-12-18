@@ -333,7 +333,33 @@
     ]},
   ];
 
+  /* ---- Gerenciadoras de risco: um lugar só (Pesquisa motorista e Acompanhamento)
+     A cor é de IDENTIFICAÇÃO, não de estado. */
+  const GERENCIADORAS = [
+    { id: 'opentech', nome: 'Opentech', curto: 'OT', cor: '#E8710A', integracao: 'teste',
+      txt: 'A integração está em teste: o acesso ao serviço da Opentech ainda está bloqueado e aguardamos a liberação deles.' },
+    { id: 'brasilrisk', nome: 'BrasilRisk', curto: 'BRK', cor: '#6B7280', integracao: 'pronta' },
+    { id: 'apisul', nome: 'Apisul', curto: 'AP', cor: '#1D6FD8', integracao: 'nao' },
+    { id: 'otnet', nome: 'Otnet', curto: 'ON', cor: '#0F9D7A', integracao: 'nao' },
+    { id: 'opentech_azul', nome: 'Opentech Azul', curto: 'OA', cor: '#7C4DDB', integracao: 'nao' },
+  ];
+  // Para qual gerenciadora cada cliente manda passar o cadastro.
+  // EXEMPLO do protótipo, A CONFIRMAR com o Tráfego. Amazon → BrasilRisk
+  // (IT-TRF-014), Shopee → Opentech (IT-TRF-015) e Samsung → Otnet (IT-TRF-023)
+  // vêm das ITs; Mercado Livre e Kenvue estão aqui só para a tela ter exemplo.
+  // No sistema real isso é configuração (por operação), não código.
+  // Candidato: aprovado em todas (IT-TRF-032).
+  const GR_DO_CLIENTE = {
+    'MERCADO LIVRE': ['opentech_azul'],
+    'SHOPEE': ['opentech'],
+    'AMAZON': ['brasilrisk'],
+    'SAMSUNG': ['otnet'],
+    'KENVUE': ['apisul'],
+    'JOMED': ['opentech', 'brasilrisk', 'apisul', 'otnet'],
+  };
+
   window.DADOS = {
+    GERENCIADORAS, GR_DO_CLIENTE,
     HOJE, SITUACOES, FAIXAS, MODULOS, CLIENTES, PRIORIDADES, TIPOS_PESQUISA,
     SOLICITACOES, USUARIOS, LISTA_USUARIOS, PAPEIS_ROTULO, FORMULARIO, RESPONSAVEIS,
   };

@@ -298,16 +298,6 @@ button.kpi[aria-pressed="true"] { border-color: var(--c-primary); box-shadow: in
 .ficha dt { color: var(--c-muted); }
 .ficha dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .ficha dd.diverge { color: var(--c-err-tx); }
-/* Condutor: espaço reservado para o rosto (foto obrigatória no formulário). */
-.ficha-cond { display: flex; gap: 12px; align-items: flex-start; }
-.ficha-cond dl { flex: 1; min-width: 0; margin: 0; }
-.rosto { flex: none; width: 60px; height: 76px; border-radius: 8px;
-  border: 1px dashed var(--c-border); background: var(--c-surface2);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; color: var(--c-muted); }
-.rosto .ic { width: 26px; height: 26px; }
-.rosto span { font-size: .66rem; }
-
 /* Checklist de documentos com visualização ao lado */
 .docs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .docs__lista { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; padding: 0; }
@@ -744,3 +734,55 @@ summary:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px
 /* Sem S12: lista simples de documentos lado a lado na janela larga */
 .lista-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 6px; }
 .lista-docs li { border: 1px solid var(--c-border); border-radius: 8px; padding: 8px 10px; }
+
+/* Janela "larga" (opção larga: true do modal): antes caía nos 520px da janela
+   comum. Mais espaço para os lados; no celular continua ocupando a tela. */
+.modal.modal--larga { width: min(1180px, calc(100% - 32px)); }
+@media (max-width: 600px) { .modal.modal--larga { width: 100%; } }
+
+/* Foto do condutor segurando a CNH [6.4] */
+.foto-cnh { display: block; width: 100%; padding: 0; margin: 0 0 10px; border: 1px solid var(--c-border);
+  border-radius: 8px; overflow: hidden; background: var(--c-surface2); cursor: zoom-in; position: relative; font: inherit; }
+.foto-cnh svg { display: block; width: 100%; height: 130px; object-fit: cover; }
+.foto-cnh--grande { cursor: zoom-out; }
+.foto-cnh--grande svg { height: 300px; }
+.foto-cnh:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.foto-cnh__leg { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 4px;
+  font-size: .74rem; font-weight: 600; color: var(--c-text); background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  border-radius: var(--r-pilula); padding: 2px 8px; }
+.foto-cnh__leg .ic { width: 14px; height: 14px; }
+.foto-cnh--vazia { display: flex; align-items: center; gap: 10px; height: 76px; padding: 0 12px; cursor: default;
+  border-style: dashed; color: var(--c-muted); font-size: .84rem; }
+.foto-cnh--vazia .ic { width: 28px; height: 28px; flex: none; }
+.foto-cnh--vazia b { display: block; color: var(--c-text2); }
+
+/* Cards do cadastro: quantos couberem (Condutor + 1 ou 2 veículos + Proprietário) */
+.fichas.fichas--auto { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.ficha h4 .ficha__n { margin-left: auto; font-size: .74rem; font-weight: 600; color: var(--c-muted); }
+.ficha dd.ficha__longo { letter-spacing: .02em; word-break: break-all; }
+.ficha__nota { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: .8rem; color: var(--c-muted); }
+.ficha__nota .ic { width: 14px; height: 14px; flex: none; }
+/* Anexos dentro de cada card: o que o formulário pediu daquele escopo */
+.anexos { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--c-track); display: grid; gap: 4px; font-size: .84rem; }
+.anexos__i { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.anexos__i .ic { width: 15px; height: 15px; }
+.anexos__i small { color: var(--c-muted); white-space: nowrap; }
+.anexos__i--ok .ic { color: var(--c-ok); }
+.anexos__i--vencido .ic, .anexos__i--vencido small { color: var(--c-err-tx); }
+.anexos__i--falta .ic { color: var(--c-warn); }
+.anexos__i--falta small { color: var(--c-warn-tx); font-weight: 600; }
+.ficha .novo { display: inline-block; white-space: nowrap; word-break: normal; letter-spacing: 0; vertical-align: 1px; margin-left: 4px; font-size: .68rem; font-weight: 700; color: var(--c-info-tx); background: var(--c-info-bg); border-radius: var(--r-pilula); padding: 0 6px; }
+
+/* ---- Detalhe: Etapa | Gerenciadoras lado a lado (18/12) ------------------ */
+.det-dupla { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.7fr); gap: 8px 28px; align-items: start; }
+@media (max-width: 760px) { .det-dupla { grid-template-columns: 1fr; } }
+.gr-st__resumo { margin: -2px 0 8px; font-size: .88rem; color: var(--c-text2); font-variant-numeric: tabular-nums; }
+.gr-st__caixa { overflow-x: auto; }
+.gr-st__t { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.gr-st__t thead th { text-align: left; font-size: .78rem; font-weight: 600; color: var(--c-muted); padding: 0 8px 6px 0; border-bottom: 1px solid var(--c-border); }
+.gr-st__t tbody th, .gr-st__t td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--c-border); vertical-align: middle; text-align: left; }
+.gr-st__t tbody tr:last-child th, .gr-st__t tbody tr:last-child td { border-bottom: 0; }
+.gr-st__t tbody th { font-weight: 400; }
+.gr-st__nome { display: inline-flex; align-items: center; font-weight: 700; color: var(--c-text); }
+.gr-st__t tbody th small { display: block; color: var(--c-muted); font-size: .8rem; margin-top: 2px; }
+.gr-st__fora { color: var(--c-muted); }

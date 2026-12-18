@@ -149,15 +149,7 @@
         <div class="sema sema--grande">${si.map((x) => `<div class="sema__s sema__s--${x.t}">${ic(x.ic)}
           <span>${esc(x.titulo)}<small>${esc(x.txt)}</small></span></div>`).join('')}</div>
 
-        <div class="fichas">
-          <div class="ficha"><h4>${ic('badge')}Condutor</h4><dl><dt>Nome</dt><dd>${esc(s.condutor)}</dd>
-            <dt>CPF</dt><dd>${esc(s.cpf)}</dd></dl></div>
-          <div class="ficha"><h4>${ic('local_shipping')}Veículo</h4><dl>
-            ${s.placas.map((p, i) => `<dt>${i ? 'Carreta' : 'Cavalo'}</dt><dd class="placa">${esc(p)}</dd>`).join('') || '<dt>Placas</dt><dd class="mudo">—</dd>'}
-            <dt>TAG</dt><dd class="mudo">não informada</dd></dl></div>
-          <div class="ficha"><h4>${ic('business')}Proprietário</h4><dl><dt>Nome</dt><dd>${esc(s.proprietario || '—')}</dd>
-            <dt>Tipo</dt><dd>${s.proprietario && s.proprietario.includes('Autônomo') ? 'Pessoa física' : 'Pessoa jurídica'}</dd></dl></div>
-        </div>
+        ${P.fichasCadastro(s, { etqCondutor: '6.4' })}
 
         <h4 class="bloco-tit">${ic('travel_explore')}Pesquisa RDO</h4>
         ${s.rdoEm
