@@ -5,12 +5,16 @@
 
      GET  /api/pesquisa-brk                     a lista. Lê SÓ o cache: abrir a
                                                 tela nunca chama a BRK.
+     POST /api/pesquisa-brk/consultar            corpo { "cpf", "forcar" }: motorista que
+                                                veio do Forms/Datapar (fora de
+                                                condutores). Só CPF da lista.
      POST /api/pesquisa-brk/:condutorId/consultar
                                                 UMA consulta, com todas as
                                                 travas do serviço. Corpo opcional:
                                                 { "forcar": true } = "Atualizar".
 
-   O CPF nunca trafega: a tela vê o mascarado e age pelo id do condutor.
+   O CPF nunca vai na URL: a tela age pelo id do condutor e, para quem não está
+   em condutores, manda o CPF no corpo (a lista da tela já mostra o CPF inteiro).
 
    Fica num roteador próprio, e não inline no server.js, para poder ser provado
    com um serviço de mentira, sem banco e sem BRK. server.js só monta.
@@ -59,6 +63,18 @@ function criarRotas({ servico } = {}) {
     const lista = await sv.listar();
     res.set('Cache-Control', 'no-store');
     res.json({ ok: true, ...lista });
+  }));
+
+  // Motorista fora de condutores (veio do Forms ou do Datapar). O CPF vai no
+  // CORPO, nunca na URL; o serviço só aceita CPF que está na lista da tela.
+  r.post('/consultar', wrap(async (req, res) => {
+    const cpf = String((req.body && req.body.cpf) || '').replace(/\D/g, '');
+    if (cpf.length !== 11) return res.status(400).json({ ok: false, erro: 'CPF inválido.' });
+    const forcar = !!req.body && req.body.forcar === true;
+    const resultado = await sv.consultarDaLista(cpf, { forcar, por: req.session.usuario.email || 'sistema' });
+    res.set('Cache-Control', 'no-store');
+    if (resultado.ok) return res.json(resultado);
+    return res.status(STATUS_POR_MOTIVO[resultado.motivo] || 502).json(resultado);
   }));
 
   r.post('/:condutorId/consultar', wrap(async (req, res) => {

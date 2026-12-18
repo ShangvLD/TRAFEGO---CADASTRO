@@ -179,6 +179,27 @@ Um teto por usuário é possível; não fiz por ser decisão de produto.
   "Acompanhar". Acesso: admin e quem tem painel (mesma regra da API). A lista passou a trazer
   também `codigo_pesquisa` e `consultado_por`. Pendente: teto de 5 por minuto **por pessoa** no
   servidor (hoje só a tela conta; o freio do servidor é global).
+  Em 18/12 a tela passou a se chamar **"Pesquisa GR"** (pedido do Victor): a pesquisa na
+  gerenciadora de risco não é só do motorista, as placas de cavalo e carreta também entram.
+  O endereço continua `/pesquisa-motorista` para não quebrar link salvo; o Excel sai como
+  `pesquisa-gr_*.xlsx`.
+  No mesmo dia entraram as abas **Motoristas · Cavalos · Carretas**. Cavalos e carretas vêm das
+  solicitações do Forms ("PLACA CAVALO", "PLACA CARRETA", "PROPRIETÁRIO"), montados em
+  `veiculosDoForms()` (src/pesquisa-brk.js) e devolvidos em `veiculos` pelo mesmo
+  `GET /api/pesquisa-brk`. Por placa: o dono (proprietário da solicitação mais recente), os
+  motoristas que vieram com ela e o conjunto cavalo/carreta. O card do motorista lista os cavalos e
+  as carretas dele, com o dono de cada um. Não existe pesquisa de placa integrada em gerenciadora
+  nenhuma: a situação do veículo fica "—" e não vira número.
+  **Origem dos motoristas (18/12):** a aba Motoristas junta, por CPF, o cadastro de condutores,
+  as solicitações do Forms (CPF válido) e o Datapar — a tabela `motoristas_wr`, que o robô do WR
+  (`_automacao/06_robos_wr/04_cadastro_motorista`) sobe direto no Supabase. Só entram os do
+  Datapar com situação **ATIVO**. Cada motorista diz de onde veio (Forms, Datapar, os dois ou só
+  o cadastro) e há filtro "Origem". O vínculo vem da **classificação** do Datapar ("13 - MOTORISTA
+  TERCEIRO", "15 - … AGREGADO", "19/52/73/74 - … FROTA", "12 - … CANDIDATO EM AVALIAÇÃO"); o
+  campo "tipo" do WR não serve para isso (MOTORISTA / OUTROS CONDUTORES / FUNCIONÁRIO INTERNO).
+  Quem não está em condutores é atualizado por `POST /api/pesquisa-brk/consultar` com o CPF no
+  corpo, e só se o CPF estiver na lista. A tabela pode não existir (ambiente sem o robô): a tela
+  segue com cadastro + Forms. Com ~7,5 mil motoristas, a tabela desenha 200 de cada vez.
 - **Etapa 4 — avaliar o lote:** um job diário que revalida só quem vence nos próximos dias.
   Só se a consulta sob demanda não bastar. Depende de decisão sobre onde roda (Vercel Cron).
 

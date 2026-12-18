@@ -44,7 +44,7 @@
    teve resposta conclusiva, é 'sem_dado' — nunca 'vencida' nem 'não apto'.
 
    CPF: gravado só com dígitos (chave) e NUNCA registrado em log. A LISTA da
-   tela Pesquisa motorista recebe também o CPF inteiro (campo `cpf`, formatado):
+   tela Pesquisa GR recebe também o CPF inteiro (campo `cpf`, formatado):
    decisão de 18/12/2026 — "na página o CPF não pode estar mascarado, eles usam
    para os cadastros" (o time copia para o Datapar e as gerenciadoras). A
    consulta individual e as mensagens de erro continuam só com o mascarado, e
@@ -53,7 +53,7 @@
 
 'use strict';
 
-const { apenasDigitos, cpfValido } = require('./validacao');
+const { apenasDigitos, cpfValido, normalizarPlaca, formatarPlaca } = require('./validacao');
 
 const NS = 'http://tempuri.org/';
 const URL_PADRAO = 'https://analisedeperfil.brasilrisk.com.br/service.asmx';
@@ -188,6 +188,121 @@ function precisaConsultar(reg, agora = new Date(), cfg = {}) {
 }
 
 /** Lê os campos do XML de resposta. */
+/* ---- Proprietário que acompanhou o motorista no Forms ----------------------
+   O texto do Forms é "RÓTULO: valor | RÓTULO: valor" (o mesmo que
+   camposDoDetalhe() lê em src/solicitacoes.js). Vale a solicitação MAIS NOVA
+   de cada CPF que tenha proprietário preenchido: é quem acompanha hoje. */
+const VAZIO_FORMS = /^(\.|-|--|n\/a|na)$/i; // o Forms aceitava essas respostas como "nada"
+function camposDoForms(detalhes) {
+  const mapa = {};
+  for (const parte of String(detalhes || '').split('|')) {
+    const i = parte.indexOf(':');
+    if (i < 0) continue;
+    const rot = parte.slice(0, i).trim().toUpperCase();
+    if (rot) mapa[rot] = parte.slice(i + 1).trim();
+  }
+  return mapa;
+}
+const util = (v) => { const t = String(v == null ? '' : v).trim(); return t && !VAZIO_FORMS.test(t) ? t : null; };
+/** { cpfSóDígitos: proprietário } a partir das respostas, já da mais nova para a mais antiga. */
+function proprietariosPorCpf(respostas) {
+  const mapa = {};
+  for (const r of respostas || []) {
+    const c = camposDoForms(r.detalhes);
+    const cpf = apenasDigitos(c['CPF'] || c['CPF DO CONDUTOR'] || '');
+    const prop = util(c['PROPRIETÁRIO']) || util(c['PROPRIETARIO']);
+    if (cpf.length === 11 && prop && !mapa[cpf]) mapa[cpf] = prop.replace(/\s+/g, ' ');
+  }
+  return mapa;
+}
+
+/* ---- Motoristas que vieram no Forms (um por CPF válido) --------------------- */
+/** { cpf: { nome, solicitacoes, ultima } }, respostas da mais nova para a mais antiga. */
+function motoristasDoForms(respostas) {
+  const mapa = {};
+  for (const r of respostas || []) {
+    const c = camposDoForms(r.detalhes);
+    const cpf = apenasDigitos(c['CPF'] || c['CPF DO CONDUTOR'] || '');
+    if (!cpfValido(cpf)) continue; // CPF digitado errado não vira motorista novo
+    const nome = util(c['CONDUTOR']) || util(c['NOME DO CONDUTOR']) || util(c['NOME']);
+    const m = mapa[cpf] || (mapa[cpf] = { nome: null, solicitacoes: 0, ultima: r.criado_em || null });
+    m.solicitacoes += 1;
+    if (!m.nome && nome) m.nome = nome.replace(/\s+/g, ' ');
+  }
+  return mapa;
+}
+
+/* ---- Vínculo a partir da "Classificação" do Datapar ------------------------
+   No WR o vínculo está na classificação ("13 - MOTORISTA TERCEIRO",
+   "15 - MOTORISTA AGREGADO", "19 - MOTORISTA FROTA", "52 - MOTORISTA FROTA -
+   INTERNA | LEVE", "12 - MOTORISTA CANDIDATO EM AVALIAÇÃO"...); o "Tipo" só diz
+   MOTORISTA / OUTROS CONDUTORES / FUNCIONÁRIO INTERNO. Só reconhece o que é
+   inequívoco; o resto (desligado, PX, manobrista...) fica sem vínculo e o texto
+   original aparece no detalhe — ninguém some da tela. */
+function vinculoDoDatapar(classificacao) {
+  const t = String(classificacao || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (/AGREGAD/.test(t)) return 'agregado';
+  if (/TERCEIR/.test(t)) return 'terceiro';
+  if (/FROTA/.test(t)) return 'frota';
+  if (/CANDIDATO/.test(t)) return 'candidato';
+  return null;
+}
+
+/* ---- Cavalos e carretas que vieram no Forms ---------------------------------
+   Toda solicitação do Forms tem "PLACA CAVALO", "PLACA CARRETA" e um só
+   "PROPRIETÁRIO" (o dono do conjunto naquela solicitação). Daqui sai:
+     - por placa: a quem pertence (o proprietário da solicitação MAIS NOVA que
+       tem proprietário), os motoristas que vieram com ela e as placas que
+       formaram conjunto com ela (cavalo <-> carreta);
+     - por CPF: os cavalos e as carretas do motorista, da mais nova para a mais
+       antiga.
+   Não há pesquisa de placa integrada em gerenciadora nenhuma: isto é cadastro,
+   não situação de pesquisa. */
+const PLACA_NO_TEXTO = /[A-Z]{3}[\s-]?\d[A-Z0-9]\d{2}/;
+/** A primeira placa legível do texto (normalizada, sem hífen), ou null. */
+function placaDoForms(v) {
+  const m = String(v == null ? '' : v).toUpperCase().match(PLACA_NO_TEXTO);
+  return m ? normalizarPlaca(m[0]) : null;
+}
+const juntar = (lista, v) => { if (v && !lista.includes(v)) lista.push(v); };
+/**
+ * respostas: da mais nova para a mais antiga (a ordem de respostasDoForms).
+ * Devolve { veiculos: { cavalo: [...], carreta: [...] }, porCpf: { cpf: { cavalos, carretas } } }
+ * com as placas ainda normalizadas (quem mostra formata).
+ */
+function veiculosDoForms(respostas) {
+  const mapa = { cavalo: new Map(), carreta: new Map() };
+  const porCpf = {};
+  for (const r of respostas || []) {
+    const c = camposDoForms(r.detalhes);
+    const cpf = apenasDigitos(c['CPF'] || c['CPF DO CONDUTOR'] || '');
+    const nome = util(c['CONDUTOR']) || util(c['NOME DO CONDUTOR']) || util(c['NOME']);
+    const prop = util(c['PROPRIETÁRIO']) || util(c['PROPRIETARIO']);
+    const placas = { cavalo: placaDoForms(c['PLACA CAVALO']), carreta: placaDoForms(c['PLACA CARRETA']) };
+    for (const tipo of ['cavalo', 'carreta']) {
+      const placa = placas[tipo];
+      if (!placa) continue;
+      let v = mapa[tipo].get(placa);
+      if (!v) {
+        v = { placa, tipo, proprietario: null, motoristas: [], pares: [], solicitacoes: 0,
+          ultima_solicitacao: r.criado_em || null };
+        mapa[tipo].set(placa, v);
+      }
+      v.solicitacoes += 1;
+      if (!v.proprietario && prop) v.proprietario = prop.replace(/\s+/g, ' ');
+      if (cpf.length === 11 && !v.motoristas.some((m) => m.cpf === cpf)) {
+        v.motoristas.push({ cpf, nome: nome ? nome.replace(/\s+/g, ' ') : null });
+      }
+      juntar(v.pares, placas[tipo === 'cavalo' ? 'carreta' : 'cavalo']);
+      if (cpf.length === 11) {
+        const d = porCpf[cpf] || (porCpf[cpf] = { cavalos: [], carretas: [] });
+        juntar(tipo === 'cavalo' ? d.cavalos : d.carretas, placa);
+      }
+    }
+  }
+  return { veiculos: { cavalo: [...mapa.cavalo.values()], carreta: [...mapa.carreta.values()] }, porCpf };
+}
+
 const campo = (xml, nome) => {
   const m = String(xml).match(new RegExp(`<${nome}[^>]*>([\\s\\S]*?)</${nome}>`, 'i'));
   if (!m) return null;
@@ -282,6 +397,33 @@ function repositorioSql() {
            FROM condutores c
            LEFT JOIN pesquisa_brk p ON p.cpf = c.cpf
           ORDER BY c.nome`
+      ).all();
+    },
+    /** O texto do Forms de cada solicitação (terceiro, agregado, candidato),
+        da mais nova para a mais antiga. Serve para achar o proprietário que
+        acompanhou o motorista: não existe coluna própria para isso. */
+    async respostasDoForms() {
+      const tabelas = require('./modulos').MODULOS.map((m) => m.tabela);
+      const sql = tabelas.map((t) => `SELECT id, criado_em, detalhes FROM ${t}`).join(' UNION ALL ');
+      return db.prepare(`SELECT * FROM (${sql}) AS t ORDER BY criado_em DESC, id DESC`).all();
+    },
+    /** Todas as respostas guardadas da BRK, para quem não está em condutores. */
+    async pesquisasBrk() {
+      return db.prepare('SELECT * FROM pesquisa_brk').all();
+    },
+    /** Motoristas que o robô do WR/Datapar sobe (tabela motoristas_wr, criada
+        pelo robô, não pelo src/db.js). Sem a tabela, lista vazia: a tela segue
+        com cadastro + Forms. */
+    async motoristasDatapar() {
+      const t = await db.prepare(
+        "SELECT 1 AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'motoristas_wr'"
+      ).get();
+      if (!t) return [];
+      return db.prepare(
+        // Só os ATIVOS (decisão de 18/12/2026): inativo e "AG. LIBERAÇÃO" ficam fora.
+        `SELECT cpf, nome, tipo, situacao, status_gr, classificacao, centro_custo, visto_em
+           FROM motoristas_wr
+          WHERE upper(trim(situacao)) = 'ATIVO'`
       ).all();
     },
     async condutorPorId(id) {
@@ -402,6 +544,17 @@ function criar(opts = {}) {
   }
 
   /** Mesma consulta, mas pelo id do condutor: a tela nunca precisa saber o CPF. */
+  /** Motorista que não está em condutores (veio do Forms ou do Datapar): só
+      consulta se o CPF estiver na lista da tela. Ninguém usa a rota para
+      pesquisar um CPF qualquer na BRK. */
+  async function consultarDaLista(cpfBruto, opcoes) {
+    const cpf = apenasDigitos(cpfBruto);
+    const { itens } = await listar();
+    if (!itens.some((i) => apenasDigitos(i.cpf) === cpf)) {
+      return { ok: false, origem: 'erro', motivo: 'nao_encontrado', erro: 'Motorista não está na lista.' };
+    }
+    return consultar(cpf, opcoes);
+  }
   async function consultarPorCondutor(condutorId, opcoes) {
     const c = await repo.condutorPorId(condutorId);
     if (!c) return { ok: false, origem: 'erro', motivo: 'nao_encontrado', erro: 'Condutor não encontrado.' };
@@ -416,24 +569,93 @@ function criar(opts = {}) {
   async function listar() {
     const t = agora();
     const linhas = await repo.condutores();
-    const resumo = { total: linhas.length };
-    SITUACOES.forEach((s) => { resumo[s.id] = 0; });
+    // Repositório injetado sem essa leitura (bancada antiga): segue sem proprietário.
+    const respostas = repo.respostasDoForms ? await repo.respostasDoForms() : [];
+    const donos = proprietariosPorCpf(respostas);
+    const frota = veiculosDoForms(respostas);
+    const donoDa = { cavalo: new Map(), carreta: new Map() };
+    for (const tipo of ['cavalo', 'carreta']) frota.veiculos[tipo].forEach((v) => donoDa[tipo].set(v.placa, v.proprietario));
+    const comDono = (tipo) => (placa) => ({ placa: formatarPlaca(placa), proprietario: donoDa[tipo].get(placa) || null });
+    /* QUEM ENTRA NA LISTA: a união, por CPF, de três origens.
+         cadastro  condutores do portal (com a resposta da BRK no JOIN);
+         forms     motoristas das solicitações do Forms (CPF válido);
+         datapar   motoristas que o robô do WR/Datapar sobe (motoristas_wr).
+       Cada motorista diz de onde veio (`origens`): o time acompanha a pesquisa
+       de todos, inclusive dos que nunca passaram pelo Forms (frota, agregado
+       antigo). O vínculo vem do "Tipo" do Datapar. */
+    const doForms = motoristasDoForms(respostas);
+    const datapar = repo.motoristasDatapar ? await repo.motoristasDatapar() : [];
+    const porCpf = new Map();
+    const entrar = (cpfBruto, dados) => {
+      const cpf = apenasDigitos(cpfBruto);
+      if (cpf.length !== 11) return null;
+      let m = porCpf.get(cpf);
+      if (!m) { m = { cpf, condutor_id: null, nome: null, reg: null, origens: [], datapar: null, forms: null }; porCpf.set(cpf, m); }
+      Object.assign(m, dados);
+      return m;
+    };
+    for (const l of linhas) {
+      const m = entrar(l.cpf, { condutor_id: l.condutor_id, reg: l.consultado_em ? l : null }); // LEFT JOIN sem linha = nunca consultado
+      if (m) { m.nome = l.nome; m.origens.push('cadastro'); }
+    }
+    for (const [cpf, f] of Object.entries(doForms)) {
+      const m = entrar(cpf, { forms: { solicitacoes: f.solicitacoes, ultima: f.ultima } });
+      if (!m.nome) m.nome = f.nome;
+      m.origens.push('forms');
+    }
+    for (const d of datapar) {
+      if (!cpfValido(apenasDigitos(d.cpf))) continue;
+      const m = entrar(d.cpf, { datapar: { tipo: d.tipo || null, situacao: d.situacao || null, status_gr: d.status_gr || null,
+        classificacao: d.classificacao || null, centro_custo: d.centro_custo || null, visto_em: d.visto_em || null } });
+      if (!m.nome && d.nome) m.nome = String(d.nome).replace(/\s+/g, ' ').trim();
+      m.origens.push('datapar');
+    }
+    // Quem não está em condutores não vem com a BRK no JOIN: busca no cache.
+    const semJoin = [...porCpf.values()].filter((m) => m.condutor_id == null);
+    if (semJoin.length && repo.pesquisasBrk) {
+      const cache = new Map((await repo.pesquisasBrk()).map((p) => [apenasDigitos(p.cpf), p]));
+      semJoin.forEach((m) => { const p = cache.get(m.cpf); if (p && p.consultado_em) m.reg = p; });
+    }
 
-    const itens = linhas.map((l) => {
-      const reg = l.consultado_em ? l : null; // LEFT JOIN sem linha = nunca consultado
-      const c = classificar(reg, t);
-      resumo[c.situacao] += 1;
+    const resumo = { total: porCpf.size };
+    SITUACOES.forEach((s) => { resumo[s.id] = 0; });
+    const itens = [...porCpf.values()].map((m) => {
+      resumo[classificar(m.reg, t).situacao] += 1;
+      const placas = frota.porCpf[m.cpf] || { cavalos: [], carretas: [] };
       // CPF inteiro só na lista da tela de trabalho (ver o cabeçalho deste arquivo).
-      return Object.assign({ condutor_id: l.condutor_id, nome: l.nome, cpf: cpfFormatado(l.cpf) }, publico(l.cpf, reg, {}));
+      return Object.assign({ condutor_id: m.condutor_id, nome: m.nome, cpf: cpfFormatado(m.cpf),
+        origens: [...new Set(m.origens)], // 'cadastro' | 'forms' | 'datapar'
+        vinculo: m.datapar ? vinculoDoDatapar(m.datapar.classificacao) : null,
+        datapar: m.datapar, forms: m.forms,
+        proprietario: donos[m.cpf] || null,
+        cavalos: placas.cavalos.map(comDono('cavalo')),
+        carretas: placas.carretas.map(comDono('carreta')) }, publico(m.cpf, m.reg, {}));
     });
-    return { itens, resumo, situacoes: SITUACOES, ativa: ativa() };
+
+    // Cavalos e carretas: o motorista aponta para o condutor do cadastro quando
+    // o CPF bate, para a tela poder abrir o motorista a partir da placa.
+    // Sem nome no Forms, vale o nome da lista de motoristas.
+    const condutorDoCpf = new Map([...porCpf.values()].map((m) => [m.cpf, m.condutor_id]));
+    const nomeDoCpf = new Map([...porCpf.values()].map((m) => [m.cpf, m.nome]));
+    const veiculos = {};
+    for (const tipo of ['cavalo', 'carreta']) {
+      veiculos[tipo] = frota.veiculos[tipo].map((v) => ({
+        placa: formatarPlaca(v.placa), tipo, proprietario: v.proprietario,
+        solicitacoes: v.solicitacoes, ultima_solicitacao: v.ultima_solicitacao,
+        motoristas: v.motoristas.map((m) => ({ nome: m.nome || nomeDoCpf.get(m.cpf) || null, cpf: cpfFormatado(m.cpf),
+          condutor_id: condutorDoCpf.get(m.cpf) || null })),
+        pares: v.pares.map(formatarPlaca),
+      }));
+    }
+    return { itens, veiculos, resumo, situacoes: SITUACOES, ativa: ativa() };
   }
 
-  return { consultar, consultarPorCondutor, listar, ativa, _cfg: cfg };
+  return { consultar, consultarPorCondutor, consultarDaLista, listar, ativa, _cfg: cfg };
 }
 
 module.exports = {
-  criar, classificar, precisaConsultar, interpretar,
+  criar, classificar, precisaConsultar, interpretar, proprietariosPorCpf, veiculosDoForms, placaDoForms,
+  motoristasDoForms, vinculoDoDatapar,
   cpfMascarado, cpfFormatado, mascararTexto, soData, diaSP, diasEntre,
   SITUACOES, SITUACAO, CODIGOS_CONCLUSIVOS, DIAS_AVISO,
 };

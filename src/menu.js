@@ -52,13 +52,13 @@ function menuPara(usuario) {
     itens.push({ href: '/acompanhamento', rotulo: 'Acompanhamento', icone: 'monitoring' });
   }
 
-  // ---- Pesquisa motorista --------------------------------------------------
+  // ---- Pesquisa GR (gerenciadora de risco) -------------------------------
   // Validade da pesquisa de cada motorista nas gerenciadoras de risco. Quem vê:
   // admin e quem acompanha painel (a mesma regra de /api/pesquisa-brk, em
   // src/rotas-pesquisa-brk.js). Quem só preenche formulário não tem o que
   // fazer aqui.
   if (admin || papeis.paineisDoPapel(papel).length) {
-    itens.push({ href: '/pesquisa-motorista', rotulo: 'Pesquisa motorista', icone: 'verified_user' });
+    itens.push({ href: '/pesquisa-motorista', rotulo: 'Pesquisa GR', icone: 'verified_user' });
   }
 
   // ---- Painéis de aprovação ----------------------------------------------
