@@ -1705,13 +1705,16 @@ app.delete(
 // O solicitante NÃO vem do corpo: é sempre quem está logado. Assim ninguém
 // registra cadastro em nome de outra pessoa.
 //
-// RESTRITO A ADMIN, junto com a página /cadastro — não basta esconder o botão:
-// sem esta restrição, qualquer solicitante poderia gravar chamando a API direto.
+// QUEM PODE ENVIAR = QUEM PODE ABRIR O FORMULÁRIO: a mesma guarda da página
+// /cadastro/terceiro (papel com o formulário + e-mail @jomedlog.com.br, e
+// "somente admin" só se o módulo for marcado assim em src/modulos.js).
+// Antes era só admin, e a página abria para terceiro/solicitante: a pessoa
+// preenchia tudo e levava 403 no envio. Decisão de 18/12/2026.
 // --------------------------------------------------------------------------
 app.post(
   '/api/cadastros',
   exigirLogin,
-  exigirAdmin,
+  exigirFormulario('terceiro'),
   wrap(async (req, res) => {
     const resultado = await cadastros.validarECriar(req.body || {}, {
       nome: req.session.usuario.nome,
