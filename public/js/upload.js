@@ -135,12 +135,12 @@
           return `<div class="up-item${completo ? ' up-ok' : ''}" data-tipo="${esc(d.codigo)}">
               <div class="up-cabeca">
                 <span class="material-symbols-rounded up-icone">${completo ? 'check_circle' : 'upload_file'}</span>
-                <span class="up-rotulo">${esc(d.rotulo)}</span>
+                <span class="up-rotulo">${esc(d.rotulo)}${/FOTO|SELFIE/i.test(d.codigo) ? ' <small class="up-dica">só imagem (JPG ou PNG)</small>' : ''}</span>
                 ${d.obrigatorio ? '<span class="doc-tag" style="background:var(--danger-soft);color:var(--danger)">obrigatório</span>' : '<span class="doc-tag">opcional</span>'}
                 <label class="btn btn--secundario up-escolher">
                   <span class="material-symbols-rounded">attach_file</span>
                   ${completo ? 'Enviar outro' : 'Escolher arquivo'}
-                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
+                  <input type="file" accept="${/FOTO|SELFIE/i.test(d.codigo) ? '.jpg,.jpeg,.png,image/jpeg,image/png' : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'}" hidden>
                 </label>
               </div>
               ${listaArquivos}

@@ -23,7 +23,7 @@ const tiposDocumento = require('./tipos-documento');
  * @param dono { nome, cpf }  usados na pasta: JOAO_DA_SILVA_12345678900
  */
 async function prepararEnvio({ modulo, solicitacaoId, tipo, nomeArquivo, contentType, tamanho, dono }) {
-  const valido = armazenamento.validarArquivo({ nome: nomeArquivo, contentType, tamanho });
+  const valido = armazenamento.validarArquivo({ nome: nomeArquivo, contentType, tamanho, tipo });
   if (!valido.ok) return { ok: false, erro: valido.erro };
 
   const prov = armazenamento.provedor();

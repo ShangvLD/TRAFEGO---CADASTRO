@@ -266,15 +266,27 @@ const TIPOS_ACEITOS = {
 
 const EXTENSOES_ACEITAS = ['pdf', 'jpg', 'jpeg', 'png'];
 
+/**
+ * Documento que é FOTO (hoje: FOTO_CONDUTOR_CNH, "Foto segurando a CNH"): só
+ * imagem. A janela de análise mostra o rosto do motorista em miniatura, e PDF
+ * não vira miniatura (decisão de 18/12/2026: "para o formulário nativo isso
+ * tem que funcionar").
+ */
+const EXTENSOES_FOTO = ['jpg', 'jpeg', 'png'];
+const ehTipoFoto = (tipo) => /FOTO|SELFIE/i.test(String(tipo || ''));
+
 /** Tamanho máximo por arquivo, em MB (configurável). */
 const TAMANHO_MAXIMO_MB = Number(process.env.UPLOAD_MAX_MB || 15);
 const TAMANHO_MAXIMO = TAMANHO_MAXIMO_MB * 1024 * 1024;
 
-function validarArquivo({ nome, contentType, tamanho }) {
+function validarArquivo({ nome, contentType, tamanho, tipo }) {
   const ext = extensaoDe(nome);
 
   if (!EXTENSOES_ACEITAS.includes(ext)) {
     return { ok: false, erro: `Formato não aceito. Envie ${EXTENSOES_ACEITAS.join(', ')}.` };
+  }
+  if (ehTipoFoto(tipo) && (!EXTENSOES_FOTO.includes(ext) || (contentType && !/^image\//i.test(String(contentType))))) {
+    return { ok: false, erro: 'Esta foto precisa ser uma imagem (JPG ou PNG), não PDF: é ela que mostra o rosto do motorista na análise.' };
   }
   // O content-type vem do navegador e é falsificável; a extensão também. Aqui
   // os dois precisam bater, o que já barra o engano comum (renomear .exe
@@ -675,6 +687,8 @@ module.exports = {
   TAMANHO_MAXIMO,
   TAMANHO_MAXIMO_MB,
   EXTENSOES_ACEITAS,
+  EXTENSOES_FOTO,
+  ehTipoFoto,
   TIPOS_ACEITOS,
   higienizar,
   extensaoDe,
