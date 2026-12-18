@@ -742,7 +742,8 @@
     ? `<button class="btn btn--pequeno" data-ir="${esc(chave)}" aria-label="Abrir ${esc(rot)}">${ic('open_in_new')}Abrir</button>` : '<span class="mudo">—</span>');
 
   /* ---- Detalhe em janela ----------------------------------------------------
-     Motorista: uma linha por gerenciadora + os cavalos e as carretas dele, com
+     Motorista: os cards do cadastro (como a janela da solicitação), a pesquisa
+     na BrasilRisk, uma linha por gerenciadora e os cavalos e carretas dele, com
      a quem cada um pertence. Cavalo/carreta: a quem pertence, os motoristas
      que vieram com a placa e o conjunto (cavalo <-> carreta).               */
   const CODIGOS_BRK = { 1: 'Não existe ou vencida', 2: 'Pesquisa em andamento', 3: 'Problema no cadastro',
@@ -763,10 +764,95 @@
     else detalheVeiculo(item, ligarJanela);
   }
 
+  /* ---- Cards do cadastro (a solicitação mais nova do Forms) ------------------
+     Mesma dinâmica da janela da solicitação: Condutor (com a foto segurando a
+     CNH), Cavalo, Carreta, Proprietário e Cursos, com os anexos de cada parte.
+     Busca uma vez por motorista na visita: reabrir a janela ou "Atualizar" não
+     busca de novo. O CPF vai no corpo, nunca na URL.                          */
+  const FICHAS = new Map();          // cpf (dígitos) -> { ficha } (ficha null = nunca veio pelo Forms)
+  const FICHAS_A_CAMINHO = new Map();
+  const digitos = (t) => String(t || '').replace(/\D/g, '');
+  function carregarFicha(m) {
+    const k = digitos(m.cpf);
+    if (FICHAS.has(k)) return Promise.resolve(FICHAS.get(k));
+    if (FICHAS_A_CAMINHO.has(k)) return FICHAS_A_CAMINHO.get(k);
+    const p = fetch('/api/pesquisa-brk/ficha', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cpf: k }),
+    }).then(async (r) => {
+      if (r.status === 401) { window.location.href = '/login'; return { erro: true }; }
+      const j = await r.json().catch(() => ({}));
+      const res = j.ok ? { ficha: j.ficha || null } : { erro: true };
+      if (!res.erro) FICHAS.set(k, res);
+      return res;
+    }).catch(() => ({ erro: true })).finally(() => FICHAS_A_CAMINHO.delete(k));
+    FICHAS_A_CAMINHO.set(k, p);
+    return p;
+  }
+
+  function blocoCadastro(m, est) {
+    const F = window.FichasCadastro;
+    if (!F) return '';
+    if (!est) return `<p class="det-vazio">${ic('hourglass')} Carregando o cadastro do Forms…</p>`;
+    const f = est.ficha;
+    if (f) {
+      const fx = F.fichas(F.campos(f.detalhes), F.anexosDoForms(f.anexos), {});
+      const outras = fx.outros.length
+        ? `<h4 class="bloco-tit">${ic('description')}Outras respostas</h4><dl class="ac-campos">${fx.outros.map(([rot, val]) =>
+          `<div class="ac-campo"><dt>${esc(rot)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>` : '';
+      const dia = dataCurta(String(f.criado_em || '').slice(0, 10));
+      return fx.html + outras + `<p class="nota">${ic('info')} Da solicitação do Forms${dia ? ' de ' + esc(dia) : ''}${f.solicitacoes > 1
+        ? ', a mais recente de ' + f.solicitacoes : ''}.</p>`;
+    }
+    // Não veio pelo Forms (Datapar ou cadastro do portal): os cards com o que a lista sabe.
+    const campos = [['CONDUTOR', m.nome], ['CPF', m.cpf]];
+    if (m.cavalos[0]) campos.push(['PLACA CAVALO', m.cavalos[0].placa]);
+    if (m.carretas[0]) campos.push(['PLACA CARRETA', m.carretas[0].placa]);
+    if (m.proprietario) campos.push(['PROPRIETÁRIO', m.proprietario]);
+    const fx = F.fichas(campos.filter((c) => c[1]), [], {});
+    return fx.html + `<p class="nota">${ic('info')} ${est.erro
+      ? 'Não foi possível carregar o cadastro do Forms agora: os cards mostram o que a lista já tem.'
+      : 'Este motorista não veio pelo Forms: os cards mostram o que o Datapar e o cadastro do portal informam.'}</p>`;
+  }
+
+  function blocoDocs(est) {
+    const F = window.FichasCadastro;
+    if (!F || !est || !est.ficha) return '';
+    const docs = F.anexosDoForms(est.ficha.anexos);
+    return `<h4 class="bloco-tit">${ic('folder')}Documentos (${docs.length})</h4>` + (docs.length
+      ? `<div class="ac-docs">${docs.map(F.docCard).join('')}</div>`
+      : '<p class="det-vazio">Nenhum documento anexado nesta solicitação.</p>');
+  }
+
+  /* ---- A pesquisa na BrasilRisk, no formato do bloco do RDO ------------------
+     Verde válida, amarelo vence em breve, vermelho quando pede ação; a mensagem
+     da BRK, quando e por quem foi consultada, e o Atualizar.                   */
+  const TOM_ALERTA = { ok: 'ok', warn: 'warn', err: 'err', info: 'info', neu: 'info' };
+  const quemConsultou = (p) => (/^carga-/.test(String(p || '')) ? 'carga inicial' : p);
+  function blocoBrk(m) {
+    const g = G_POR_ID.brasilrisk;
+    const r = registro(m, g);
+    const sit = situacaoDe(r);
+    const s = SIT_POR_ID[sit];
+    const v = textoValidade(r);
+    const temData = !!(r && dataDe(r.data_validade));
+    const titulo = sit === 'sem_dado' ? 'Ainda sem consulta na BrasilRisk'
+      : s.rotulo + (temData ? ' até ' + v.data : '');
+    const detalhes = sit === 'sem_dado' ? [s.ajuda] : [
+      [r.mensagem ? 'BrasilRisk: ' + r.mensagem : null, temData && v.apoio ? v.apoio : null].filter(Boolean).join(' · '),
+      ['Consultada ' + textoConsulta(r),
+        r.consultado_por ? 'por ' + quemConsultou(r.consultado_por) : null,
+        r.codigo_pesquisa ? 'pesquisa nº ' + r.codigo_pesquisa : null].filter(Boolean).join(' · '),
+    ].filter(Boolean);
+    return `<h4 class="bloco-tit">${ic('travel_explore')}Pesquisa BrasilRisk</h4>
+      <div class="alerta alerta--${TOM_ALERTA[s.chip] || 'info'} pb-brk">${ic(s.ic)}<div class="pb-brk__txt">
+        <strong>${esc(titulo)}</strong>${detalhes.map((t) => `<span>${esc(t)}</span>`).join('')}
+        <div class="pb-brk__acoes">${botaoAtualizar(m, g)}</div></div></div>`;
+  }
+
   function detalheMotorista(m, ligarJanela) {
     const gs = gerId === 'todas' ? GERENCIADORAS : [G_POR_ID[gerId]];
-    const mensagens = gs.map((g) => ({ g, r: registro(m, g) })).filter((x) => x.r && x.r.mensagem);
     const placas = [...m.cavalos.map((v) => ({ tipo: 'cavalo', ...v })), ...m.carretas.map((v) => ({ tipo: 'carreta', ...v }))];
+    const est = FICHAS.get(digitos(m.cpf));
     C.modal({
       titulo: m.nome,
       sub: 'CPF ' + esc(cpfDe(m)) + ' · ' + esc(V_POR_ID[vinculoDe(m)].rotulo)
@@ -775,12 +861,11 @@
       corpo: `<div data-pb-detalhe="${esc(m.chave)}">
         ${!ativa ? `<div class="alerta alerta--warn" style="margin-bottom:10px">${ic('warning')}<span>
           A consulta às gerenciadoras está desligada neste ambiente: o Atualizar fica travado.</span></div>` : ''}
-        ${mensagens.map((x) => {
-          // Vermelho só quando a resposta pede ação; "pesquisa válida" não é alerta de erro.
-          const grave = SIT_POR_ID[situacaoDe(x.r)].chip === 'err';
-          return `<div class="alerta alerta--${grave ? 'err' : 'info'}" style="margin-bottom:10px">${ic(grave ? 'warning' : 'info')}<span>
-          <strong>O que a ${esc(x.g.nome)} disse</strong>${esc(x.r.mensagem)}</span></div>`;
-        }).join('')}
+        <div data-pb-cadastro>${blocoCadastro(m, est)}</div>
+
+        ${blocoBrk(m)}
+
+        <h4 class="bloco-tit">${ic('verified_user')}Gerenciadoras</h4>
         <div class="grade-caixa" style="min-height:0;max-height:none"><table class="grade pb-det">
           <thead><tr><th><span>Gerenciadora</span></th><th><span>Situação</span></th><th><span>Validade</span></th>
             <th><span>Nº da pesquisa</span></th><th><span>Última consulta</span></th><th class="dir"><span>Ação</span></th></tr></thead>
@@ -796,14 +881,14 @@
             return `<tr><td class="nw" style="--pg:${g.cor}"><i class="pb-pino" aria-hidden="true"></i><b>${esc(g.nome)}</b></td><td>${chipSit(situacaoDe(r))}</td>
               <td class="nw"><span class="num">${esc(v.data)}</span><span class="sub">${esc(v.apoio)}</span></td>
               <td class="nw"><span class="num">${r.codigo_pesquisa ? esc(r.codigo_pesquisa) : '—'}</span>${cod ? `<span class="sub">${esc(cod)}</span>` : ''}</td>
-              <td class="nw mudo">${esc(textoConsulta(r))}${r.consultado_por ? `<span class="sub">por ${esc(r.consultado_por)}</span>` : ''}</td>
+              <td class="nw mudo">${esc(textoConsulta(r))}${r.consultado_por ? `<span class="sub">por ${esc(quemConsultou(r.consultado_por))}</span>` : ''}</td>
               <td class="dir nw">${botaoAtualizar(m, g)}</td></tr>`;
           }).join('')}</tbody></table></div>
 
-        <h3 class="pb-det-tit">De onde veio</h3>
+        <h4 class="bloco-tit">${ic('hub')}De onde veio</h4>
         ${blocoOrigem(m)}
 
-        <h3 class="pb-det-tit">Cavalos e carretas</h3>
+        <h4 class="bloco-tit">${ic('local_shipping')}Cavalos e carretas</h4>
         ${placas.length ? `<div class="grade-caixa" style="min-height:0;max-height:none"><table class="grade pb-det">
           <thead><tr><th><span>Tipo</span></th><th><span>Placa</span></th><th><span>A quem pertence</span></th><th class="dir"><span>Ação</span></th></tr></thead>
           <tbody>${placas.map((v, i) => {
@@ -816,9 +901,20 @@
           }).join('')}</tbody></table></div>
           <p class="mudo pb-det-nota">Placas das solicitações do Forms deste motorista, da mais recente para a mais antiga. O dono é o da solicitação mais recente de cada placa.</p>`
           : '<p class="mudo">Nenhuma placa de cavalo ou carreta nas solicitações do Forms deste motorista.</p>'}
+
+        <div data-pb-docs>${blocoDocs(est)}</div>
       </div>`,
       pe: '<button class="btn" data-fechar>Fechar</button>',
-      aoAbrir: ligarJanela,
+      aoAbrir: (jan) => {
+        ligarJanela(jan);
+        if (est) return;
+        carregarFicha(m).then((res) => {
+          const box = document.querySelector('[data-pb-detalhe="' + String(m.chave).replace(/"/g, '') + '"]');
+          if (!box) return; // a janela foi fechada ou trocou de motorista
+          box.querySelector('[data-pb-cadastro]').innerHTML = blocoCadastro(m, res);
+          box.querySelector('[data-pb-docs]').innerHTML = blocoDocs(res);
+        });
+      },
     });
   }
 

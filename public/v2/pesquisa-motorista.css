@@ -59,3 +59,10 @@
 
 /* "Mostrar mais": a lista desenha em páginas (passa de 7 mil motoristas com o Datapar). */
 .av .pb-mais { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px; border-top: 1px solid var(--c-border); }
+
+/* Janela do motorista: a pesquisa na BrasilRisk no formato do bloco do RDO. */
+.av .pb-brk .pb-brk__txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.av .pb-brk .pb-brk__txt > span { font-size: .88rem; }
+.av .pb-brk .pb-brk__acoes { margin-top: 6px; }
+.av [data-pb-detalhe] > [data-pb-cadastro] > .det-vazio { padding: 10px 0; }
+.av [data-pb-docs] > .bloco-tit:first-child { margin-top: 18px; }
