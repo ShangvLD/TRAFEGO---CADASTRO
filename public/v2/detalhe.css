@@ -1,0 +1,146 @@
+/* ============================================================================
+   Janela de detalhe do cadastro no desenho do protótipo — peças COMUNS.
+
+   Usado por três telas: Acompanhamento (public/v2/acompanhamento.js) e as duas
+   telas de Solicitações de cadastro (views/responsavel.html para o terceiro,
+   views/modulo-painel.html para agregado e candidato). Antes cada uma tinha o
+   seu pedaço; o que é igual mora aqui.
+
+   Tokens do visual V2; tudo escopado em .av, como o resto do v2.css.
+   ========================================================================== */
+
+/* ---- A janela ------------------------------------------------------------ */
+
+/* O .modal antigo de paginas.css (620 px, flex em coluna, overflow escondido)
+   vaza na janela do protótipo e encolhe a janela larga. Aqui valem as medidas
+   do protótipo. */
+.av .modal { max-width: none; display: block; overflow: auto; padding: 0; }
+.av .modal.modal--larga { width: min(1180px, calc(100% - 32px)); }
+
+/* Título à esquerda, "fechar" à direita, na mesma linha. No protótipo o botão
+   caía embaixo do título (o cabeçalho não tinha regra de linha). */
+.av .modal__cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.av .modal__cab > div { min-width: 0; }
+.av .modal__cab h2 { margin: 0; overflow-wrap: anywhere; }
+.av .modal__cab p { margin: 2px 0 0; color: var(--c-text2); font-size: .92rem; }
+.av .modal__cab .btn--icone { margin: -6px -8px 0 0; flex: none; }
+
+/* Rodapé fixo no pé da janela larga: as ações ficam à mão sem rolar até o fim. */
+.av .modal--larga .modal__pe { position: sticky; bottom: 0; background: var(--c-surface); border-top: 1px solid var(--c-border); z-index: 1; }
+.av .modal__pe .pe-esq { margin-right: auto; }
+
+/* A janela é centrada na tela inteira (position: fixed), mas a área útil começa
+   depois do menu: sem isto, a janela larga fica metade escondida atrás dele.
+   A conta usa a mesma variável de largura do trilho (public/css/lateral.css). */
+@media (min-width: 1025px) {
+  body.tem-lateral .av .modal { margin-left: calc(var(--lx-recolhida) / 2); }
+  body.tem-lateral.lx-aberta .av .modal { margin-left: calc(var(--lx-aberta) / 2); }
+  body.tem-lateral .av .modal.modal--larga { width: min(1180px, calc(100% - var(--lx-recolhida) - 32px)); }
+  body.tem-lateral.lx-aberta .av .modal.modal--larga { width: min(1180px, calc(100% - var(--lx-aberta) - 32px)); }
+}
+@media (max-width: 600px) {
+  .av .modal.modal--larga { width: 100%; }
+}
+
+/* Janela fixa da página (Solicitações): a camada inteira some com [hidden]. */
+.av.det-camada[hidden] { display: none; }
+.av.det-camada .fundo { position: fixed; inset: 0; }
+
+/* ---- Corpo --------------------------------------------------------------- */
+.av .det-falta { margin: -4px 0 0; font-size: .86rem; color: var(--c-warn-tx); }
+.av .det-vazio { margin: 0; color: var(--c-muted); font-size: .92rem; }
+
+/* Pré-análise com 2 sinais (decisão de 18/12/2026): metade da largura, não um
+   quarto cada, para o texto do sinal não quebrar. */
+.av .sema--grande.sema--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+
+/* Campos que não se encaixam em nenhuma ficha ("Outras respostas"). */
+.av .ac-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 18px; margin: 0; }
+.av .ac-campo { min-width: 0; }
+.av .ac-campo dt { font-size: .78rem; color: var(--c-muted); margin: 0 0 2px; }
+.av .ac-campo dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.av .ac-campo dd small { font-weight: 400; color: var(--c-muted); }
+
+/* Documentos em cartão (portal e Microsoft Forms). */
+.av .ac-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 0; }
+.av .ac-doc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--c-border); border-radius: 10px;
+  background: var(--c-surface); color: var(--c-text); text-decoration: none; min-width: 0; }
+.av a.ac-doc:hover { border-color: var(--c-primary); }
+.av a.ac-doc:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.av .ac-doc > span:not(.ac-doc__thumb):not(.ac-doc__ic) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.av .ac-doc b, .av .ac-doc small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av .ac-doc small { color: var(--c-muted); font-size: .8rem; }
+.av .ac-doc--fora { color: var(--c-muted); background: var(--c-surface2); }
+.av .ac-doc__thumb, .av .ac-doc__ic { width: 40px; height: 40px; flex: none; border-radius: 8px; overflow: hidden;
+  display: grid; place-items: center; background: var(--c-surface2); color: var(--c-muted); }
+.av .ac-doc__thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Foto do condutor dentro da ficha (a real, não o desenho do protótipo). */
+.av .ac-foto { max-height: 220px; }
+.av .ac-foto img { display: block; width: 100%; height: 100%; max-height: 220px; object-fit: cover; }
+.av .anexos__i a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av .anexos__i a:hover { color: var(--c-primary); text-decoration: underline; }
+
+/* Histórico de quem passou pelo cadastro. */
+.av .ac-hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.av .ac-hist li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--c-border); }
+.av .ac-hist li:last-child { border-bottom: 0; }
+
+/* ---- Pesquisa RDO (a parte que se responde dentro da janela) ------------- */
+.av .rdo-v2 { flex-direction: column; gap: 8px; }
+.av .rdo-v2 > .rdo-v2__linha { display: flex; gap: 10px; align-items: flex-start; }
+.av .rdo-v2 p { margin: 0; }
+.av .rdo-v2__acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.av .rdo-v2__acoes .btn { min-height: 38px; }
+.av .rdo-v2__form { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin-top: 2px; border-radius: 10px;
+  background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); }
+.av .rdo-v2__form[hidden] { display: none; }
+.av .rdo-v2__form .campo textarea { min-height: 64px; }
+.av .rdo-v2__arquivo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .9rem; }
+.av .rdo-v2__arquivo[hidden] { display: none; }
+.av .rdo-v2__msg { font-size: .88rem; }
+.av .rdo-v2__msg[hidden] { display: none; }
+.av .rdo-v2__msg.is-erro, .av .rdo-v2__erro { color: var(--c-err-tx); font-weight: 600; font-size: .88rem; }
+.av .rdo-v2__erro[hidden] { display: none; }
+.av .rdo-v2__msg.is-ok { color: var(--c-ok-tx); }
+.av .rdo-v2__docs { display: flex; flex-direction: column; gap: 6px; }
+.av .rdo-v2__doc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .9rem; color: var(--c-text); }
+.av .rdo-v2__doc .mudo { font-size: .82rem; }
+.av .rdo-v2__desfazer { align-self: flex-start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: .84rem;
+  font-weight: 600; color: inherit; opacity: .85; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; text-decoration: underline; }
+.av .rdo-v2__desfazer:hover { opacity: 1; }
+.av .rdo-v2__desfazer:disabled { opacity: .5; cursor: wait; }
+
+/* ---- Decisão por cliente: estado atual + quem decidiu ------------------- */
+.av .cli__quem { font-size: .8rem; color: var(--c-muted); }
+.av .cli__obs { font-size: .84rem; color: var(--c-text2); }
+.av .cli__botoes .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+.av .cli__limpar { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .8rem;
+  color: var(--c-muted); cursor: pointer; text-decoration: underline; }
+.av .cli__limpar:hover { color: var(--c-text); }
+
+/* O bloco de atendimento (public/js/atendimento.js) entra no corpo da janela. */
+.av .modal__corpo .at-detalhe { margin: 0; }
+
+/* Mensagem do envio do comprovante (a tela troca a classe: is-enviando, is-ok, is-erro). */
+.av .rdo-estado { font-size: .88rem; font-weight: 600; }
+.av .rdo-estado.is-enviando { color: var(--c-text2); }
+.av .rdo-estado.is-ok { color: var(--c-ok-tx); }
+.av .rdo-estado.is-erro { color: var(--c-err-tx); }
+
+/* Dentro da janela, [hidden] vence o display dos botões e campos do protótipo
+   (o .btn é inline-flex e, sem isto, "esconder" não escondia). */
+.av.det-camada [hidden] { display: none !important; }
+
+/* Chip de situação sem ícone dentro, como chipSituacao() do protótipo e a linha da lista. */
+.av .det-topo .est .material-symbols-rounded { display: none; }
+
+/* Cartão de cliente na janela: nome do cliente e decisão cabem lado a lado. */
+.av .modal--larga .clientes-dec { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.av .cli__nome { flex-wrap: wrap; }
+
+/* Fichas na janela: no máximo duas por linha, como no protótipo (Condutor +
+   Proprietário). Quatro lado a lado espremiam o texto e quebravam o CPF. */
+.av .modal--larga .fichas.fichas--auto { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+/* CPF, telefone e placa não quebram no meio: o time copia esses números. */
+.av .ficha dd.num, .av .ficha dd.placa { overflow-wrap: normal; word-break: normal; white-space: nowrap; }

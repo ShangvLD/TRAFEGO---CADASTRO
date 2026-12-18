@@ -1,0 +1,473 @@
+/* ============================================================================
+   BARRA LATERAL (trilho de navegação)
+
+   Por que ela existe: o menu era uma barra no topo. Com sete itens ela já
+   ocupava a largura inteira, e abaixo de 1024 px o base.css simplesmente a
+   escondia — nessas telas NÃO HAVIA navegação nenhuma. Cada módulo novo
+   piorava os dois problemas, porque a largura do topo é fixa e a lista de
+   módulos não é.
+
+   Uma coluna à esquerda cresce para baixo, que é o lado que sobra, e aceita
+   SEÇÕES: solicitar, acompanhar, aprovar, administrar. O trilho nasce
+   recolhido (só ícones, 72 px) e abre em 248 px; a escolha fica salva.
+
+   Arquivo NOVO e aditivo: não altera base.css nem paginas.css. O cabeçalho
+   antigo continua no HTML e continua valendo nas telas estreitas.
+   ========================================================================== */
+
+:root {
+    --lx-recolhida: 72px;
+    /* 288 e não 248: "Caixa de entrada geral" mais o aviso de quantos
+       entraram não cabiam em 248, e o nome cortava justo na palavra que o
+       distingue dos outros painéis. */
+    --lx-aberta: 288px;
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. O TRILHO                                                        */
+/* ------------------------------------------------------------------ */
+.lx {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 110;            /* acima do header antigo (100) */
+    width: var(--lx-recolhida);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+    background: linear-gradient(170deg, var(--primary-dark), var(--primary));
+    box-shadow: var(--shadow-header);
+    color: #fff;
+    transition: width 0.16s ease;
+}
+.lx--aberta { width: var(--lx-aberta); }
+
+/* RECOLHIDA é o estado padrão: só ícone. O texto não fica "apertado", fica
+   FORA — um rótulo cortado em duas letras ("Ca…") não identifica nada e
+   ainda empurra o ícone para o canto. O nome inteiro aparece no balão ao
+   passar o mouse, e o título da seção vira o traço que separa. */
+.lx__item-txt,
+.lx__marca-txt,
+.lx__secao { display: none; }
+.lx--aberta .lx__item-txt,
+.lx--aberta .lx__marca-txt,
+.lx--aberta .lx__secao,
+.lx--gaveta .lx__item-txt,
+.lx--gaveta .lx__marca-txt,
+.lx--gaveta .lx__secao { display: block; }
+.lx--aberta .lx__traco,
+.lx--gaveta .lx__traco { display: none; }
+
+/* Com poucos módulos nada rola; com muitos, rola a coluna inteira. O balão
+   de nome é desenhado fora do trilho (position: fixed), então rolar aqui não
+   o corta. */
+.lx__nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+.lx__nav::-webkit-scrollbar { width: 6px; }
+.lx__nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.28);
+    border-radius: 3px;
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. MARCA                                                           */
+/* ------------------------------------------------------------------ */
+.lx__marca {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+    padding: 0 14px;
+    flex-shrink: 0;
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+}
+.lx__marca img {
+    width: 44px;
+    height: 30px;
+    flex-shrink: 0;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 7px;
+    padding: 3px;
+}
+.lx__marca-txt {
+    min-width: 0;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+.lx__marca-txt strong { display: block; font-size: 0.95rem; font-weight: 800; }
+.lx__marca-txt span {
+    display: block;
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. SEÇÕES                                                          */
+/* Recolhida, a seção vira um traço: o nome não caberia, e um rótulo  */
+/* cortado em três letras não diz nada. Aberta, o nome aparece.       */
+/* ------------------------------------------------------------------ */
+.lx__secao {
+    flex-shrink: 0;
+    padding: 12px 14px 3px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.62);
+    white-space: nowrap;
+    overflow: hidden;
+}
+.lx__traco {
+    flex-shrink: 0;
+    width: 28px;
+    height: 1px;
+    margin: 7px auto;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. ITENS                                                           */
+/* ------------------------------------------------------------------ */
+.lx__item {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 42px;
+    margin: 0 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.82);
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.lx--aberta .lx__item { justify-content: flex-start; padding: 0 13px; }
+
+.lx__item .material-symbols-rounded { font-size: 21px; flex-shrink: 0; }
+.lx__item-txt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lx__item:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.lx__item:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/* ATIVO: fundo mais claro E a barra branca na borda. A barra existe porque
+   só o fundo, num azul sobre azul, é diferença fraca demais para dizer
+   "você está aqui". */
+.lx__item[aria-current="page"] {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+}
+.lx__item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    right: -14px;
+    top: 11px;
+    width: 4px;
+    height: 20px;
+    border-radius: 4px 0 0 4px;
+    background: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4b. O AVISO DE QUANTOS ENTRARAM                                    */
+/*                                                                    */
+/* Recolhida, ele sobe para o canto do ícone — é onde a pessoa já     */
+/* procura um aviso. Aberta, fica no fim da linha, depois do nome.    */
+/* O número vem escrito: cor sozinha não diz quantos.                 */
+/* ------------------------------------------------------------------ */
+.lx__aviso {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--danger, #c0392b);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 0 0 2px var(--primary-dark);
+}
+/* display:grid venceria o hidden do HTML, e o aviso ficaria como uma bolinha
+   vermelha sem número — alarme sem notícia. */
+.lx__aviso[hidden] { display: none; }
+
+.lx--aberta .lx__aviso,
+.lx--gaveta .lx__aviso {
+    position: static;
+    margin-left: auto;
+    box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. PÉ: conta e o botão que abre/fecha                              */
+/* ------------------------------------------------------------------ */
+.lx__pe {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    margin-top: 4px;
+}
+.lx__avatar {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.2);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. BALÃO COM O NOME (trilho recolhido)                             */
+/* Fica no body, não dentro do trilho: dentro, a rolagem da coluna o  */
+/* cortaria justamente nos itens de baixo.                            */
+/* ------------------------------------------------------------------ */
+.lx-dica {
+    position: fixed;
+    z-index: 200;
+    padding: 6px 11px;
+    border-radius: 9px;
+    background: var(--primary-darker, #003257);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-md, 0 6px 20px rgba(0, 0, 0, 0.22));
+    pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* 7. MENU DA CONTA                                                   */
+/* ------------------------------------------------------------------ */
+.lx-conta {
+    position: fixed;
+    z-index: 200;
+    min-width: 232px;
+    padding: 12px;
+    border-radius: var(--radius, 12px);
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #e2e8f0);
+    box-shadow: var(--shadow-lg, 0 18px 44px rgba(0, 0, 0, 0.18));
+    color: var(--text);
+}
+.lx-conta strong { display: block; font-size: 0.92rem; }
+.lx-conta small { display: block; color: var(--text-secondary); font-size: 0.78rem; }
+.lx-conta__papel {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill, 999px);
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+.lx-conta__sep {
+    height: 1px;
+    margin: 10px -12px;
+    background: var(--border);
+}
+.lx-conta button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--danger);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lx-conta button:hover { background: var(--danger-soft); }
+
+/* ------------------------------------------------------------------ */
+/* 8. A PÁGINA ABRE ESPAÇO PARA O TRILHO                              */
+/* ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
+    body.tem-lateral {
+        padding-top: 0;                      /* o header de 72 px saiu */
+        padding-left: var(--lx-recolhida);
+        transition: padding-left 0.16s ease;
+    }
+    body.tem-lateral.lx-aberta { padding-left: var(--lx-aberta); }
+    body.tem-lateral .app-header { display: none; }
+
+    /* O container largo media em vw, que não sabe do trilho: com a lateral
+       aberta ele passava da área útil e empurrava a página. */
+    body.tem-lateral .page-container--larga { max-width: min(1760px, 100%); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 9. TELA ESTREITA: o trilho vira gaveta                             */
+/* Até 1024 px o base.css escondia o menu do topo e a pessoa ficava   */
+/* sem navegação. Agora o botão do cabeçalho abre o trilho por cima.  */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1024px) {
+    .lx {
+        width: var(--lx-aberta);
+        transform: translateX(-100%);
+        transition: transform 0.18s ease;
+    }
+    .lx--gaveta { transform: none; }
+    .lx--gaveta .lx__item { justify-content: flex-start; padding: 0 13px; }
+    .lx__pe .lx__item[data-lx-alternar] { display: none; }  /* sem recolher na gaveta */
+
+    .lx-veu {
+        position: fixed;
+        inset: 0;
+        z-index: 105;
+        background: rgba(15, 23, 42, 0.45);
+    }
+}
+
+.lx-abrir {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lx-abrir:hover { background: rgba(255, 255, 255, 0.22); }
+@media (max-width: 1024px) {
+    body.tem-lateral .lx-abrir { display: inline-flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lx, body.tem-lateral { transition: none; }
+}
+
+/* ==================================================================
+   10. VISUAL DO PROTÓTIPO (18/12/2026)
+   docs/v2/visual-geral/prototipo/v1/css/app.css (.menu, .topo, .conteudo):
+   o menu é um cartão azul arredondado, solto da borda por 12 px, aberto
+   por padrão em 256 px (76 px recolhido); títulos de grupo sem caixa-alta;
+   no pé, a pessoa (nome e papel) e "Recolher menu". Só aparência: a lista
+   de itens continua vindo do servidor.
+   ================================================================== */
+:root {
+    --lx-recolhida: 76px;
+    --lx-aberta: 256px;
+}
+@media (min-width: 1025px) {
+    .lx {
+        top: 12px; left: 12px; bottom: 12px;
+        width: calc(var(--lx-recolhida) - 12px);
+        padding: 14px 0;
+        border-radius: 20px;
+        background: linear-gradient(180deg, #00447a, #003257);
+        box-shadow: 0 20px 40px -20px rgba(0, 50, 87, 0.6);
+    }
+    .lx--aberta { width: calc(var(--lx-aberta) - 12px); }
+}
+.lx__marca { gap: 10px; height: auto; min-height: 48px; padding: 4px 18px 12px; }
+.lx--aberta .lx__marca, .lx--gaveta .lx__marca { padding: 4px 18px 12px; }
+.lx:not(.lx--aberta):not(.lx--gaveta) .lx__marca { justify-content: center; padding: 4px 0 12px; }
+.lx__logo {
+    width: 36px; height: 36px; flex: none; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14); display: grid; place-items: center;
+    font-weight: 700; font-size: 1rem; letter-spacing: -0.02em;
+}
+.lx__marca-txt strong { font-size: 0.98rem; font-weight: 700; }
+.lx__marca-txt span { font-size: 0.8rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, 0.72); }
+
+.lx__secao {
+    margin-top: 8px; padding: 6px 22px;
+    font-size: 0.78rem; font-weight: 600; letter-spacing: 0; text-transform: none;
+    color: rgba(255, 255, 255, 0.66);
+}
+.lx__item {
+    height: auto; min-height: 42px; margin: 0 10px; border-radius: 12px;
+    font-size: 0.95rem; font-weight: 600; color: rgba(255, 255, 255, 0.8);
+}
+.lx--aberta .lx__item, .lx--gaveta .lx__item { padding: 0 12px; }
+.lx__item .material-symbols-rounded { font-size: 20px; font-variation-settings: 'wght' 300; }
+.lx__item:hover { background: rgba(255, 255, 255, 0.08); }
+.lx__item[aria-current="page"]::before { right: -10px; border-radius: 4px; }
+
+.lx__pe { margin: 4px 0 0; padding-top: 10px; border-top-color: rgba(255, 255, 255, 0.14); }
+.lx__pe [data-lx-conta] { min-height: 52px; }
+.lx__avatar { width: 36px; height: 36px; background: rgba(255, 255, 255, 0.18); font-size: 0.82rem; font-weight: 700; }
+.lx__conta-txt { line-height: 1.2; }
+.lx__conta-txt b { display: block; font-weight: 700; font-size: 0.92rem; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.lx__conta-txt small { display: block; font-weight: 500; font-size: 0.78rem; color: rgba(255, 255, 255, 0.72); }
+
+/* Barra do topo: nome da página (e a linha de explicação, se houver). */
+.lx-topo { display: none; }
+@media (min-width: 1025px) {
+    .lx-topo {
+        position: sticky; top: 0; z-index: 30; min-height: 64px;
+        display: flex; align-items: center; gap: 16px; padding: 10px 28px 10px 24px;
+        background: color-mix(in srgb, var(--background, #f1f4f8) 86%, transparent);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--border, #e2e8f0);
+    }
+    .lx-topo__menu {
+        width: 36px; height: 36px; flex: none; display: grid; place-items: center;
+        border: 0; border-radius: 10px; background: transparent; color: var(--text, #0f172a); cursor: pointer;
+    }
+    .lx-topo__menu:hover { background: rgba(15, 23, 42, 0.06); }
+    .lx-topo__menu:focus-visible { outline: 2px solid var(--primary, #005ea8); outline-offset: 2px; }
+    .lx-topo__titulo { min-width: 0; }
+    .lx-topo__titulo h1 { margin: 0; font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lx-topo__titulo p { margin: 0; font-size: 0.85rem; color: var(--text-secondary, #64748b); }
+
+    /* Página larga (Acompanhamento) ocupa a área toda, como .conteudo do protótipo. */
+    body.tem-lateral .page-container--larga { max-width: none; margin: 0; padding: 20px 28px 48px 24px; }
+}
+/* Nome comprido ("Solicitações de cadastro") quebra em duas linhas em vez de ser cortado. */
+.lx--aberta .lx__item-txt, .lx--gaveta .lx__item-txt { white-space: normal; line-height: 1.2; padding: 6px 0; }
+.lx--aberta .lx__conta-txt, .lx--gaveta .lx__conta-txt { padding: 0; }

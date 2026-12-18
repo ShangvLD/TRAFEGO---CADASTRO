@@ -1,0 +1,635 @@
+/* ============================================================================
+   TRÁFEGO — Cadastro
+   A CAIXA: a lista de solicitações em cartões, a linguagem de estados e os
+   controles de densidade, ordenação e buscas salvas.
+
+   ADITIVA. Não redefine nenhuma classe de base.css, paginas.css,
+   atendimento.css ou acompanhamento.css: tudo aqui começa com "est", "cx-" ou
+   "fx-". A tabela de hoje continua existindo, intacta, como a vista "Tabela".
+
+   Veio de docs/refino-visual (rodadas V2 e V3), com uma correção: os estados
+   são os NOVE do fluxo real (src/fluxo.js), não os do protótipo.
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ */
+/* 0. LARGURA DA PÁGINA                                               */
+/*                                                                    */
+/* .page-container (base.css) tem 1180 px, pensado para texto e       */
+/* formulário. Para uma LISTA de trabalho isso desperdiça as laterais  */
+/* e espreme as colunas. Modificador aditivo, só para os painéis:      */
+/* .page-container do jeito que está continua valendo em todo o resto. */
+/* ------------------------------------------------------------------ */
+.page-container--larga { max-width: min(1760px, 94vw); }
+
+/* ------------------------------------------------------------------ */
+/* 1. LINGUAGEM DE ESTADOS                                            */
+/*                                                                    */
+/* Regra: cor NUNCA é o único sinal. Todo estado tem ícone e rótulo   */
+/* escrito. O rótulo vem do servidor (src/fluxo.js) — aqui moram só a */
+/* cor e o ícone.                                                     */
+/* ------------------------------------------------------------------ */
+.est {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.35;
+    border: 1px solid transparent;
+    white-space: normal;
+    text-align: left;
+}
+.est .material-symbols-rounded { font-size: 16px; flex-shrink: 0; }
+
+/* Miúdo, para célula apertada; realce, para o cabeçalho da janela. */
+.est--p { padding: 1px 8px; font-size: 0.72rem; }
+.est--p .material-symbols-rounded { font-size: 14px; }
+.est--forte { padding: 5px 13px; font-size: 0.88rem; }
+.est--forte .material-symbols-rounded { font-size: 19px; }
+
+/* Resolvido a favor */
+.est--aprovado { background: var(--success-soft); color: var(--success); border-color: #bfe3cd; }
+/* Resolvido em parte */
+.est--parcial { background: #ede9fe; color: #6d28d9; border-color: #d9cffb; }
+/* Resolvido contra, e o que morre no RDO: os dois param o cadastro */
+.est--reprovado, .est--parado { background: var(--danger-soft); color: var(--danger); border-color: #f0c0c0; }
+/* Esperando alguém daqui */
+.est--rdo { background: var(--warning-soft); color: var(--warning); border-color: #e7d2a5; }
+/* Em andamento, com dono */
+.est--andamento { background: var(--primary-soft); color: var(--primary-dark); border-color: #b9d6ef; }
+/* Esperando gente de fora (Shopee, Amazon): não é nosso atraso */
+.est--externo { background: #e0f2f7; color: #0e7490; border-color: #bae0ec; }
+/* Na fila, sem dono. Cinza: "ninguém pegou" não é bom nem ruim */
+.est--livre { background: var(--surface-muted); color: var(--text-secondary); border-color: var(--border); }
+
+/* ------------------------------------------------------------------ */
+/* 2. O QUE NÃO É ESTADO                                              */
+/* Cliente, prioridade, origem e espera são DADOS, não situação.      */
+/* Ficam neutros para a situação continuar sendo o único colorido.    */
+/* ------------------------------------------------------------------ */
+.cx-prio {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 0.76rem; font-weight: 600; color: var(--text-secondary);
+}
+.cx-prio::before {
+    content: ''; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--border); flex-shrink: 0;
+}
+.cx-prio--1::before { background: var(--danger); }
+.cx-prio--2::before { background: var(--warning); }
+
+.cx-origem {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 0.74rem; font-weight: 600; color: var(--text-secondary);
+    border: 1px solid var(--border); border-radius: var(--radius-pill);
+    padding: 1px 8px; background: var(--surface);
+}
+.cx-origem .material-symbols-rounded { font-size: 14px; }
+
+/* DE QUAL FORMULÁRIO a linha veio. Só aparece na caixa de entrada geral, onde
+   filas diferentes se misturam — nos painéis de um módulo só, repetir o nome
+   do módulo em toda linha seria dizer o que o título já disse. */
+.cx-marca {
+    display: inline-flex; align-items: center;
+    font-size: 0.74rem; font-weight: 700; color: var(--primary-dark);
+    border: 1px solid #b9d6ef; border-radius: var(--radius-pill);
+    padding: 1px 8px; background: var(--primary-soft);
+}
+
+/* Contagem de anexos na caixa geral (nos outros painéis ela vem pronta da
+   própria tela, com o detalhe do que é portal e o que é Forms). */
+.cx-anexo { font-size: 0.74rem; color: var(--text-secondary); font-weight: 600; }
+
+.cx-espera { font-size: 0.86rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cx-espera__apoio { display: block; font-size: 0.74rem; color: var(--text-secondary); font-weight: 400; }
+
+.cx-placa { font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.cx-sr {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. INDICADORES QUE FILTRAM                                         */
+/* O número do topo é o caminho mais curto para o trabalho que ele    */
+/* aponta: clicar recorta a lista, clicar de novo tira o recorte.     */
+/* ------------------------------------------------------------------ */
+.cx-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+.cx-kpi {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    padding: var(--space-3) var(--space-4);
+    display: grid;
+    gap: 2px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    width: 100%;
+}
+.cx-kpi__rot {
+    font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);
+    display: flex; align-items: center; gap: 6px;
+}
+.cx-kpi__rot .material-symbols-rounded { font-size: 18px; }
+.cx-kpi__val { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.cx-kpi__apoio { font-size: 0.76rem; color: var(--text-secondary); }
+.cx-kpi:hover { border-color: #c3ccd8; background: var(--surface-muted); }
+.cx-kpi:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.cx-kpi[aria-pressed="true"] {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+    background: var(--primary-soft);
+}
+.cx-kpi[aria-pressed="true"] .cx-kpi__rot { color: var(--primary-dark); }
+.cx-kpi--acao { border-left: 3px solid var(--warning); }
+.cx-kpi--externo { border-left: 3px solid #0e7490; }
+
+/* ------------------------------------------------------------------ */
+/* 4. PASTAS                                                          */
+/* ------------------------------------------------------------------ */
+.cx-pastas {
+    display: flex; gap: 2px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-3);
+}
+.cx-pasta {
+    border: 0; background: none; font: inherit; cursor: pointer;
+    padding: 10px 14px; color: var(--text-secondary); font-weight: 600; font-size: 0.9rem;
+    border-bottom: 2px solid transparent;
+    display: inline-flex; align-items: center; gap: 7px;
+}
+.cx-pasta .material-symbols-rounded { font-size: 18px; }
+.cx-pasta__n {
+    font-size: 0.74rem; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill);
+    background: var(--surface-muted); color: var(--text-secondary); border: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+}
+.cx-pasta[aria-selected="true"] { color: var(--primary-dark); border-bottom-color: var(--primary); }
+.cx-pasta[aria-selected="true"] .cx-pasta__n { background: var(--primary-soft); color: var(--primary-dark); border-color: #b9d6ef; }
+
+/* ------------------------------------------------------------------ */
+/* 4b. FILTROS AVANÇADOS: cliente, período (só nos painéis que pedem)  */
+/* ------------------------------------------------------------------ */
+.cx-filtros {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
+    padding: var(--space-3);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface);
+    margin-bottom: var(--space-3);
+}
+.cx-filtro { display: flex; flex-direction: column; gap: 4px; }
+.cx-filtro label {
+    font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
+}
+.cx-filtro input, .cx-filtro select {
+    height: 38px; padding: 0 10px; font: inherit;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); min-width: 160px;
+}
+.cx-filtro input:focus, .cx-filtro select:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.cx-filtro--acao { margin-left: auto; }
+.cx-limpar {
+    height: 38px; padding: 0 14px; font: inherit; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+}
+.cx-limpar:hover:not(:disabled) { background: var(--surface-muted); border-color: #c3ccd8; }
+.cx-limpar:disabled { opacity: 0.5; cursor: default; }
+.cx-filtro input:focus-visible, .cx-filtro select:focus-visible,
+.cx-limpar:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+
+/* 5. BARRA: busca, ordem, densidade, formato                         */
+/* ------------------------------------------------------------------ */
+.cx-barra {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: var(--space-3);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface);
+    margin-bottom: var(--space-3);
+}
+.cx-busca { position: relative; flex: 1; min-width: 200px; max-width: 420px; }
+.cx-busca input {
+    width: 100%; height: 38px; padding: 0 12px 0 36px; font: inherit;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+}
+.cx-busca input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.cx-busca > .material-symbols-rounded {
+    position: absolute; left: 10px; top: 9px; color: var(--text-secondary); font-size: 20px;
+    pointer-events: none;
+}
+.cx-barra__dir { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.cx-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: var(--radius-sm); padding: 8px 13px;
+    font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer;
+}
+.cx-btn:hover { background: var(--surface-muted); border-color: #c3ccd8; }
+.cx-btn .material-symbols-rounded { font-size: 18px; }
+.cx-btn--p { padding: 5px 10px; font-size: 0.82rem; }
+.cx-btn:focus-visible, .cx-pasta:focus-visible, .cx-linha:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+
+.cx-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.cx-seg button {
+    border: 0; background: var(--surface); color: var(--text-secondary);
+    font: inherit; font-weight: 600; font-size: 0.85rem; padding: 8px 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.cx-seg button + button { border-left: 1px solid var(--border); }
+.cx-seg button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-dark); }
+.cx-seg .material-symbols-rounded { font-size: 18px; }
+
+/* ------------------------------------------------------------------ */
+/* 6. BUSCAS SALVAS                                                   */
+/* ------------------------------------------------------------------ */
+.cx-salvas {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 10px var(--space-3);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface);
+    margin-bottom: var(--space-3);
+}
+.fx-rot {
+    font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px;
+}
+.fx-rot .material-symbols-rounded { font-size: 18px; }
+.fx-chip {
+    display: inline-flex; align-items: center;
+    border: 1px solid var(--border); border-radius: var(--radius-pill);
+    background: var(--surface); overflow: hidden;
+}
+.fx-chip__usar {
+    border: 0; background: none; font: inherit; cursor: pointer;
+    padding: 6px 12px; font-size: 0.84rem; font-weight: 600; color: var(--text);
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.fx-chip__usar .material-symbols-rounded { font-size: 17px; color: var(--text-secondary); }
+.fx-chip__n {
+    font-size: 0.74rem; font-weight: 700; font-variant-numeric: tabular-nums;
+    background: var(--surface-muted); border: 1px solid var(--border);
+    border-radius: var(--radius-pill); padding: 0 7px; color: var(--text-secondary);
+}
+.fx-chip__x {
+    border: 0; border-left: 1px solid var(--border); background: none; cursor: pointer;
+    padding: 6px 7px; color: var(--text-secondary); display: inline-flex; align-items: center;
+}
+.fx-chip__x .material-symbols-rounded { font-size: 16px; }
+.fx-chip__x:hover { background: var(--danger-soft); color: var(--danger); }
+.fx-chip:hover { border-color: #c3ccd8; }
+.fx-chip--ativo { border-color: var(--primary); background: var(--primary-soft); }
+.fx-chip--ativo .fx-chip__usar, .fx-chip--ativo .fx-chip__usar .material-symbols-rounded { color: var(--primary-dark); }
+.fx-chip--ativo .fx-chip__n { background: #fff; border-color: #b9d6ef; color: var(--primary-dark); }
+.fx-chip__usar:focus-visible, .fx-chip__x:focus-visible { outline: 3px solid #9ec6ea; outline-offset: -3px; }
+.fx-salvar { margin-left: auto; }
+.fx-vazio { font-size: 0.84rem; color: var(--text-secondary); }
+
+/* ------------------------------------------------------------------ */
+/* 7. CABEÇALHO DE COLUNAS (ordenação)                                */
+/* As MESMAS trilhas de .cx-linha, para o rótulo cair sobre a coluna. */
+/* ------------------------------------------------------------------ */
+/* Oito trilhas para oito blocos: faixa, seleção, quem, veículo, clientes,
+   espera, situação, ações. Largura fixa (ou minmax com mínimo 0) para o
+   conteúdo de uma linha não empurrar as colunas das outras — foi o que
+   deixava as placas em posições diferentes a cada linha.
+
+   Quem e Clientes crescem com a tela; o resto tem teto, porque uma placa e um
+   relógio não ficam melhores com 300 px. A contagem de anexos vive na linha de
+   apoio do nome: é informação de apoio, e uma coluna só para ela custava o
+   nome inteiro. */
+.cx-grade {
+    display: grid;
+    grid-template-columns:
+        3px 36px minmax(0, 2fr) minmax(0, 150px) minmax(0, 1fr)
+        minmax(0, 120px) minmax(0, 200px) 80px;
+    gap: 14px;
+    align-items: center;
+}
+/* Módulo sem clientes (o candidato): a coluna some e a largura dela volta
+   para o nome. A célula continua no HTML, zerada, para as faixas de todas as
+   linhas seguirem alinhadas na mesma grade. */
+.cx--sem-cli .cx-grade {
+    grid-template-columns:
+        3px 36px minmax(0, 3fr) minmax(0, 150px) 0
+        minmax(0, 120px) minmax(0, 200px) 80px;
+}
+.cx--sem-cli .cx-linha__cli,
+.cx--sem-cli .cx-cab > :nth-child(5) { overflow: hidden; visibility: hidden; }
+
+.cx-cab {
+    padding: 0 14px 0 0;
+    border: 1px solid var(--border); border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--surface-muted);
+}
+.cx-ord {
+    border: 0; background: none; font: inherit; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 9px 2px; width: 100%;
+    font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--text-secondary); text-align: left;
+}
+.cx-ord:hover { color: var(--primary-dark); }
+.cx-ord:focus-visible { outline: 3px solid #9ec6ea; outline-offset: -2px; border-radius: 4px; }
+.cx-ord .material-symbols-rounded { font-size: 16px; opacity: 0; }
+.cx-ord:hover .material-symbols-rounded { opacity: .45; }
+.cx-ord[aria-sort="ascending"], .cx-ord[aria-sort="descending"] { color: var(--primary-dark); }
+.cx-ord[aria-sort="ascending"] .material-symbols-rounded,
+.cx-ord[aria-sort="descending"] .material-symbols-rounded { opacity: 1; }
+.cx-ord--dir { justify-content: flex-end; text-align: right; }
+
+/* ------------------------------------------------------------------ */
+/* 8. A LINHA                                                         */
+/* ------------------------------------------------------------------ */
+.cx-lista {
+    list-style: none; margin: 0; padding: 0;
+    border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--surface); overflow: hidden;
+}
+.cx-linha {
+    padding: 11px 14px 11px 0;
+    border-top: 1px solid var(--border);
+    cursor: pointer;
+}
+.cx-lista > .cx-linha:first-child { border-top: 0; }
+.cx-linha:hover { background: var(--surface-muted); }
+.cx-linha__faixa { align-self: stretch; background: transparent; }
+.cx-linha--livre .cx-linha__faixa { background: var(--primary); }
+.cx-linha--parada .cx-linha__faixa { background: var(--danger); }
+
+.cx-linha__sel { display: flex; justify-content: center; }
+.cx-linha__quem { min-width: 0; }
+.cx-linha__nome { font-size: 0.98rem; font-weight: 700; }
+.cx-linha__meta {
+    margin-top: 3px; display: flex; gap: 7px; flex-wrap: wrap; align-items: center;
+    font-size: 0.8rem; color: var(--text-secondary);
+}
+.cx-linha__meta .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); }
+.cx-linha__de {
+    margin-top: 2px; font-size: 0.78rem; color: var(--text-secondary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cx-linha__veic { min-width: 0; font-size: 0.88rem; }
+.cx-linha__veic small {
+    display: block; color: var(--text-secondary); font-size: 0.76rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cx-linha__cli { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.cx-linha__esp { text-align: right; min-width: 0; }
+.cx-linha__sit { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.cx-linha__sit small {
+    font-size: 0.76rem; color: var(--text-secondary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.cx-linha__acoes { display: flex; gap: 6px; justify-content: flex-end; }
+
+.cx-vazio {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); padding: 30px; text-align: center; color: var(--text-secondary);
+}
+
+/* ------------------------------------------------------------------ */
+/* 9. DENSIDADE COMPACTA                                              */
+/* Não descarta informação: encolhe o que a linha repete e guarda o   */
+/* detalhe no title. Tudo continua no modo confortável e na janela.   */
+/* ------------------------------------------------------------------ */
+.cx--compacto .cx-linha { padding: 6px 14px 6px 0; }
+.cx--compacto .cx-grade { gap: 10px; }
+.cx--compacto .cx-ord { padding: 6px 2px; }
+.cx--compacto .cx-linha__nome { font-size: 0.9rem; }
+.cx--compacto .cx-linha__meta { margin-top: 1px; font-size: 0.76rem; }
+.cx--compacto .cx-linha__de { display: none; }
+.cx--compacto .cx-linha__veic small { display: none; }
+.cx--compacto .cx-espera__apoio { display: none; }
+.cx--compacto .cx-linha__sit small { display: none; }
+.cx--compacto .cx-linha__sit { gap: 0; }
+.cx--compacto .cx-kpi { padding: var(--space-2) var(--space-3); }
+.cx--compacto .cx-kpi__val { font-size: 1.25rem; }
+
+/* ------------------------------------------------------------------ */
+/* 10. TELAS ESTREITAS                                                */
+/* Abaixo de 1250 px a linha vira duas faixas: o cabeçalho deixaria   */
+/* de cair sobre a coluna certa, some, e o seletor da barra — que     */
+/* está sempre lá — assume a ordenação sozinho.                       */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1024px) {
+    .cx-cab { display: none; }
+    .cx-lista { border-radius: var(--radius); }
+    .cx-linha.cx-grade {
+        grid-template-columns: 3px 36px minmax(0, 1.4fr) minmax(0, 140px) 76px;
+        grid-template-areas:
+            "faixa sel quem veic acoes"
+            "faixa sel cli  esp  esp"
+            "faixa sel sit  sit  sit";
+        row-gap: 7px;
+    }
+    .cx-linha__faixa { grid-area: faixa; }
+    .cx-linha__sel { grid-area: sel; align-self: start; padding-top: 4px; }
+    .cx-linha__quem { grid-area: quem; }
+    .cx-linha__veic { grid-area: veic; }
+    .cx-linha__cli { grid-area: cli; }
+    .cx-linha__esp { grid-area: esp; text-align: right; }
+    .cx-linha__sit { grid-area: sit; justify-items: start; }
+    .cx-linha__acoes { grid-area: acoes; align-self: start; }
+    /* Aqui cada bloco é posto pelo nome da área, então tirar a célula de
+       clientes do fluxo não desalinha nada. */
+    .cx--sem-cli .cx-linha__cli { display: none; }
+}
+
+@media (max-width: 700px) {
+    .cx-linha.cx-grade {
+        grid-template-columns: 3px 36px minmax(0, 1fr) minmax(0, 110px);
+        grid-template-areas:
+            "faixa sel quem esp"
+            "faixa sel veic veic"
+            "faixa sel cli  cli"
+            "faixa sel sit  sit";
+        row-gap: 7px;
+    }
+    .cx-linha__acoes { display: none; }
+    .cx-linha__sit { justify-items: start; }
+    .cx-barra__dir { margin-left: 0; }
+}
+
+/* Celular de pé: uma coluna só de conteúdo. Com a espera ao lado, sobravam
+   110 px para o nome e ele quebrava palavra por palavra. */
+@media (max-width: 480px) {
+    .cx-linha.cx-grade {
+        grid-template-columns: 3px 28px minmax(0, 1fr);
+        grid-template-areas:
+            "faixa sel quem"
+            "faixa sel esp"
+            "faixa sel veic"
+            "faixa sel cli"
+            "faixa sel sit";
+        gap: 6px 10px;
+    }
+    .cx-linha__esp { text-align: left; }
+    .cx-espera__apoio { display: inline; margin-left: 6px; }
+    .cx-busca { max-width: none; }
+}
+
+/* ------------------------------------------------------------------ */
+/* ACOMPANHAMENTO: filtro por formulário (18/12/2026)                 */
+/* ------------------------------------------------------------------ */
+.cx-modulos { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 var(--space-3); }
+.cx-modulos[hidden] { display: none; }
+.cx-modulo {
+    font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: var(--radius-pill);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
+}
+.cx-modulo:hover { border-color: #c3ccd8; color: var(--text); }
+.cx-modulo[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
+.cx-modulo__n {
+    font-size: 0.74rem; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill);
+    background: var(--surface-muted); border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+.cx-modulo[aria-pressed="true"] .cx-modulo__n { background: #fff; border-color: #b9d6ef; }
+.cx-modulo:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+
+/* ================================================================== */
+/* VISUAL DO PROTÓTIPO, aplicado ao Painel único (18/12/2026)         */
+/* Origem: docs/v2/visual-geral/prototipo/v1 (pcab, kpi, abas, caixa) */
+/* Tokens do sistema real (base.css); nada de cor nova fora daqui.    */
+/* ================================================================== */
+.pv-cab { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; }
+.pv-cab__linha { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pv-cab__tit h2 { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+.pv-cab__tit p { margin: 2px 0 0; font-size: .88rem; color: var(--text-secondary); }
+.pv-cab__acoes { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pv-fontes { font-size: .84rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pv-fontes--aviso { color: var(--warning); font-weight: 600; }
+.pv-btn-sec {
+    font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; height: 38px; padding: 0 14px;
+    display: inline-flex; align-items: center; gap: 6px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.pv-btn-sec .material-symbols-rounded { font-size: 18px; }
+.pv-btn-sec:hover { background: var(--surface-muted); border-color: #c3ccd8; }
+.pv-btn-sec:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.pv-cab .cx-modulos { margin: 0; }
+
+.pv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 900px) { .pv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pv-kpi {
+    position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; min-width: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 2px;
+}
+.pv-kpi:hover { border-color: #c3ccd8; }
+.pv-kpi[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.pv-kpi:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.pv-kpi__rot { font-size: .88rem; font-weight: 600; color: #334155; }
+.pv-kpi__val { font-size: 1.85rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text); }
+.pv-kpi__apoio { font-size: .82rem; color: var(--text-secondary); }
+.pv-kpi--warn .pv-kpi__val { color: #8a5a05; }
+.pv-kpi--err .pv-kpi__val { color: #a4262c; }
+.pv-kpi__marca { position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; }
+.pv-kpi--warn .pv-kpi__marca { background: var(--warning); }
+.pv-kpi--err .pv-kpi__marca { background: var(--danger); }
+
+.pv-cartao { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.cx--proto .cx-pastas { padding: 10px 16px 0; margin: 0; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.cx--proto .cx-pasta { padding: 10px 12px; margin-bottom: -1px; white-space: nowrap; font-size: .95rem; color: #334155; }
+.cx--proto .cx-pasta__n { border: 0; background: #eef2f6; color: #334155; }
+.pv-ferr { padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #eef2f6; }
+.pv-busca { position: relative; flex: 1 1 260px; max-width: 420px; }
+.pv-busca .material-symbols-rounded { position: absolute; left: 10px; top: 9px; font-size: 20px; color: var(--text-secondary); }
+.pv-busca input { width: 100%; height: 38px; padding: 0 10px 0 36px; font: inherit; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.pv-busca input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+.pv-caixa { list-style: none; margin: 0; padding: 0; }
+.pv-l {
+    display: grid; grid-template-columns: auto minmax(150px, 1.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(130px, 1fr) minmax(104px, auto) 84px;
+    gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eef2f6; cursor: pointer; background: var(--surface-muted);
+}
+.pv-l:last-child { border-bottom: 0; }
+.pv-l:hover { background: #f1f5f9; box-shadow: inset 0 0 0 1px var(--border); }
+.pv-l:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #9ec6ea; }
+.pv-l--nova { background: var(--surface); border-left: 3px solid var(--primary); padding-left: 13px; }
+.pv-l--nova .pv-de b, .pv-l--nova .pv-as { font-weight: 700; color: var(--text); }
+.pv-sema { display: inline-flex; gap: 3px; }
+.pv-sema__s { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; border: 1px solid transparent; }
+.pv-sema__s .material-symbols-rounded { font-size: 16px; }
+.pv-sema__s--ok { background: var(--success-soft); color: var(--success); }
+.pv-sema__s--warn { background: var(--warning-soft); color: #8a5a05; }
+.pv-sema__s--err { background: var(--danger); color: #fff; }
+.pv-sema__s--neu { background: #f1f5f9; color: var(--text-secondary); border: 1px dashed #cbd5e1; }
+.pv-de, .pv-txt { display: grid; min-width: 0; }
+.pv-de b { font-weight: 600; font-size: .94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.pv-de small, .pv-sit small { font-size: .76rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-as { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-placa { font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.pv-pv { font-size: .84rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cli { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.pv-sit { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.pv-dt { display: grid; justify-items: end; gap: 4px; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.pv-espera { font-weight: 700; color: var(--text); }
+.pv-espera--err { color: #a4262c; }
+.pv-bi { display: block; width: 84px; height: 6px; border-radius: 3px; background: #eef2f6; overflow: hidden; }
+.pv-bi > span { display: block; height: 100%; border-radius: 3px; }
+.pv-bi--ok > span { background: var(--success); }
+.pv-bi--warn > span { background: var(--warning); }
+.pv-bi--err > span { background: var(--danger); }
+.pv-ac { display: flex; justify-content: flex-end; }
+.pv-btn {
+    font: inherit; font-weight: 600; font-size: .86rem; cursor: pointer; height: 32px; padding: 0 14px;
+    border-radius: var(--radius-sm); border: 1px solid var(--primary); background: var(--primary); color: #fff;
+}
+.pv-btn:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.pv-btn:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+/* Celular: a linha vira cartão, sem perder nenhuma informação. */
+@media (max-width: 860px) {
+    .pv-l { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sema de ac" "txt txt txt" "cli cli cli" "sit sit dt"; row-gap: 8px; }
+    .pv-sema { grid-area: sema; } .pv-de { grid-area: de; } .pv-ac { grid-area: ac; }
+    .pv-txt { grid-area: txt; } .pv-cli { grid-area: cli; } .pv-sit { grid-area: sit; } .pv-dt { grid-area: dt; }
+}
+
+/* ---- Visual do protótipo nos painéis de formulário (18/12/2026) ----------
+   Seleção para exportar documentos, prioridade e ações da tela dona. */
+.pv-l--sel { grid-template-columns: 22px auto minmax(150px, 1.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(130px, 1fr) minmax(104px, auto) minmax(84px, auto); }
+.pv-sel input, .pv-todas input { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+.pv-todas { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; color: var(--text-secondary); cursor: pointer; margin-left: auto; }
+.pv-prio { display: block; line-height: 1; margin-top: 2px; }
+.pv-ac { gap: 6px; align-items: center; }
+.cx--proto .cx-filtros { padding: 12px 16px; margin: 0; border-bottom: 1px solid #eef2f6; }
+@media (max-width: 860px) {
+    .pv-l--sel { grid-template-columns: 22px auto minmax(0, 1fr) auto; grid-template-areas: "sel sema de ac" "txt txt txt txt" "cli cli cli cli" "sit sit sit dt"; }
+    .pv-sel { grid-area: sel; }
+}
+
+/* A última coluna (ações) cresce com o botão: com o menu aberto a lista ficou
+   mais estreita e o "Abrir" de 84 px fixos era cortado na borda.
+   O :not() preserva a linha com caixa de seleção, que tem uma coluna a mais e
+   é definida antes daqui (mesma especificidade: a última venceria). */
+.pv-l:not(.pv-l--sel) { grid-template-columns: auto minmax(150px, 1.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(130px, 1fr) minmax(104px, auto) minmax(84px, auto); }
+@media (max-width: 860px) {
+    .pv-l:not(.pv-l--sel) { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+/* "Abrir" usa .btn-acao (botão de ícone, 34 px quadrado em paginas.css) só
+   para o clique ser o mesmo; com texto ele precisa da largura do texto. */
+.pv-btn.btn-acao { width: auto; display: inline-flex; align-items: center; white-space: nowrap; color: #fff; }
+.pv-btn.btn-acao:hover { color: #fff; }
+
+/* Chip de situação como o do protótipo (chipSituacao em nucleo.js): só cor e
+   rótulo. O ícone dentro da pílula não diz nada que o texto já não diga e
+   deixa a linha visualmente ruidosa. Vale só na lista no desenho novo. */
+.cx--proto .pv-sit .est .material-symbols-rounded { display: none; }
+.cx--proto .pv-sit .est { padding: .18em .65em; font-size: .84rem; font-weight: 600; border-radius: 999px; }

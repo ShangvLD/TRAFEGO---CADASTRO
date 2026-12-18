@@ -46,8 +46,19 @@ function menuPara(usuario) {
   // ---- Acompanhamento das próprias solicitações ---------------------------
   // Aparece para quem preenche algum formulário — inclusive agregado e
   // candidato, que precisam acompanhar o que enviaram.
-  if (papeis.formulariosDoPapel(papel).length) {
-    itens.push({ href: '/minhas-solicitacoes', rotulo: 'Minhas solicitações', icone: 'fact_check' });
+  // Desde 18/12/2026 "Minhas solicitações" e "Relatórios" são uma página só:
+  // aparece para quem preenche algum formulário OU acompanha algum painel.
+  if (papeis.formulariosDoPapel(papel).length || papeis.paineisDoPapel(papel).length) {
+    itens.push({ href: '/acompanhamento', rotulo: 'Acompanhamento', icone: 'monitoring' });
+  }
+
+  // ---- Pesquisa GR (gerenciadora de risco) -------------------------------
+  // Validade da pesquisa de cada motorista nas gerenciadoras de risco. Quem vê:
+  // admin e quem acompanha painel (a mesma regra de /api/pesquisa-brk, em
+  // src/rotas-pesquisa-brk.js). Quem só preenche formulário não tem o que
+  // fazer aqui.
+  if (admin || papeis.paineisDoPapel(papel).length) {
+    itens.push({ href: '/pesquisa-motorista', rotulo: 'Pesquisa GR', icone: 'verified_user' });
   }
 
   // ---- Painéis de aprovação ----------------------------------------------
@@ -59,7 +70,7 @@ function menuPara(usuario) {
       href: rotaPainel(slug),
       // Com um painel só, "Painel de aprovação" é mais claro; com vários,
       // precisa dizer de qual módulo é.
-      rotulo: paineis.length === 1 ? 'Painel de aprovação' : `Painel ${m.rotuloCurto}`,
+      rotulo: paineis.length === 1 ? 'Solicitações de cadastro' : `Solicitações ${m.rotuloCurto}`,
       // Ícone próprio do painel (definido no módulo): distingue "preencher o
       // formulário de X" de "acompanhar o painel de X", que ficariam com o
       // mesmo ícone se ambos usassem `icone`.
@@ -86,8 +97,7 @@ function menuDaConta(usuario) {
   // Visível a quem enxerga algum painel: quem só preenche formulário vê apenas
   // as próprias solicitações, e um indicador sobre elas não diria nada.
   if (usuario && papeis.paineisDoPapel(usuario.papel).length) {
-    itens.push({ href: '/relatorios', rotulo: 'Relatórios', icone: 'monitoring' });
-
+    // (Relatórios virou a visão "Todas" do Acompanhamento, no menu principal.)
     // Blacklist Jomed: mesma regra dos relatórios, e pelo mesmo motivo — é
     // ferramenta de quem ANALISA cadastro. Quem só preenche formulário não
     // tem o que fazer aqui, e a lista carrega o nome de quem foi recusado.

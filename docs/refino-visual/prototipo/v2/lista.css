@@ -1,0 +1,179 @@
+/* ============================================================================
+   REFINO VISUAL — rodada V2
+   Listas: caixa de entrada geral e caixas dos formulários.
+
+   Aditivo, prefixo "lx-". Usa os tokens de public/css/base.css e a linguagem
+   de estados de estados.css. Nenhuma classe existente é redefinida.
+   ========================================================================== */
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.lx { --lx-base: 14px; font-size: var(--lx-base); color: var(--text); }
+
+/* ---- Barra de ferramentas da lista ---------------------------------- */
+.lx-barra {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface);
+}
+.lx-busca { position: relative; flex: 1; min-width: 200px; max-width: 420px; }
+.lx-busca input {
+  width: 100%; height: 38px; padding: 0 12px 0 36px; font: inherit;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.lx-busca .material-symbols-rounded { position: absolute; left: 10px; top: 8px; color: var(--text-secondary); font-size: 20px; }
+.lx-barra__dir { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.lx-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: var(--radius-sm); padding: 8px 13px;
+  font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer;
+}
+.lx-btn:hover { background: var(--surface-muted); border-color: #c3ccd8; }
+.lx-btn .material-symbols-rounded { font-size: 18px; }
+.lx-btn--pri { background: var(--primary); border-color: var(--primary); color: #fff; }
+.lx-btn--pri:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.lx-btn--p { padding: 5px 10px; font-size: 0.82rem; }
+.lx-btn:focus-visible, .lx-pasta:focus-visible, .lx-linha:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+
+/* Alternância caixa / tabela */
+.lx-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.lx-seg button {
+  border: 0; background: var(--surface); color: var(--text-secondary);
+  font: inherit; font-weight: 600; font-size: 0.85rem; padding: 8px 13px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.lx-seg button + button { border-left: 1px solid var(--border); }
+.lx-seg button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-dark); }
+.lx-seg .material-symbols-rounded { font-size: 18px; }
+
+/* ---- Pastas (abas) --------------------------------------------------- */
+.lx-pastas { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.lx-pasta {
+  border: 0; background: none; font: inherit; cursor: pointer;
+  padding: 10px 14px; color: var(--text-secondary); font-weight: 600; font-size: 0.9rem;
+  border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 7px;
+}
+.lx-pasta .material-symbols-rounded { font-size: 18px; }
+.lx-pasta__n {
+  font-size: 0.74rem; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill);
+  background: var(--surface-muted); color: var(--text-secondary); border: 1px solid var(--border);
+}
+.lx-pasta[aria-selected="true"] { color: var(--primary-dark); border-bottom-color: var(--primary); }
+.lx-pasta[aria-selected="true"] .lx-pasta__n { background: var(--primary-soft); color: var(--primary-dark); border-color: #b9d6ef; }
+
+/* ---- Indicadores enxutos -------------------------------------------- */
+.lx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.lx-kpi {
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  padding: 12px 14px; display: grid; gap: 2px;
+}
+.lx-kpi__rot { font-size: 0.8rem; color: var(--text-secondary); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.lx-kpi__rot .material-symbols-rounded { font-size: 18px; }
+.lx-kpi__val { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.lx-kpi__apoio { font-size: 0.76rem; color: var(--text-secondary); }
+.lx-kpi--acao { border-left: 3px solid var(--warning); }
+.lx-kpi--para { border-left: 3px solid var(--danger); }
+.lx-kpi--para .lx-kpi__val { color: var(--danger); }
+
+/* ---- A linha --------------------------------------------------------- */
+.lx-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.lx-linha {
+  display: grid;
+  /* oito colunas para oito blocos: faixa, quem, veículo, clientes, pré-análise, espera, situação, ações */
+  grid-template-columns: 3px minmax(0, 1.25fr) minmax(0, 150px) minmax(0, 178px) 112px 112px minmax(0, 205px) 172px;
+  gap: 14px; align-items: center;
+  padding: 11px 14px 11px 0; border-top: 1px solid var(--border); cursor: pointer;
+}
+.lx-lista > .lx-linha:first-child { border-top: 0; }
+.lx-linha:hover { background: var(--surface-muted); }
+.lx-linha__faixa { align-self: stretch; background: transparent; }
+.lx-linha--nova .lx-linha__faixa { background: var(--primary); }
+.lx-linha--nova .lx-linha__nome { font-weight: 800; }
+.lx-linha--para .lx-linha__faixa { background: var(--danger); }
+
+.lx-linha__quem { min-width: 0; }
+.lx-linha__nome { font-size: 0.98rem; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.lx-linha__nome .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); flex-shrink: 0; }
+.lx-linha__meta { margin-top: 3px; display: flex; gap: 7px; flex-wrap: wrap; align-items: center; font-size: 0.8rem; color: var(--text-secondary); }
+.lx-linha__meta .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); }
+.lx-linha__de { margin-top: 2px; font-size: 0.78rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lx-linha__veic { min-width: 0; font-size: 0.88rem; }
+.lx-placa { font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lx-linha__veic small { display: block; color: var(--text-secondary); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lx-linha__cli { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.lx-linha__pre { display: flex; justify-content: flex-start; }
+.lx-linha__esp { text-align: right; }
+.lx-linha__sit { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+/* Rótulo longo (Aguardando documentação) quebra em duas linhas em vez de
+   invadir a coluna das ações. */
+.lx-linha__sit .est { white-space: normal; text-align: left; }
+.lx-linha__sit small { font-size: 0.76rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.lx-linha__acoes { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* ---- Tabela (a mesma lista, em colunas) ------------------------------ */
+.lx-tabela { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.lx-tabela th {
+  text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .05em;
+  font-weight: 600; color: var(--text-secondary); background: var(--surface-muted);
+  padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.lx-tabela td { padding: 10px 12px; border-top: 1px solid var(--border); font-size: 0.88rem; vertical-align: middle; }
+.lx-tabela tbody tr:hover { background: var(--surface-muted); }
+
+/* ---- Página do protótipo --------------------------------------------- */
+body.proto { background: var(--background); margin: 0; font-family: var(--font-base); color: var(--text); }
+.proto-topo {
+  position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 12px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+}
+.proto-topo h1 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.proto-topo p { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
+.proto-abas { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.lx-aba {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
+  border-radius: var(--radius-pill); padding: 7px 14px; font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+}
+.lx-aba[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.proto-aviso {
+  margin: 14px 20px 0; padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--primary-soft); color: var(--primary-dark); font-size: 0.86rem;
+  display: flex; gap: 8px; align-items: center;
+}
+.proto-grade { display: grid; gap: 18px; padding: 16px 20px 40px; align-items: start; }
+.proto-painel > h2 {
+  margin: 0 0 8px; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-secondary); display: flex; gap: 8px; align-items: center;
+}
+.proto-painel > h2 .marca { border-radius: var(--radius-pill); padding: 2px 9px; font-size: 0.74rem; }
+.marca--antes { background: var(--surface-muted); border: 1px solid var(--border); color: var(--text-secondary); }
+.marca--depois { background: var(--primary-soft); border: 1px solid #b9d6ef; color: var(--primary-dark); }
+.proto-palco { background: #e9eef4; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; overflow: auto; }
+.proto-palco > * { min-width: 1120px; }
+.proto-nota { margin: 8px 0 0; font-size: 0.84rem; color: var(--text-secondary); }
+.proto-pilha { display: grid; gap: 12px; }
+
+.etq {
+  display: inline-block; vertical-align: 2px; margin-left: 6px;
+  font-size: 0.68rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--primary); background: var(--primary-soft);
+  border: 1px dashed #9ec6ea; border-radius: 6px; padding: 0 5px;
+}
+body.sem-etiquetas .etq { display: none; }
+
+@media (max-width: 1250px) {
+  .lx-linha {
+    grid-template-columns: 3px minmax(0, 1.4fr) minmax(0, 160px) 112px 190px;
+    grid-template-areas: "faixa quem veic pre acoes" "faixa cli cli esp sit";
+  }
+  .lx-linha__faixa { grid-area: faixa; }
+  .lx-linha__quem { grid-area: quem; }
+  .lx-linha__veic { grid-area: veic; }
+  .lx-linha__pre { grid-area: pre; }
+  .lx-linha__cli { grid-area: cli; }
+  .lx-linha__esp { grid-area: esp; }
+  .lx-linha__sit { grid-area: sit; justify-items: end; }
+  .lx-linha__acoes { grid-area: acoes; }
+}

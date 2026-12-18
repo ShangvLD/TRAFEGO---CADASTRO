@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-menu="expandido" data-tema="claro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro V2 · Protótipo V2</title>
+  <!-- Protótipo ESTÁTICO: sem CDN, sem servidor do sistema, sem banco. Dados fictícios. -->
+  <link rel="stylesheet" href="fontes/inter.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="sr" href="#conteudo">Pular para o conteúdo</a>
+  <div class="casca">
+    <aside class="menu" id="menu"></aside>
+    <div class="principal">
+      <header class="topo" id="topo"></header>
+      <div class="conteudo">
+        <div class="faixa-prototipo" role="note">
+          <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>
+          <span><b>Protótipo V2</b>: dados fictícios de exemplo; nenhuma ação grava nada.</span>
+          <label class="faixa-prototipo__sel"><span>Sugestões ligadas</span>
+            <select id="sel-sugestoes" aria-label="Sugestões ligadas no protótipo">
+              <option value="base">S1 a S10 (base)</option>
+              <option value="todas">Todas</option>
+              <option value="personalizar">Minha escolha</option>
+              <option value="escolher">Escolher…</option>
+            </select>
+          </label>
+          <button class="btn btn--fantasma" id="btn-etiquetas" aria-pressed="true" style="min-height:30px"><svg class="ic" aria-hidden="true"><use href="#i-label"/></svg>Ocultar etiquetas</button>
+        </div>
+        <main id="conteudo" tabindex="-1"></main>
+      </div>
+    </div>
+  </div>
+  <div class="fundo" id="menu-fundo" hidden style="z-index:91"></div>
+
+  <script src="js/icones.js"></script>
+  <script src="js/dados.js"></script>
+  <script src="js/sugestoes.js"></script>
+  <script src="js/nucleo.js"></script>
+  <script src="js/pg-entrada.js"></script>
+  <script src="js/pg-analise.js"></script>
+  <script src="js/pg-painel.js"></script>
+  <script src="js/pg-pesquisa.js"></script>
+  <script src="js/pg-treinamentos.js"></script>
+  <script src="js/pg-sugestoes.js"></script>
+  <script src="js/pg-outras.js"></script>
+</body>
+</html>

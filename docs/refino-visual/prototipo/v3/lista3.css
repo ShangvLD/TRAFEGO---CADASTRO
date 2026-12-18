@@ -1,0 +1,135 @@
+/* ============================================================================
+   REFINO VISUAL — rodada V3
+   Três acréscimos sobre a V2: densidade, filtros salvos e ordenação por coluna.
+
+   Aditivo. Carrega DEPOIS de ../v2/lista.css e não redefine nenhuma classe
+   dela: as novas usam os prefixos "lx3-" e "fx-". A única exceção são regras
+   descendentes de .lx--compacto, que valem só quando a densidade compacta
+   está ligada.
+   ========================================================================== */
+
+/* ---- 7.1 Cabeçalho de colunas (ordenação na vista Caixa) --------------- */
+.lx3-cab {
+  display: grid;
+  /* As MESMAS oito trilhas de .lx-linha, para o rótulo cair sobre a coluna. */
+  grid-template-columns: 3px minmax(0, 1.25fr) minmax(0, 150px) minmax(0, 178px) 112px 112px minmax(0, 205px) 172px;
+  gap: 14px; align-items: center;
+  padding: 0 14px 0 0;
+  border: 1px solid var(--border); border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--surface-muted);
+}
+.lx3-cab + .lx-lista, .lx3-cab + .lx-tabela { border-top-left-radius: 0; border-top-right-radius: 0; }
+
+.lx3-ord {
+  border: 0; background: none; font: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 9px 2px; width: 100%;
+  font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-secondary); text-align: left;
+}
+.lx3-ord:hover { color: var(--primary-dark); }
+.lx3-ord:focus-visible { outline: 3px solid #9ec6ea; outline-offset: -2px; border-radius: 4px; }
+.lx3-ord .material-symbols-rounded { font-size: 16px; opacity: 0; }
+.lx3-ord:hover .material-symbols-rounded { opacity: .45; }
+.lx3-ord[aria-sort="ascending"], .lx3-ord[aria-sort="descending"] { color: var(--primary-dark); }
+.lx3-ord[aria-sort="ascending"] .material-symbols-rounded,
+.lx3-ord[aria-sort="descending"] .material-symbols-rounded { opacity: 1; }
+.lx3-ord--dir { justify-content: flex-end; text-align: right; }
+.lx3-cab__vazio { min-width: 0; }
+
+/* Na tabela, o mesmo botão dentro do <th>. */
+.lx-tabela th .lx3-ord { padding: 0; }
+
+/* ---- 7.2 Densidade ----------------------------------------------------- */
+/* Compacto não some com informação: encolhe o que a linha repete e guarda o
+   detalhe no title. Tudo continua na janela de atendimento e no modo
+   confortável. */
+.lx--compacto .lx-linha { padding: 6px 14px 6px 0; gap: 10px; }
+.lx--compacto .lx3-cab { padding: 0 14px 0 0; }
+.lx--compacto .lx3-ord { padding: 6px 2px; }
+.lx--compacto .lx-linha__nome { font-size: 0.9rem; }
+.lx--compacto .lx-linha__meta { margin-top: 1px; font-size: 0.76rem; }
+.lx--compacto .lx-linha__de { display: none; }
+.lx--compacto .lx-linha__veic small { display: none; }
+.lx--compacto .espera-v2__apoio { display: none; }
+.lx--compacto .lx-linha__sit small { display: none; }
+.lx--compacto .lx-linha__sit { gap: 0; }
+.lx--compacto .gr-chip { display: none; }
+.lx--compacto .lx-btn--p { padding: 3px 8px; }
+.lx--compacto .lx-kpi { padding: 8px 12px; }
+.lx--compacto .lx-kpi__val { font-size: 1.25rem; }
+
+.lx3-dens { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- 7.4 Indicador que filtra ----------------------------------------- */
+/* O número do topo vira o caminho para o trabalho que ele aponta. */
+.lx-kpi--clic { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.lx-kpi--clic:hover { border-color: #c3ccd8; background: var(--surface-muted); }
+.lx-kpi--clic:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.lx-kpi--clic[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--primary-soft); }
+.lx-kpi--clic[aria-pressed="true"] .lx-kpi__rot { color: var(--primary-dark); }
+
+/* ---- 7.3 Filtros salvos ------------------------------------------------ */
+.fx-barra {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface);
+}
+.fx-rot {
+  font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px;
+}
+.fx-rot .material-symbols-rounded { font-size: 18px; }
+
+.fx-chip {
+  display: inline-flex; align-items: center; gap: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--surface); overflow: hidden;
+}
+.fx-chip__usar {
+  border: 0; background: none; font: inherit; cursor: pointer;
+  padding: 6px 12px; font-size: 0.84rem; font-weight: 600; color: var(--text);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.fx-chip__usar .material-symbols-rounded { font-size: 17px; color: var(--text-secondary); }
+.fx-chip__n {
+  font-size: 0.74rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--surface-muted); border: 1px solid var(--border);
+  border-radius: var(--radius-pill); padding: 0 7px; color: var(--text-secondary);
+}
+.fx-chip__x {
+  border: 0; border-left: 1px solid var(--border); background: none; cursor: pointer;
+  padding: 6px 7px; color: var(--text-secondary); display: inline-flex; align-items: center;
+}
+.fx-chip__x .material-symbols-rounded { font-size: 16px; }
+.fx-chip__x:hover { background: var(--danger-soft); color: var(--danger); }
+.fx-chip:hover { border-color: #c3ccd8; }
+.fx-chip--ativo { border-color: var(--primary); background: var(--primary-soft); }
+.fx-chip--ativo .fx-chip__usar, .fx-chip--ativo .fx-chip__usar .material-symbols-rounded { color: var(--primary-dark); }
+.fx-chip--ativo .fx-chip__n { background: #fff; border-color: #b9d6ef; color: var(--primary-dark); }
+.fx-chip__usar:focus-visible, .fx-chip__x:focus-visible { outline: 3px solid #9ec6ea; outline-offset: -3px; }
+
+.fx-salvar { margin-left: auto; }
+.fx-vazio { font-size: 0.84rem; color: var(--text-secondary); }
+
+/* ---- Painel do protótipo (só esta página) ------------------------------ */
+/* Filho de grid tem largura mínima = min-content. Sem este zero, o palco de
+   1120 px empurra a página inteira e a janela ganha rolagem horizontal em vez
+   de o palco rolar sozinho. */
+.proto-grade > *, .proto-palco { min-width: 0; }
+
+.v3-nota {
+  margin: 0; padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--surface-muted); border: 1px solid var(--border);
+  font-size: 0.84rem; color: var(--text-secondary);
+  display: flex; gap: 8px; align-items: flex-start;
+}
+.v3-nota .material-symbols-rounded { font-size: 18px; flex-shrink: 0; }
+.v3-nota strong { color: var(--text); }
+
+@media (max-width: 1250px) {
+  /* Abaixo disso a linha vira duas faixas e o cabeçalho deixa de bater com
+     ela: a ordenação continua pelo seletor da barra. */
+  .lx3-cab { display: none; }
+}

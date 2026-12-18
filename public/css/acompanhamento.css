@@ -174,3 +174,31 @@
 
 .btn-ver:hover { border-color: var(--primary); color: var(--primary); }
 .btn-ver .material-symbols-rounded { font-size: 15px; }
+
+/* ------------------------------------------------------------------ */
+/* Página única (18/12/2026): escolha de visão e linha de Etapa       */
+/* ------------------------------------------------------------------ */
+.acomp-visao { display: inline-flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.acomp-visao[hidden] { display: none; }
+.acomp-visao__b {
+    font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+    border-radius: var(--radius-pill); border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-secondary);
+}
+.acomp-visao__b .material-symbols-rounded { font-size: 18px; }
+.acomp-visao__b:hover { color: var(--text); border-color: #c3ccd8; }
+.acomp-visao__b[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
+.acomp-visao__b:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+
+.acomp-etapa { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .acomp-etapa { grid-template-columns: 1fr 1fr; } }
+.acomp-etapa li { display: flex; gap: 8px; align-items: flex-start; }
+.acomp-etapa li strong { display: block; font-size: 0.9rem; }
+.acomp-etapa li small { display: block; color: var(--text-secondary); font-size: 0.8rem; }
+.acomp-etapa__p {
+    flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: 14px !important;
+    display: grid; place-items: center; background: var(--surface-muted); color: var(--text-secondary);
+}
+.acomp-etapa li.is-feito .acomp-etapa__p { background: var(--success, #15803d); color: #fff; }
+.acomp-etapa li.is-erro .acomp-etapa__p { background: var(--danger, #b91c1c); color: #fff; }

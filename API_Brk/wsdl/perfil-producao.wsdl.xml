@@ -1,0 +1,1224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions xmlns:s="http://www.w3.org/2001/XMLSchema" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:http="http://schemas.xmlsoap.org/wsdl/http/" xmlns:mime="http://schemas.xmlsoap.org/wsdl/mime/" xmlns:tns="http://tempuri.org/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tm="http://microsoft.com/wsdl/mime/textMatching/" xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/" targetNamespace="http://tempuri.org/" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">
+  <wsdl:types>
+    <s:schema elementFormDefault="qualified" targetNamespace="http://tempuri.org/">
+      <s:element name="CadastrarMotorista">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="motorista" type="tns:Motorista" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="Motorista">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="Funcao" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Perfil" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Foto" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataCriacao" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Nome" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CPF" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="RG" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="OrgaoExp" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataEmissao" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataNascimento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomePai" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeMae" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Genero" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Endereco" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Numero" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Complemento" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Bairro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEP" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Telefone" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Celular" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Nextel" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNHRegistro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNHEmissao" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNHCategoria" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CNHValidade" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNHUf" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjEmpresaDeVinculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjEmpresaFaturamento" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EstadoOrigem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Vencimento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="ImagemCNH64" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataValidade" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="NrLiberacao" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="GR" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PesquisaComplementar" type="s:boolean" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="CadastrarMotoristaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="CadastrarMotoristaResult" type="tns:RetornoCadastro" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RetornoCadastro">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Status" type="tns:StatusPesquisa" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataPesquisa" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataValidade" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodigoPesquisa" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodigoRetorno" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:simpleType name="StatusPesquisa">
+        <s:restriction base="s:string">
+          <s:enumeration value="EnviadoParaPesquisa" />
+          <s:enumeration value="ErroValidacao" />
+          <s:enumeration value="Inapto" />
+          <s:enumeration value="Apto" />
+        </s:restriction>
+      </s:simpleType>
+      <s:element name="Credenciais" type="tns:Credenciais" />
+      <s:complexType name="Credenciais">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="Usuario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Senha" type="s:string" />
+        </s:sequence>
+        <s:anyAttribute />
+      </s:complexType>
+      <s:element name="CadastrarMotoristaV2">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="motorista" type="tns:Motorista" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="CadastrarMotoristaV2Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="CadastrarMotoristaV2Result" type="tns:RetornoCadastro" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="RenovarPesquisaMotorista">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="motorista" type="tns:Motorista" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="RenovarPesquisaMotoristaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="RenovarPesquisaMotoristaResult" type="tns:RetornoCadastro" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="CadastrarVeiculo">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="veiculo" nillable="true" type="tns:VeiculoXml" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="VeiculoXml">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="DataCriacao" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Placa" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Renavam" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Chassi" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="AnoFabricacao" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Marca" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Modelo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cor" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoProprietario" nillable="true" type="tns:TipoProprietario" />
+          <s:element minOccurs="0" maxOccurs="1" name="ProprietarioNome" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="ProprietarioCNPJ_CPF" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="ProprietarioIE_RG" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ProprietarioRG_UF" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="ProprietarioDataNascimento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="ProprietarioNomeMae" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="TecnologiaRastreamento" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="StatusEquipamentoRastreamento" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroTerminal" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="TipoVeiculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="TipoCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="RenavamCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjEmpresaDeVinculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjEmpresaFaturamento" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EstadoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CRLVImagem64" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="RNTRC" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Validade_RNTRC" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="PerfilV" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ProprietarioCelular" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="RNTCTipo" nillable="true" type="tns:RNTCTipo" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataValidade" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="NrLiberacao" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="GR" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataVencimentoLicenciamento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="CarroForte" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Camera" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="TecnologiaAnjoCarga" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="TecnologiaBauBlindado" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="TecnologiaBauEletrificado" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoComunicacaoGPRS" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoComunicacaoSatelital" nillable="true" type="s:int" />
+        </s:sequence>
+      </s:complexType>
+      <s:simpleType name="TipoProprietario">
+        <s:restriction base="s:string">
+          <s:enumeration value="Juridica" />
+          <s:enumeration value="Fisica" />
+        </s:restriction>
+      </s:simpleType>
+      <s:simpleType name="RNTCTipo">
+        <s:restriction base="s:string">
+          <s:enumeration value="Aluguel" />
+          <s:enumeration value="Particular" />
+        </s:restriction>
+      </s:simpleType>
+      <s:element name="CadastrarVeiculoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="CadastrarVeiculoResult" type="tns:RetornoCadastro" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="CadastrarVeiculoV2">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="veiculo" nillable="true" type="tns:VeiculoXml" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="CadastrarVeiculoV2Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="CadastrarVeiculoV2Result" type="tns:RetornoCadastro" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarVeiculo">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="placa" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarVeiculoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarVeiculoResult" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RetornoConsulta">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Status" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataPesquisa" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataValidade" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodigoPesquisa" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodigoRetorno" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="DocumentoPendentes" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PesquisaComplementar" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarVeiculoV2">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="placa" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarVeiculoV2Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarVeiculoV2Result" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarVeiculov4">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="placa" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarVeiculov4Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarVeiculov4Result" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotorista">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="cpf" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarMotoristaResult" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV2">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="cpf" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="centroCusto" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV2Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarMotoristaV2Result" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV3">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="cpf" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV3Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarMotoristaV3Result" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV4">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="cpf" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV4Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarMotoristaV4Result" type="tns:RetornoConsulta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV5">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="cpf" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarMotoristaV5Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarMotoristaV5Result" type="tns:RetornoConsultaV5" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RetornoConsultaV5">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Status" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataPesquisa" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataValidade" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodigoPesquisa" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodigoRetorno" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="DocumentoPendentes" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PesquisaComplementar" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="idEnvioBrk" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="cnpjFaturamento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="dataAlteracao" nillable="true" type="s:dateTime" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarVeiculoV5">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="placa" type="s:string" />
+            <s:element minOccurs="0" maxOccurs="1" name="cnpjEmpresaFaturamento" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarVeiculoV5Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarVeiculoV5Result" type="tns:RetornoConsultaV5" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="RetornoConsulta" nillable="true" type="tns:RetornoConsulta" />
+      <s:element name="RetornoConsultaV5" nillable="true" type="tns:RetornoConsultaV5" />
+    </s:schema>
+  </wsdl:types>
+  <wsdl:message name="CadastrarMotoristaSoapIn">
+    <wsdl:part name="parameters" element="tns:CadastrarMotorista" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarMotoristaSoapOut">
+    <wsdl:part name="parameters" element="tns:CadastrarMotoristaResponse" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarMotoristaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarMotoristaV2SoapIn">
+    <wsdl:part name="parameters" element="tns:CadastrarMotoristaV2" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarMotoristaV2SoapOut">
+    <wsdl:part name="parameters" element="tns:CadastrarMotoristaV2Response" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarMotoristaV2Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="RenovarPesquisaMotoristaSoapIn">
+    <wsdl:part name="parameters" element="tns:RenovarPesquisaMotorista" />
+  </wsdl:message>
+  <wsdl:message name="RenovarPesquisaMotoristaSoapOut">
+    <wsdl:part name="parameters" element="tns:RenovarPesquisaMotoristaResponse" />
+  </wsdl:message>
+  <wsdl:message name="RenovarPesquisaMotoristaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarVeiculoSoapIn">
+    <wsdl:part name="parameters" element="tns:CadastrarVeiculo" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarVeiculoSoapOut">
+    <wsdl:part name="parameters" element="tns:CadastrarVeiculoResponse" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarVeiculoCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarVeiculoV2SoapIn">
+    <wsdl:part name="parameters" element="tns:CadastrarVeiculoV2" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarVeiculoV2SoapOut">
+    <wsdl:part name="parameters" element="tns:CadastrarVeiculoV2Response" />
+  </wsdl:message>
+  <wsdl:message name="CadastrarVeiculoV2Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoSoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculo" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoSoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculoResponse" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculoV2" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculoV2Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculov4" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculov4Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaSoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarMotorista" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaSoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaResponse" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV2" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV2Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV3" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV3Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV4" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV4Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV5" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarMotoristaV5Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculoV5" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarVeiculoV5Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoHttpGetIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoHttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2HttpGetIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4HttpGetIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaHttpGetIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaHttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2HttpGetIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="centroCusto" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3HttpGetIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4HttpGetIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5HttpGetIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsultaV5" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5HttpGetIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5HttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoConsultaV5" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoHttpPostIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoHttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2HttpPostIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV2HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4HttpPostIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculov4HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaHttpPostIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaHttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2HttpPostIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="centroCusto" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV2HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3HttpPostIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV3HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4HttpPostIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV4HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsulta" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5HttpPostIn">
+    <wsdl:part name="cpf" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarMotoristaV5HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsultaV5" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5HttpPostIn">
+    <wsdl:part name="placa" type="s:string" />
+    <wsdl:part name="cnpjEmpresaFaturamento" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarVeiculoV5HttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoConsultaV5" />
+  </wsdl:message>
+  <wsdl:portType name="ServiceSoap">
+    <wsdl:operation name="CadastrarMotorista">
+      <wsdl:input message="tns:CadastrarMotoristaSoapIn" />
+      <wsdl:output message="tns:CadastrarMotoristaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarMotoristaV2">
+      <wsdl:input message="tns:CadastrarMotoristaV2SoapIn" />
+      <wsdl:output message="tns:CadastrarMotoristaV2SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="RenovarPesquisaMotorista">
+      <wsdl:input message="tns:RenovarPesquisaMotoristaSoapIn" />
+      <wsdl:output message="tns:RenovarPesquisaMotoristaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarVeiculo">
+      <wsdl:input message="tns:CadastrarVeiculoSoapIn" />
+      <wsdl:output message="tns:CadastrarVeiculoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarVeiculoV2">
+      <wsdl:input message="tns:CadastrarVeiculoV2SoapIn" />
+      <wsdl:output message="tns:CadastrarVeiculoV2SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculo">
+      <wsdl:input message="tns:ConsultarVeiculoSoapIn" />
+      <wsdl:output message="tns:ConsultarVeiculoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <wsdl:input message="tns:ConsultarVeiculoV2SoapIn" />
+      <wsdl:output message="tns:ConsultarVeiculoV2SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <wsdl:input message="tns:ConsultarVeiculov4SoapIn" />
+      <wsdl:output message="tns:ConsultarVeiculov4SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <wsdl:input message="tns:ConsultarMotoristaSoapIn" />
+      <wsdl:output message="tns:ConsultarMotoristaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <wsdl:input message="tns:ConsultarMotoristaV2SoapIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV2SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <wsdl:input message="tns:ConsultarMotoristaV3SoapIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV3SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <wsdl:input message="tns:ConsultarMotoristaV4SoapIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV4SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <wsdl:input message="tns:ConsultarMotoristaV5SoapIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV5SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <wsdl:input message="tns:ConsultarVeiculoV5SoapIn" />
+      <wsdl:output message="tns:ConsultarVeiculoV5SoapOut" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:portType name="ServiceHttpGet">
+    <wsdl:operation name="ConsultarVeiculo">
+      <wsdl:input message="tns:ConsultarVeiculoHttpGetIn" />
+      <wsdl:output message="tns:ConsultarVeiculoHttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <wsdl:input message="tns:ConsultarVeiculoV2HttpGetIn" />
+      <wsdl:output message="tns:ConsultarVeiculoV2HttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <wsdl:input message="tns:ConsultarVeiculov4HttpGetIn" />
+      <wsdl:output message="tns:ConsultarVeiculov4HttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <wsdl:input message="tns:ConsultarMotoristaHttpGetIn" />
+      <wsdl:output message="tns:ConsultarMotoristaHttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <wsdl:input message="tns:ConsultarMotoristaV2HttpGetIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV2HttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <wsdl:input message="tns:ConsultarMotoristaV3HttpGetIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV3HttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <wsdl:input message="tns:ConsultarMotoristaV4HttpGetIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV4HttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <wsdl:input message="tns:ConsultarMotoristaV5HttpGetIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV5HttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <wsdl:input message="tns:ConsultarVeiculoV5HttpGetIn" />
+      <wsdl:output message="tns:ConsultarVeiculoV5HttpGetOut" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:portType name="ServiceHttpPost">
+    <wsdl:operation name="ConsultarVeiculo">
+      <wsdl:input message="tns:ConsultarVeiculoHttpPostIn" />
+      <wsdl:output message="tns:ConsultarVeiculoHttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <wsdl:input message="tns:ConsultarVeiculoV2HttpPostIn" />
+      <wsdl:output message="tns:ConsultarVeiculoV2HttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <wsdl:input message="tns:ConsultarVeiculov4HttpPostIn" />
+      <wsdl:output message="tns:ConsultarVeiculov4HttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <wsdl:input message="tns:ConsultarMotoristaHttpPostIn" />
+      <wsdl:output message="tns:ConsultarMotoristaHttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <wsdl:input message="tns:ConsultarMotoristaV2HttpPostIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV2HttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <wsdl:input message="tns:ConsultarMotoristaV3HttpPostIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV3HttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <wsdl:input message="tns:ConsultarMotoristaV4HttpPostIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV4HttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <wsdl:input message="tns:ConsultarMotoristaV5HttpPostIn" />
+      <wsdl:output message="tns:ConsultarMotoristaV5HttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <wsdl:input message="tns:ConsultarVeiculoV5HttpPostIn" />
+      <wsdl:output message="tns:ConsultarVeiculoV5HttpPostOut" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="ServiceSoap" type="tns:ServiceSoap">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" />
+    <wsdl:operation name="CadastrarMotorista">
+      <soap:operation soapAction="http://tempuri.org/CadastrarMotorista" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:CadastrarMotoristaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarMotoristaV2">
+      <soap:operation soapAction="http://tempuri.org/CadastrarMotoristaV2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:CadastrarMotoristaV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="RenovarPesquisaMotorista">
+      <soap:operation soapAction="http://tempuri.org/RenovarPesquisaMotorista" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:RenovarPesquisaMotoristaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarVeiculo">
+      <soap:operation soapAction="http://tempuri.org/CadastrarVeiculo" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:CadastrarVeiculoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarVeiculoV2">
+      <soap:operation soapAction="http://tempuri.org/CadastrarVeiculoV2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:CadastrarVeiculoV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculo">
+      <soap:operation soapAction="http://tempuri.org/ConsultarVeiculo" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarVeiculoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <soap:operation soapAction="http://tempuri.org/ConsultarVeiculoV2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarVeiculoV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <soap:operation soapAction="http://tempuri.org/ConsultarVeiculov4" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarVeiculov4Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <soap:operation soapAction="http://tempuri.org/ConsultarMotorista" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarMotoristaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <soap:operation soapAction="http://tempuri.org/ConsultarMotoristaV2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarMotoristaV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <soap:operation soapAction="http://tempuri.org/ConsultarMotoristaV3" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarMotoristaV3Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <soap:operation soapAction="http://tempuri.org/ConsultarMotoristaV4" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarMotoristaV4Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <soap:operation soapAction="http://tempuri.org/ConsultarMotoristaV5" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarMotoristaV5Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <soap:operation soapAction="http://tempuri.org/ConsultarVeiculoV5" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarVeiculoV5Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:binding name="ServiceSoap12" type="tns:ServiceSoap">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" />
+    <wsdl:operation name="CadastrarMotorista">
+      <soap12:operation soapAction="http://tempuri.org/CadastrarMotorista" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:CadastrarMotoristaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarMotoristaV2">
+      <soap12:operation soapAction="http://tempuri.org/CadastrarMotoristaV2" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:CadastrarMotoristaV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="RenovarPesquisaMotorista">
+      <soap12:operation soapAction="http://tempuri.org/RenovarPesquisaMotorista" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:RenovarPesquisaMotoristaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarVeiculo">
+      <soap12:operation soapAction="http://tempuri.org/CadastrarVeiculo" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:CadastrarVeiculoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CadastrarVeiculoV2">
+      <soap12:operation soapAction="http://tempuri.org/CadastrarVeiculoV2" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:CadastrarVeiculoV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculo">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarVeiculo" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarVeiculoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarVeiculoV2" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarVeiculoV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarVeiculov4" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarVeiculov4Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarMotorista" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarMotoristaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarMotoristaV2" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarMotoristaV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarMotoristaV3" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarMotoristaV3Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarMotoristaV4" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarMotoristaV4Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarMotoristaV5" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarMotoristaV5Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarVeiculoV5" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarVeiculoV5Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:binding name="ServiceHttpGet" type="tns:ServiceHttpGet">
+    <http:binding verb="GET" />
+    <wsdl:operation name="ConsultarVeiculo">
+      <http:operation location="/ConsultarVeiculo" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <http:operation location="/ConsultarVeiculoV2" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <http:operation location="/ConsultarVeiculov4" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <http:operation location="/ConsultarMotorista" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <http:operation location="/ConsultarMotoristaV2" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <http:operation location="/ConsultarMotoristaV3" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <http:operation location="/ConsultarMotoristaV4" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <http:operation location="/ConsultarMotoristaV5" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <http:operation location="/ConsultarVeiculoV5" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:binding name="ServiceHttpPost" type="tns:ServiceHttpPost">
+    <http:binding verb="POST" />
+    <wsdl:operation name="ConsultarVeiculo">
+      <http:operation location="/ConsultarVeiculo" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV2">
+      <http:operation location="/ConsultarVeiculoV2" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculov4">
+      <http:operation location="/ConsultarVeiculov4" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotorista">
+      <http:operation location="/ConsultarMotorista" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV2">
+      <http:operation location="/ConsultarMotoristaV2" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV3">
+      <http:operation location="/ConsultarMotoristaV3" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV4">
+      <http:operation location="/ConsultarMotoristaV4" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarMotoristaV5">
+      <http:operation location="/ConsultarMotoristaV5" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarVeiculoV5">
+      <http:operation location="/ConsultarVeiculoV5" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="Service">
+    <wsdl:port name="ServiceSoap" binding="tns:ServiceSoap">
+      <soap:address location="https://analisedeperfil.brasilrisk.com.br/service.asmx" />
+    </wsdl:port>
+    <wsdl:port name="ServiceSoap12" binding="tns:ServiceSoap12">
+      <soap12:address location="https://analisedeperfil.brasilrisk.com.br/service.asmx" />
+    </wsdl:port>
+    <wsdl:port name="ServiceHttpGet" binding="tns:ServiceHttpGet">
+      <http:address location="https://analisedeperfil.brasilrisk.com.br/service.asmx" />
+    </wsdl:port>
+    <wsdl:port name="ServiceHttpPost" binding="tns:ServiceHttpPost">
+      <http:address location="https://analisedeperfil.brasilrisk.com.br/service.asmx" />
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

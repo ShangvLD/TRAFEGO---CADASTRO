@@ -1,0 +1,61 @@
+/* ============================================================================
+   Pesquisa GR (antes "Pesquisa motorista"): o pouco que a tela real precisa além do v2.css (que já
+   tem as peças pb-* do protótipo). Tudo escopado em .av.
+   ========================================================================== */
+
+/* O contêiner da página: o .av herda o fundo da página do sistema. */
+.av#av-pagina { background: transparent; display: flex; flex-direction: column; gap: 16px; }
+
+/* Lista de trabalho larga: a tabela "Todas" tem 11 colunas. */
+.page-container--larga { max-width: min(1760px, 94vw); }
+
+/* As etiquetas [9.1] do protótipo servem para citar trecho na conversa. */
+.av .etq { display: none !important; }
+
+/* A tabela "Todas" tem 11 colunas: no sistema real o texto sai maior que no
+   protótipo (a raiz aqui é 16px; lá, 14px), e ela passava da largura com
+   rolagem de lado. Um pouco mais compacta, cabe como no protótipo. */
+.av .pb-grade--todas { font-size: .9rem; }
+.av .pb-grade--todas td { padding: 10px 10px; }
+.av .pb-grade--todas .pb-fixa { min-width: 170px; }
+
+/* Linha clicável (abre o detalhe). */
+.av .pb-grade tbody tr { cursor: pointer; }
+
+/* Faixas de largura (public/v2/faixa.js mede o #av-pagina). */
+.av[data-largura="3"] .grade-kpis, .av[data-largura="2"] .grade-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.av[data-largura="1"] .grade-kpis { grid-template-columns: minmax(0, 1fr); }
+
+
+/* Proprietário (do Forms): texto livre, às vezes longo (razão social com CNPJ).
+   Quebra em até duas linhas em vez de alargar a tabela. */
+.av .pb-grade .pb-prop { min-width: 150px; max-width: 240px; white-space: normal; line-height: 1.3;
+  font-size: .86rem; color: var(--c-text2); overflow-wrap: break-word; }
+.av .pb-grade--todas .pb-prop { min-width: 120px; max-width: 160px; font-size: .82rem; }
+
+/* Etiquetas dos filtros ativos, logo abaixo do título. */
+.av .pcab .pcab__chips { margin-top: 10px; }
+
+/* A janela de detalhe usa as medidas comuns de public/v2/detalhe.css. */
+
+/* Abas Motoristas / Cavalos / Carretas, logo abaixo do título. */
+.av .pcab .pb-alvos { margin-top: 12px; }
+
+/* Placa: letras e números com a mesma largura, fácil de conferir. */
+.av .pb-placa { font-variant-numeric: tabular-nums; letter-spacing: .04em; font-weight: 700; }
+
+/* Janela de detalhe: títulos de seção, ficha do veículo e nota de rodapé. */
+.av .pb-det-tit, .modal .pb-det-tit { font-size: .95rem; font-weight: 700; margin: 18px 0 8px; color: var(--c-text); }
+.pb-ficha { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.pb-ficha dt { font-size: .8rem; color: var(--c-muted); }
+.pb-ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.pb-det-nota { font-size: .82rem; margin-top: 6px; }
+@media (max-width: 640px) { .pb-ficha { grid-template-columns: minmax(0, 1fr); } }
+
+/* Origem do motorista (Forms, Datapar, os dois ou só o cadastro do portal). */
+.av .pb-origem { font-weight: 600; color: var(--c-text2); white-space: nowrap; }
+.av .pb-origem--forms_datapar { color: var(--c-primary-strong); }
+.pb-ficha .sub { display: block; font-weight: 400; font-size: .8rem; color: var(--c-muted); margin-top: 2px; }
+
+/* "Mostrar mais": a lista desenha em páginas (passa de 7 mil motoristas com o Datapar). */
+.av .pb-mais { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px; border-top: 1px solid var(--c-border); }

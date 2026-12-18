@@ -28,15 +28,17 @@ function negar(req, res, { status, erro, destino }) {
 function paginaInicialPorPapel(papel) {
   // Quem acompanha algum painel cai no painel; quem só preenche cai no
   // formulário. Assim cada perfil entra já onde trabalha.
+  // Desde 18/12/2026 a entrada é o Painel único (/painel/geral), que junta os
+  // painéis liberados e filtra por formulário.
   const paineis = papeis.paineisDoPapel(papel);
-  if (paineis.length) return rotaPainel(paineis[0]);
+  if (paineis.length) return '/painel/geral';
 
   const formularios = papeis.formulariosDoPapel(papel);
   if (formularios.length) return rotaFormulario(formularios[0]);
 
   // Papel sem nada liberado: manda para a página de acompanhamento, que só
   // lista as próprias solicitações (não deixa o usuário num beco sem saída).
-  return '/minhas-solicitacoes';
+  return '/acompanhamento';
 }
 
 /**

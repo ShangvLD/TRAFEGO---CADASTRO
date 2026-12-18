@@ -1,0 +1,1972 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions xmlns:s="http://www.w3.org/2001/XMLSchema" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:http="http://schemas.xmlsoap.org/wsdl/http/" xmlns:mime="http://schemas.xmlsoap.org/wsdl/mime/" xmlns:tns="http://tempuri.org" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tm="http://microsoft.com/wsdl/mime/textMatching/" xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/" targetNamespace="http://tempuri.org" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">
+  <wsdl:types>
+    <s:schema elementFormDefault="qualified" targetNamespace="http://tempuri.org">
+      <s:element name="SolicitarMonitoramento">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="monitoramento" type="tns:RequisicaoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoMonitoramento">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjTransportadora" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoGris" nillable="true" type="tns:Gris" />
+          <s:element minOccurs="0" maxOccurs="1" name="CentroDeCusto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Produto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaVeiculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodigoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeOrigem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodCheckPointOrigem" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="EnderecoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CepOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EstadoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PontoCrossDocking" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="FaixaTemperatura" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destinos" type="tns:ArrayOfDestino" />
+          <s:element minOccurs="0" maxOccurs="1" name="Coletas" type="tns:ArrayOfColeta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Rota" type="tns:Rota" />
+          <s:element minOccurs="0" maxOccurs="1" name="ListaNotasFiscais" type="tns:ListaNotasFiscais" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicio" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoTermino" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicioCarregamento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Itinerario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Contingencias" type="tns:ArrayOfContigencia" />
+          <s:element minOccurs="0" maxOccurs="1" name="Escoltas" type="tns:ArrayOfEscolta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacoes" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DistanciaTotalPrevista" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="PrevisaoHorasViagem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PedidoLogistico" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="TipoFrete" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="QuantidadeVolumes" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="VolumeTotalCarga" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CargaAgendada" type="s:boolean" />
+          <s:element minOccurs="1" maxOccurs="1" name="EntregaRealizada" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="FiscalRota" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cadeados" type="tns:ArrayOfCadeado" />
+        </s:sequence>
+      </s:complexType>
+      <s:simpleType name="Gris">
+        <s:restriction base="s:string">
+          <s:enumeration value="Rastreado" />
+          <s:enumeration value="Telemonitorado" />
+          <s:enumeration value="RastreadoComEscolta" />
+          <s:enumeration value="Liberado" />
+        </s:restriction>
+      </s:simpleType>
+      <s:complexType name="ArrayOfDestino">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="Destino" nillable="true" type="tns:Destino" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="Destino">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Peso" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="Moeda" nillable="true" type="tns:Moeda" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" nillable="true" type="s:decimal" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento3" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodEmpresaNF" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="SerieNF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Conhecimento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Manifesto" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacao" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Ordem" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Distancia" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="TempoDePercurso" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEP" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="UF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cidade" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Logradouro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Endereco" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Numero" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Bairro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodigoDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNPJ" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeChegada" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeSaida" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="NRCarregamento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodTipoLocalEntrega" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodStatusControleTMS" type="s:int" />
+        </s:sequence>
+      </s:complexType>
+      <s:simpleType name="Moeda">
+        <s:restriction base="s:string">
+          <s:enumeration value="Dolar" />
+          <s:enumeration value="Euro" />
+          <s:enumeration value="PesoArgentino" />
+          <s:enumeration value="Iene" />
+        </s:restriction>
+      </s:simpleType>
+      <s:complexType name="ArrayOfColeta">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="Coleta" nillable="true" type="tns:Coleta" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="Coleta">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="OrdemDeColeta" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Manifesto" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataDeSolicitacao" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="UFDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CepDestinario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EnderecoDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNPJ" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPF" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeChegada" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeSaida" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="DistanciaDoPercurso" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="DestinoId" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDestino" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="Rota">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="RotaId" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Descricao" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="TotalMinutos" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="TotalQuilometros" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="ItensRota" type="tns:ArrayOfItemRota" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfItemRota">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="ItemRota" nillable="true" type="tns:ItemRota" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ItemRota">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="ItemRotaId" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Sequencia" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Quilometragem" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="TempoDePercurso" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="Sigla" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ListaNotasFiscais">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="DepositoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="DepositoDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Notas" type="tns:ArrayOfDadosNF" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfDadosNF">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="DadosNF" nillable="true" type="tns:DadosNF" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="DadosNF">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Numero" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Serie" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfContigencia">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="Contigencia" nillable="true" type="tns:Contigencia" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="Contigencia">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="EmpresaIsca" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="IdIsca" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfEscolta">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="Escolta" nillable="true" type="tns:Escolta" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="Escolta">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="EmpresaSeguranca" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Viatura" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Celular" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Nextel" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Vigilante1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Vigilante2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Vigilante3" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Tecnologia" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="RastreadorNumero" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="OrdemServico" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfCadeado">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="Cadeado" nillable="true" type="tns:Cadeado" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="Cadeado">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="EmpresaSeguranca" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NrCadeado" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="SolicitarMonitoramentoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="SolicitarMonitoramentoResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RetornoMonitoramento">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="Erro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="StatusServico" type="s:boolean" />
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PreColeta" type="s:boolean" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="Credenciais" type="tns:Credenciais" />
+      <s:complexType name="Credenciais">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="Usuario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Senha" type="s:string" />
+        </s:sequence>
+        <s:anyAttribute />
+      </s:complexType>
+      <s:element name="SolicitarMonitoramentoV2">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="monitoramentoV2" type="tns:RequisicaoMonitoramentoV2" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoMonitoramentoV2">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="CnpjCliente" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CnpjTransportadora" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CentroDeCusto" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Produto" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CpfMotorista" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante2" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PlacaVeiculo" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EnderecoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CepOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjOrigem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CidadeOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="EstadoOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="LocalOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="DestinosV2" type="tns:ArrayOfDestinoV2" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicio" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoTermino" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacoes" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="FiscalRota" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cadeados" type="tns:ArrayOfCadeado" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfDestinoV2">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="DestinoV2" nillable="true" type="tns:DestinoV2" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="DestinoV2">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Peso" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" nillable="true" type="s:decimal" />
+          <s:element minOccurs="1" maxOccurs="1" name="Documento1" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="SerieNF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEP" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="UF" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Cidade" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="LocalDestino" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Endereco" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Numero" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Bairro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNPJ" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="SolicitarMonitoramentoV2Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="SolicitarMonitoramentoV2Result" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="SolicitarMonitoramentoV4">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="monitoramentoV4" type="tns:RequisicaoMonitoramentoV4" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoMonitoramentoV4">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjTransportadora" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoGris" nillable="true" type="tns:Gris" />
+          <s:element minOccurs="0" maxOccurs="1" name="CentroDeCusto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Produto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaVeiculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodigoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeOrigem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodCheckPointOrigem" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="EnderecoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CepOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EstadoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PontoCrossDocking" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destinos" type="tns:ArrayOfDestinoV4" />
+          <s:element minOccurs="0" maxOccurs="1" name="Coletas" type="tns:ArrayOfColeta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Rota" type="tns:Rota" />
+          <s:element minOccurs="0" maxOccurs="1" name="ListaNotasFiscais" type="tns:ListaNotasFiscais" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicio" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoTermino" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicioCarregamento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Itinerario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Contingencias" type="tns:ArrayOfContigencia" />
+          <s:element minOccurs="0" maxOccurs="1" name="Escoltas" type="tns:ArrayOfEscolta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacoes" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DistanciaTotalPrevista" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="PrevisaoHorasViagem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PedidoLogistico" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="TipoFrete" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="QuantidadeVolumes" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="VolumeTotalCarga" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="FiscalRota" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cadeados" type="tns:ArrayOfCadeado" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfDestinoV4">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="DestinoV4" nillable="true" type="tns:DestinoV4" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="DestinoV4">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Peso" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="Moeda" nillable="true" type="tns:Moeda" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" nillable="true" type="s:decimal" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento3" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodEmpresaNF" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="SerieNF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Conhecimento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Manifesto" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacao" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Ordem" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Distancia" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="TempoDePercurso" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEP" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="UF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cidade" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Logradouro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Endereco" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Numero" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Bairro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodigoDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNPJ" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeChegada" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeSaida" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="NRCarregamento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodTipoLocalEntrega" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodStatusControleTMS" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="ProdutoDestino" nillable="true" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="SolicitarMonitoramentoV4Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="SolicitarMonitoramentoV4Result" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="SolicitarMonitoramentoV5">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="monitoramentoV5" type="tns:RequisicaoMonitoramentoV5" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoMonitoramentoV5">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjTransportadora" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoGris" nillable="true" type="tns:Gris" />
+          <s:element minOccurs="0" maxOccurs="1" name="CentroDeCusto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Produto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFajudante2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaVeiculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodigoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeOrigem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodCheckPointOrigem" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="EnderecoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CepOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="EstadoOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PontoCrossDocking" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destinos" type="tns:ArrayOfDestinoV5" />
+          <s:element minOccurs="0" maxOccurs="1" name="Coletas" type="tns:ArrayOfColeta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Rota" type="tns:Rota" />
+          <s:element minOccurs="0" maxOccurs="1" name="ListaNotasFiscais" type="tns:ListaNotasFiscais" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicio" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoTermino" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicioCarregamento" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Itinerario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Contingencias" type="tns:ArrayOfContigencia" />
+          <s:element minOccurs="0" maxOccurs="1" name="Escoltas" type="tns:ArrayOfEscolta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacoes" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="DistanciaTotalPrevista" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="PrevisaoHorasViagem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PedidoLogistico" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="TipoFrete" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="QuantidadeVolumes" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="VolumeTotalCarga" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="FiscalRota" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cadeados" type="tns:ArrayOfCadeado" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfDestinoV5">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="DestinoV5" nillable="true" type="tns:DestinoV5" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="DestinoV5">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Peso" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="Moeda" nillable="true" type="tns:Moeda" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" nillable="true" type="s:decimal" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento3" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodEmpresaNF" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="SerieNF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Conhecimento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Manifesto" nillable="true" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Observacao" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Ordem" nillable="true" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Distancia" nillable="true" type="s:double" />
+          <s:element minOccurs="1" maxOccurs="1" name="TempoDePercurso" nillable="true" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEP" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="UF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cidade" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Logradouro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Endereco" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Numero" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Bairro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodigoDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNPJ" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeChegada" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDataDeSaida" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="NRCarregamento" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodTipoLocalEntrega" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodStatusControleTMS" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="ProdutoDestino" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ProdutoDestinoValidator" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="SolicitarMonitoramentoV5Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="SolicitarMonitoramentoV5Result" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="VerificarAprovacaoDeViagem">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="requisicaoVerificarAprovacaoDeViagem" type="tns:RequisicaoVerificarAprovacaoDeViagem" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoVerificarAprovacaoDeViagem">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="VerificarAprovacaoDeViagemResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="VerificarAprovacaoDeViagemResult" type="tns:RetornoVerificaAprovacaoViagem" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RetornoVerificaAprovacaoViagem">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Status" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="CancelarMonitoramento">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="monitoramentoId" type="s:int" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="CancelarMonitoramentoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="CancelarMonitoramentoResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="FinalizarMonitoramento">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="IdMonitoramento" type="s:int" />
+            <s:element minOccurs="1" maxOccurs="1" name="DataFinalizacaoViagem" type="s:dateTime" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="FinalizarMonitoramentoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="FinalizarMonitoramentoResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarMonitoramento">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarMonitoramento">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="TipoAcao" type="tns:AcoesMonitoramento" />
+          <s:element minOccurs="1" maxOccurs="1" name="Data" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="UsuarioSolicitante" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CPFMotorista" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaVeiculo" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destinos" type="tns:ArrayOfDestino" />
+        </s:sequence>
+      </s:complexType>
+      <s:simpleType name="AcoesMonitoramento">
+        <s:restriction base="s:string">
+          <s:enumeration value="Iniciar" />
+          <s:enumeration value="Alterar" />
+          <s:enumeration value="Encerrar" />
+          <s:enumeration value="Cancelar" />
+          <s:enumeration value="IniciarCarregamento" />
+          <s:enumeration value="FinalizarCarregamento" />
+        </s:restriction>
+      </s:simpleType>
+      <s:element name="AlterarMonitoramentoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarMonitoramentoResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="CriarRota">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:CriarRotaRequest" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="CriarRotaRequest">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Polyline" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="NomeOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PaisOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="UFOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CidadeOrigem" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEPOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LogradouroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LatitudeOrigem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LongitudeOrigem" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="NomeDestino" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PaisDestino" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="UFDestino" nillable="true" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CidadeDestino" nillable="true" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEPDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="BairroDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LogradouroDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LatitudeDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LongitudeDestino" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="NomeRota" nillable="true" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="CriarRotaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="CriarRotaResult" type="tns:CriarRotaResponse" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="CriarRotaResponse">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Sucesso" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Errors" type="tns:ArrayOfString" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeRota" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodRota" type="s:int" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfString">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="string" nillable="true" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarRota">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:ConsultarRotaRequest" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="ConsultarRotaRequest">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CodRota" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarRotaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarRotaResult" type="tns:ConsultarRotaResponse" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="ConsultarRotaResponse">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Sucesso" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="Mensagem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Errors" type="tns:ArrayOfString" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeRota" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="CodRota" type="s:int" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarRotaV2">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="RequisicaoRotasDisponiveis" nillable="true" type="tns:RequisicaoRotasDisponiveisRequest" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoRotasDisponiveisRequest">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroSolicitacao" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjTransportadora" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Origem" type="tns:OrigemRequest" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destino" type="tns:DestinoRequest" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="OrigemRequest">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="UF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cidade" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Numero" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="DestinoRequest">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="UF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cidade" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Numero" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarRotaV2Response">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="RetornoRotaResponse" nillable="true" type="tns:RetornoRotaResponse" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RetornoRotaResponse">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="Sucesso" type="s:boolean" />
+          <s:element minOccurs="0" maxOccurs="1" name="Errors" type="tns:ArrayOfString" />
+          <s:element minOccurs="0" maxOccurs="1" name="RotaResponse" type="tns:ArrayOfRotaResponse" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="ArrayOfRotaResponse">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="unbounded" name="RotaResponse" nillable="true" type="tns:RotaResponse" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="RotaResponse">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="NumeroSolicitacao" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ID" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Descricao" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="GetRotograma">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="1" maxOccurs="1" name="Viagem" type="s:long" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="GetRotogramaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="GetRotogramaResult" type="tns:GetRotogramaResult" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="GetRotogramaResult">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="codigo" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="descricao" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ValidationSoapHeader" type="tns:ValidationSoapHeader" />
+      <s:complexType name="ValidationSoapHeader">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="userCod" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="userPwd" type="s:string" />
+        </s:sequence>
+        <s:anyAttribute />
+      </s:complexType>
+      <s:element name="AdicionarEntrega">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="entrega" type="tns:RequisicaoEntrega" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoEntrega">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Conhecimento" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Manifesto" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="Moeda" nillable="true" type="tns:Moeda" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" type="s:decimal" />
+          <s:element minOccurs="1" maxOccurs="1" name="Peso" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="UF" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Cidade" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Endereco" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Bairro" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CEP" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Local" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Latitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Longitude" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Ordem" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento1" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Distancia" type="s:double" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDestino" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="NomeCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CNPJ" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoInicio" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoTermino" nillable="true" type="s:dateTime" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AdicionarEntregaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AdicionarEntregaResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AdicionarColeta">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="coleta" type="tns:RequisicaoColeta" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoColeta">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjCliente" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CnpjTransportadora" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="OrdemDeColeta" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Manifesto" type="s:int" />
+          <s:element minOccurs="1" maxOccurs="1" name="DataDeSolicitacao" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="CidadeDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="UFDestinatario" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="LocalDestino" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDeChegada" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="1" maxOccurs="1" name="PrevisaoDeSaida" nillable="true" type="s:dateTime" />
+          <s:element minOccurs="0" maxOccurs="1" name="ControleCliente" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Distancia" type="s:double" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AdicionarColetaResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AdicionarColetaResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="ConsultarEmpresaLimite">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="empresaLimite" type="tns:RequisicaoEmpresaLimite" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoEmpresaLimite">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="Produto" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" type="s:decimal" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="ConsultarEmpresaLimiteResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="ConsultarEmpresaLimiteResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarProdutoValor">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarProdutoValorMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarProdutoValorMonitoramento">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="Produto" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Destino" type="tns:DestinoAlterarProdutoValorMonitoramento" />
+          <s:element minOccurs="0" maxOccurs="1" name="Escoltas" type="tns:ArrayOfEscolta" />
+          <s:element minOccurs="0" maxOccurs="1" name="Contingencias" type="tns:ArrayOfContigencia" />
+        </s:sequence>
+      </s:complexType>
+      <s:complexType name="DestinoAlterarProdutoValorMonitoramento">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="Documento1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento2" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Documento3" type="s:string" />
+          <s:element minOccurs="1" maxOccurs="1" name="Valor" nillable="true" type="s:decimal" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AlterarProdutoValorResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarProdutoValorResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarMotoristaViagem">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarMotoristaViagem" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarMotoristaViagem">
+        <s:sequence>
+          <s:element minOccurs="1" maxOccurs="1" name="MonitoramentoId" type="s:int" />
+          <s:element minOccurs="0" maxOccurs="1" name="CpfMotorista" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AlterarMotoristaViagemResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarMotoristaViagemResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarCarretaViagem">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarCarretaViagem" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarCarretaViagem">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="MonitoramentoId" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta1" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PlacaCarreta2" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AlterarCarretaViagemResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarCarretaViagemResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarCavaloViagem">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarCavaloViagem" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarCavaloViagem">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="MonitoramentoId" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="Placa" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AlterarCavaloViagemResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarCavaloViagemResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarPrevisaoFim">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarPrevisaoFim" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarPrevisaoFim">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="MonitoramentoId" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PrevisaoTermino" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AlterarPrevisaoFimResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarPrevisaoFimResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="Documentacao">
+        <s:complexType />
+      </s:element>
+      <s:element name="DocumentacaoResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="DocumentacaoResult" type="s:string" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="AlterarPrevisaoInicio">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="dados" type="tns:RequisicaoAlterarPrevisaoInicio" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:complexType name="RequisicaoAlterarPrevisaoInicio">
+        <s:sequence>
+          <s:element minOccurs="0" maxOccurs="1" name="MonitoramentoId" type="s:string" />
+          <s:element minOccurs="0" maxOccurs="1" name="PrevisaoInicio" type="s:string" />
+        </s:sequence>
+      </s:complexType>
+      <s:element name="AlterarPrevisaoInicioResponse">
+        <s:complexType>
+          <s:sequence>
+            <s:element minOccurs="0" maxOccurs="1" name="AlterarPrevisaoInicioResult" type="tns:RetornoMonitoramento" />
+          </s:sequence>
+        </s:complexType>
+      </s:element>
+      <s:element name="RetornoMonitoramento" nillable="true" type="tns:RetornoMonitoramento" />
+      <s:element name="GetRotogramaResult" nillable="true" type="tns:GetRotogramaResult" />
+      <s:element name="string" nillable="true" type="s:string" />
+    </s:schema>
+  </wsdl:types>
+  <wsdl:message name="SolicitarMonitoramentoSoapIn">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoSoapOut">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoResponse" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV2SoapIn">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoV2" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV2SoapOut">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoV2Response" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV2Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV4SoapIn">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoV4" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV4SoapOut">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoV4Response" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV4Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV5SoapIn">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoV5" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV5SoapOut">
+    <wsdl:part name="parameters" element="tns:SolicitarMonitoramentoV5Response" />
+  </wsdl:message>
+  <wsdl:message name="SolicitarMonitoramentoV5Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="VerificarAprovacaoDeViagemSoapIn">
+    <wsdl:part name="parameters" element="tns:VerificarAprovacaoDeViagem" />
+  </wsdl:message>
+  <wsdl:message name="VerificarAprovacaoDeViagemSoapOut">
+    <wsdl:part name="parameters" element="tns:VerificarAprovacaoDeViagemResponse" />
+  </wsdl:message>
+  <wsdl:message name="VerificarAprovacaoDeViagemCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoSoapIn">
+    <wsdl:part name="parameters" element="tns:CancelarMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoSoapOut">
+    <wsdl:part name="parameters" element="tns:CancelarMonitoramentoResponse" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoSoapIn">
+    <wsdl:part name="parameters" element="tns:FinalizarMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoSoapOut">
+    <wsdl:part name="parameters" element="tns:FinalizarMonitoramentoResponse" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AlterarMonitoramentoSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="AlterarMonitoramentoSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarMonitoramentoResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarMonitoramentoCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="CriarRotaSoapIn">
+    <wsdl:part name="parameters" element="tns:CriarRota" />
+  </wsdl:message>
+  <wsdl:message name="CriarRotaSoapOut">
+    <wsdl:part name="parameters" element="tns:CriarRotaResponse" />
+  </wsdl:message>
+  <wsdl:message name="CriarRotaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarRotaSoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarRota" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarRotaSoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarRotaResponse" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarRotaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarRotaV2SoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarRotaV2" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarRotaV2SoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarRotaV2Response" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarRotaV2Credenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaSoapIn">
+    <wsdl:part name="parameters" element="tns:GetRotograma" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaSoapOut">
+    <wsdl:part name="parameters" element="tns:GetRotogramaResponse" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaValidationSoapHeader">
+    <wsdl:part name="ValidationSoapHeader" element="tns:ValidationSoapHeader" />
+  </wsdl:message>
+  <wsdl:message name="AdicionarEntregaSoapIn">
+    <wsdl:part name="parameters" element="tns:AdicionarEntrega" />
+  </wsdl:message>
+  <wsdl:message name="AdicionarEntregaSoapOut">
+    <wsdl:part name="parameters" element="tns:AdicionarEntregaResponse" />
+  </wsdl:message>
+  <wsdl:message name="AdicionarEntregaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AdicionarColetaSoapIn">
+    <wsdl:part name="parameters" element="tns:AdicionarColeta" />
+  </wsdl:message>
+  <wsdl:message name="AdicionarColetaSoapOut">
+    <wsdl:part name="parameters" element="tns:AdicionarColetaResponse" />
+  </wsdl:message>
+  <wsdl:message name="AdicionarColetaCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarEmpresaLimiteSoapIn">
+    <wsdl:part name="parameters" element="tns:ConsultarEmpresaLimite" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarEmpresaLimiteSoapOut">
+    <wsdl:part name="parameters" element="tns:ConsultarEmpresaLimiteResponse" />
+  </wsdl:message>
+  <wsdl:message name="ConsultarEmpresaLimiteCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AlterarProdutoValorSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarProdutoValor" />
+  </wsdl:message>
+  <wsdl:message name="AlterarProdutoValorSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarProdutoValorResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarProdutoValorCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AlterarMotoristaViagemSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarMotoristaViagem" />
+  </wsdl:message>
+  <wsdl:message name="AlterarMotoristaViagemSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarMotoristaViagemResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarMotoristaViagemCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AlterarCarretaViagemSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarCarretaViagem" />
+  </wsdl:message>
+  <wsdl:message name="AlterarCarretaViagemSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarCarretaViagemResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarCarretaViagemCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AlterarCavaloViagemSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarCavaloViagem" />
+  </wsdl:message>
+  <wsdl:message name="AlterarCavaloViagemSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarCavaloViagemResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarCavaloViagemCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="AlterarPrevisaoFimSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarPrevisaoFim" />
+  </wsdl:message>
+  <wsdl:message name="AlterarPrevisaoFimSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarPrevisaoFimResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarPrevisaoFimCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="DocumentacaoSoapIn">
+    <wsdl:part name="parameters" element="tns:Documentacao" />
+  </wsdl:message>
+  <wsdl:message name="DocumentacaoSoapOut">
+    <wsdl:part name="parameters" element="tns:DocumentacaoResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarPrevisaoInicioSoapIn">
+    <wsdl:part name="parameters" element="tns:AlterarPrevisaoInicio" />
+  </wsdl:message>
+  <wsdl:message name="AlterarPrevisaoInicioSoapOut">
+    <wsdl:part name="parameters" element="tns:AlterarPrevisaoInicioResponse" />
+  </wsdl:message>
+  <wsdl:message name="AlterarPrevisaoInicioCredenciais">
+    <wsdl:part name="Credenciais" element="tns:Credenciais" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoHttpGetIn">
+    <wsdl:part name="monitoramentoId" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoHttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoHttpGetIn">
+    <wsdl:part name="IdMonitoramento" type="s:string" />
+    <wsdl:part name="DataFinalizacaoViagem" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoHttpGetOut">
+    <wsdl:part name="Body" element="tns:RetornoMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaHttpGetIn">
+    <wsdl:part name="Viagem" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaHttpGetOut">
+    <wsdl:part name="Body" element="tns:GetRotogramaResult" />
+  </wsdl:message>
+  <wsdl:message name="DocumentacaoHttpGetIn" />
+  <wsdl:message name="DocumentacaoHttpGetOut">
+    <wsdl:part name="Body" element="tns:string" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoHttpPostIn">
+    <wsdl:part name="monitoramentoId" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="CancelarMonitoramentoHttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoHttpPostIn">
+    <wsdl:part name="IdMonitoramento" type="s:string" />
+    <wsdl:part name="DataFinalizacaoViagem" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="FinalizarMonitoramentoHttpPostOut">
+    <wsdl:part name="Body" element="tns:RetornoMonitoramento" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaHttpPostIn">
+    <wsdl:part name="Viagem" type="s:string" />
+  </wsdl:message>
+  <wsdl:message name="GetRotogramaHttpPostOut">
+    <wsdl:part name="Body" element="tns:GetRotogramaResult" />
+  </wsdl:message>
+  <wsdl:message name="DocumentacaoHttpPostIn" />
+  <wsdl:message name="DocumentacaoHttpPostOut">
+    <wsdl:part name="Body" element="tns:string" />
+  </wsdl:message>
+  <wsdl:portType name="ServiceSoap">
+    <wsdl:operation name="SolicitarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para inserir novas solicitações de monitoramento.</wsdl:documentation>
+      <wsdl:input message="tns:SolicitarMonitoramentoSoapIn" />
+      <wsdl:output message="tns:SolicitarMonitoramentoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV2">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para inserir novas solicitações de monitoramento V2.</wsdl:documentation>
+      <wsdl:input message="tns:SolicitarMonitoramentoV2SoapIn" />
+      <wsdl:output message="tns:SolicitarMonitoramentoV2SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV4">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para inserir novas solicitações de monitoramento V4 multiproduto.</wsdl:documentation>
+      <wsdl:input message="tns:SolicitarMonitoramentoV4SoapIn" />
+      <wsdl:output message="tns:SolicitarMonitoramentoV4SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV5">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para inserir novas solicitações de monitoramento V5 multiproduto.</wsdl:documentation>
+      <wsdl:input message="tns:SolicitarMonitoramentoV5SoapIn" />
+      <wsdl:output message="tns:SolicitarMonitoramentoV5SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="VerificarAprovacaoDeViagem">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para verificar sm multi produto</wsdl:documentation>
+      <wsdl:input message="tns:VerificarAprovacaoDeViagemSoapIn" />
+      <wsdl:output message="tns:VerificarAprovacaoDeViagemSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="CancelarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para excluir solicitações de monitoramento.</wsdl:documentation>
+      <wsdl:input message="tns:CancelarMonitoramentoSoapIn" />
+      <wsdl:output message="tns:CancelarMonitoramentoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para finalizar uma solicitação de monitoramento iniciada, informando a data/hora real de finalização. IdMonitoramento aceita o CodPedido ou a SM.</wsdl:documentation>
+      <wsdl:input message="tns:FinalizarMonitoramentoSoapIn" />
+      <wsdl:output message="tns:FinalizarMonitoramentoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar dados da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarMonitoramentoSoapIn" />
+      <wsdl:output message="tns:AlterarMonitoramentoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="CriarRota">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para criar rota.</wsdl:documentation>
+      <wsdl:input message="tns:CriarRotaSoapIn" />
+      <wsdl:output message="tns:CriarRotaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarRota">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para consultar rota.</wsdl:documentation>
+      <wsdl:input message="tns:ConsultarRotaSoapIn" />
+      <wsdl:output message="tns:ConsultarRotaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarRotaV2">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para consultar rota V2.</wsdl:documentation>
+      <wsdl:input message="tns:ConsultarRotaV2SoapIn" />
+      <wsdl:output message="tns:ConsultarRotaV2SoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para consultar rotograma.</wsdl:documentation>
+      <wsdl:input message="tns:GetRotogramaSoapIn" />
+      <wsdl:output message="tns:GetRotogramaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AdicionarEntrega">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para adicionar novas entregas a solicitação de monitoramento enquanto ela está aguardando inicio.</wsdl:documentation>
+      <wsdl:input message="tns:AdicionarEntregaSoapIn" />
+      <wsdl:output message="tns:AdicionarEntregaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AdicionarColeta">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para adicionar novas coletas a solicitação de monitoramento enquanto ela está aguardando inicio.</wsdl:documentation>
+      <wsdl:input message="tns:AdicionarColetaSoapIn" />
+      <wsdl:output message="tns:AdicionarColetaSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarEmpresaLimite">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para consultar empresa limite.</wsdl:documentation>
+      <wsdl:input message="tns:ConsultarEmpresaLimiteSoapIn" />
+      <wsdl:output message="tns:ConsultarEmpresaLimiteSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarProdutoValor">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar dados de valor do produto da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarProdutoValorSoapIn" />
+      <wsdl:output message="tns:AlterarProdutoValorSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarMotoristaViagem">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar motorista da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarMotoristaViagemSoapIn" />
+      <wsdl:output message="tns:AlterarMotoristaViagemSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarCarretaViagem">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar carreta da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarCarretaViagemSoapIn" />
+      <wsdl:output message="tns:AlterarCarretaViagemSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarCavaloViagem">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar cavalo da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarCavaloViagemSoapIn" />
+      <wsdl:output message="tns:AlterarCavaloViagemSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarPrevisaoFim">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar a previsão de fim da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarPrevisaoFimSoapIn" />
+      <wsdl:output message="tns:AlterarPrevisaoFimSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Abrir documentação</wsdl:documentation>
+      <wsdl:input message="tns:DocumentacaoSoapIn" />
+      <wsdl:output message="tns:DocumentacaoSoapOut" />
+    </wsdl:operation>
+    <wsdl:operation name="AlterarPrevisaoInicio">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para alterar a previsão de início da solicitação de monitoramento enquanto ela está aguardando início.</wsdl:documentation>
+      <wsdl:input message="tns:AlterarPrevisaoInicioSoapIn" />
+      <wsdl:output message="tns:AlterarPrevisaoInicioSoapOut" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:portType name="ServiceHttpGet">
+    <wsdl:operation name="CancelarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para excluir solicitações de monitoramento.</wsdl:documentation>
+      <wsdl:input message="tns:CancelarMonitoramentoHttpGetIn" />
+      <wsdl:output message="tns:CancelarMonitoramentoHttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para finalizar uma solicitação de monitoramento iniciada, informando a data/hora real de finalização. IdMonitoramento aceita o CodPedido ou a SM.</wsdl:documentation>
+      <wsdl:input message="tns:FinalizarMonitoramentoHttpGetIn" />
+      <wsdl:output message="tns:FinalizarMonitoramentoHttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para consultar rotograma.</wsdl:documentation>
+      <wsdl:input message="tns:GetRotogramaHttpGetIn" />
+      <wsdl:output message="tns:GetRotogramaHttpGetOut" />
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Abrir documentação</wsdl:documentation>
+      <wsdl:input message="tns:DocumentacaoHttpGetIn" />
+      <wsdl:output message="tns:DocumentacaoHttpGetOut" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:portType name="ServiceHttpPost">
+    <wsdl:operation name="CancelarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para excluir solicitações de monitoramento.</wsdl:documentation>
+      <wsdl:input message="tns:CancelarMonitoramentoHttpPostIn" />
+      <wsdl:output message="tns:CancelarMonitoramentoHttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para finalizar uma solicitação de monitoramento iniciada, informando a data/hora real de finalização. IdMonitoramento aceita o CodPedido ou a SM.</wsdl:documentation>
+      <wsdl:input message="tns:FinalizarMonitoramentoHttpPostIn" />
+      <wsdl:output message="tns:FinalizarMonitoramentoHttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Método para consultar rotograma.</wsdl:documentation>
+      <wsdl:input message="tns:GetRotogramaHttpPostIn" />
+      <wsdl:output message="tns:GetRotogramaHttpPostOut" />
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <wsdl:documentation xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">Abrir documentação</wsdl:documentation>
+      <wsdl:input message="tns:DocumentacaoHttpPostIn" />
+      <wsdl:output message="tns:DocumentacaoHttpPostOut" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="ServiceSoap" type="tns:ServiceSoap">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" />
+    <wsdl:operation name="SolicitarMonitoramento">
+      <soap:operation soapAction="http://tempuri.org/SolicitarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:SolicitarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV2">
+      <soap:operation soapAction="http://tempuri.org/SolicitarMonitoramentoV2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:SolicitarMonitoramentoV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV4">
+      <soap:operation soapAction="http://tempuri.org/SolicitarMonitoramentoV4" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:SolicitarMonitoramentoV4Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV5">
+      <soap:operation soapAction="http://tempuri.org/SolicitarMonitoramentoV5" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:SolicitarMonitoramentoV5Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="VerificarAprovacaoDeViagem">
+      <soap:operation soapAction="http://tempuri.org/VerificarAprovacaoDeViagem" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:VerificarAprovacaoDeViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CancelarMonitoramento">
+      <soap:operation soapAction="http://tempuri.org/CancelarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:CancelarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <soap:operation soapAction="http://tempuri.org/FinalizarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:FinalizarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarMonitoramento">
+      <soap:operation soapAction="http://tempuri.org/AlterarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CriarRota">
+      <soap:operation soapAction="http://tempuri.org/CriarRota" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:CriarRotaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarRota">
+      <soap:operation soapAction="http://tempuri.org/ConsultarRota" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarRotaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarRotaV2">
+      <soap:operation soapAction="http://tempuri.org/ConsultarRotaV2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarRotaV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <soap:operation soapAction="http://tempuri.org/GetRotograma" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:GetRotogramaValidationSoapHeader" part="ValidationSoapHeader" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AdicionarEntrega">
+      <soap:operation soapAction="http://tempuri.org/AdicionarEntrega" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AdicionarEntregaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AdicionarColeta">
+      <soap:operation soapAction="http://tempuri.org/AdicionarColeta" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AdicionarColetaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarEmpresaLimite">
+      <soap:operation soapAction="http://tempuri.org/ConsultarEmpresaLimite" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:ConsultarEmpresaLimiteCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarProdutoValor">
+      <soap:operation soapAction="http://tempuri.org/AlterarProdutoValor" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarProdutoValorCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarMotoristaViagem">
+      <soap:operation soapAction="http://tempuri.org/AlterarMotoristaViagem" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarMotoristaViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarCarretaViagem">
+      <soap:operation soapAction="http://tempuri.org/AlterarCarretaViagem" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarCarretaViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarCavaloViagem">
+      <soap:operation soapAction="http://tempuri.org/AlterarCavaloViagem" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarCavaloViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarPrevisaoFim">
+      <soap:operation soapAction="http://tempuri.org/AlterarPrevisaoFim" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarPrevisaoFimCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <soap:operation soapAction="http://tempuri.org/Documentacao" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarPrevisaoInicio">
+      <soap:operation soapAction="http://tempuri.org/AlterarPrevisaoInicio" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+        <soap:header message="tns:AlterarPrevisaoInicioCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:binding name="ServiceSoap12" type="tns:ServiceSoap">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" />
+    <wsdl:operation name="SolicitarMonitoramento">
+      <soap12:operation soapAction="http://tempuri.org/SolicitarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:SolicitarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV2">
+      <soap12:operation soapAction="http://tempuri.org/SolicitarMonitoramentoV2" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:SolicitarMonitoramentoV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV4">
+      <soap12:operation soapAction="http://tempuri.org/SolicitarMonitoramentoV4" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:SolicitarMonitoramentoV4Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="SolicitarMonitoramentoV5">
+      <soap12:operation soapAction="http://tempuri.org/SolicitarMonitoramentoV5" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:SolicitarMonitoramentoV5Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="VerificarAprovacaoDeViagem">
+      <soap12:operation soapAction="http://tempuri.org/VerificarAprovacaoDeViagem" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:VerificarAprovacaoDeViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CancelarMonitoramento">
+      <soap12:operation soapAction="http://tempuri.org/CancelarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:CancelarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <soap12:operation soapAction="http://tempuri.org/FinalizarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:FinalizarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarMonitoramento">
+      <soap12:operation soapAction="http://tempuri.org/AlterarMonitoramento" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarMonitoramentoCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="CriarRota">
+      <soap12:operation soapAction="http://tempuri.org/CriarRota" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:CriarRotaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarRota">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarRota" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarRotaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarRotaV2">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarRotaV2" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarRotaV2Credenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <soap12:operation soapAction="http://tempuri.org/GetRotograma" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:GetRotogramaValidationSoapHeader" part="ValidationSoapHeader" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AdicionarEntrega">
+      <soap12:operation soapAction="http://tempuri.org/AdicionarEntrega" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AdicionarEntregaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AdicionarColeta">
+      <soap12:operation soapAction="http://tempuri.org/AdicionarColeta" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AdicionarColetaCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ConsultarEmpresaLimite">
+      <soap12:operation soapAction="http://tempuri.org/ConsultarEmpresaLimite" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:ConsultarEmpresaLimiteCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarProdutoValor">
+      <soap12:operation soapAction="http://tempuri.org/AlterarProdutoValor" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarProdutoValorCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarMotoristaViagem">
+      <soap12:operation soapAction="http://tempuri.org/AlterarMotoristaViagem" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarMotoristaViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarCarretaViagem">
+      <soap12:operation soapAction="http://tempuri.org/AlterarCarretaViagem" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarCarretaViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarCavaloViagem">
+      <soap12:operation soapAction="http://tempuri.org/AlterarCavaloViagem" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarCavaloViagemCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarPrevisaoFim">
+      <soap12:operation soapAction="http://tempuri.org/AlterarPrevisaoFim" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarPrevisaoFimCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <soap12:operation soapAction="http://tempuri.org/Documentacao" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="AlterarPrevisaoInicio">
+      <soap12:operation soapAction="http://tempuri.org/AlterarPrevisaoInicio" style="document" />
+      <wsdl:input>
+        <soap12:body use="literal" />
+        <soap12:header message="tns:AlterarPrevisaoInicioCredenciais" part="Credenciais" use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:binding name="ServiceHttpGet" type="tns:ServiceHttpGet">
+    <http:binding verb="GET" />
+    <wsdl:operation name="CancelarMonitoramento">
+      <http:operation location="/CancelarMonitoramento" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <http:operation location="/FinalizarMonitoramento" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <http:operation location="/GetRotograma" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <http:operation location="/Documentacao" />
+      <wsdl:input>
+        <http:urlEncoded />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:binding name="ServiceHttpPost" type="tns:ServiceHttpPost">
+    <http:binding verb="POST" />
+    <wsdl:operation name="CancelarMonitoramento">
+      <http:operation location="/CancelarMonitoramento" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="FinalizarMonitoramento">
+      <http:operation location="/FinalizarMonitoramento" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetRotograma">
+      <http:operation location="/GetRotograma" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="Documentacao">
+      <http:operation location="/Documentacao" />
+      <wsdl:input>
+        <mime:content type="application/x-www-form-urlencoded" />
+      </wsdl:input>
+      <wsdl:output>
+        <mime:mimeXml part="Body" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="Service">
+    <wsdl:port name="ServiceSoap" binding="tns:ServiceSoap">
+      <soap:address location="https://homologacao.brasilrisk.com.br/monitoramento/service.asmx" />
+    </wsdl:port>
+    <wsdl:port name="ServiceSoap12" binding="tns:ServiceSoap12">
+      <soap12:address location="https://homologacao.brasilrisk.com.br/monitoramento/service.asmx" />
+    </wsdl:port>
+    <wsdl:port name="ServiceHttpGet" binding="tns:ServiceHttpGet">
+      <http:address location="https://homologacao.brasilrisk.com.br/monitoramento/service.asmx" />
+    </wsdl:port>
+    <wsdl:port name="ServiceHttpPost" binding="tns:ServiceHttpPost">
+      <http:address location="https://homologacao.brasilrisk.com.br/monitoramento/service.asmx" />
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

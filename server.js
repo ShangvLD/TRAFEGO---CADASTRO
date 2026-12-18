@@ -39,6 +39,7 @@ const limiteLogin = require('./src/limite-login');
 const fluxo = require('./src/fluxo');
 const testePratico = require('./src/teste-pratico');
 const blacklist = require('./src/blacklist');
+const { criarRotas: rotasPesquisaBrk } = require('./src/rotas-pesquisa-brk');
 const {
   exigirLogin,
   exigirAdmin,
@@ -435,23 +436,17 @@ app.get('/', (req, res) => {
 // entrada com regras diferentes só geravam divergência. O WEBHOOK do Forms
 // continua ativo mais abaixo — quem responde por fora do Portal ainda entra.
 
-// Acompanhamento das próprias solicitações, de todos os módulos liberados.
-app.get('/minhas-solicitacoes', exigirLogin, (req, res) => {
-  res.sendFile(path.join(VIEWS, 'minhas-solicitacoes.html'));
+// ACOMPANHAMENTO (18/12/2026): "Minhas solicitações" e "Relatórios" viraram
+// uma página só, com a escolha "Enviadas por mim" / "Todas". As rotas de DADOS
+// não mudaram (/api/minhas-solicitacoes e /api/relatorios, cada uma com a sua
+// checagem); a página só oferece a visão que as permissões já dão.
+app.get('/acompanhamento', exigirLogin, (req, res) => {
+  res.sendFile(path.join(VIEWS, 'acompanhamento.html'));
 });
 
-// Relatórios: leitura gerencial, separada do acompanhamento do dia a dia.
-// Restrita a quem enxerga algum painel — quem só preenche formulário vê
-// apenas as próprias solicitações, e um indicador sobre elas não diria nada.
-app.get('/relatorios', exigirLogin, (req, res) => {
-  if (!papeis.paineisDoPapel(req.session.usuario.papel).length) {
-    // Mesma conduta das outras páginas restritas: manda para a home do papel,
-    // em vez de uma tela de erro. Quem chegou aqui digitou a URL ou seguiu um
-    // link antigo — não é um caso a explicar, é um caminho a corrigir.
-    return res.redirect(paginaInicialPorPapel(req.session.usuario.papel));
-  }
-  res.sendFile(path.join(VIEWS, 'relatorios.html'));
-});
+// Endereços antigos: favoritos e links já compartilhados continuam abrindo.
+app.get('/minhas-solicitacoes', (req, res) => res.redirect('/acompanhamento?visao=minhas'));
+app.get('/relatorios', (req, res) => res.redirect('/acompanhamento?visao=todas'));
 
 // --------------------------------------------------------------------------
 // BLACKLIST JOMED
@@ -510,6 +505,27 @@ app.post(
   })
 );
 
+// --------------------------------------------------------------------------
+// ACOMPANHAMENTO DE PESQUISA (BrasilRisk)
+//
+// A lista lê só o cache; a consulta à BRK é pedida, uma por vez, e passa pelas
+// travas de src/pesquisa-brk.js. Sem BR_ATIVA=true nenhuma chamada sai. A regra
+// de acesso (quem analisa cadastro) está em src/rotas-pesquisa-brk.js.
+// --------------------------------------------------------------------------
+app.use('/api/pesquisa-brk', exigirLogin, rotasPesquisaBrk());
+
+// A tela: "Pesquisa motorista" (desenho do protótipo, pg-pesquisa-motorista.js).
+// Mesma regra de acesso da rota de dados acima: admin, ou quem acompanha algum
+// painel. Quem não pode é mandado para a própria página inicial, como na
+// Blacklist — e a rota de dados recusaria de qualquer forma.
+app.get('/pesquisa-motorista', exigirLogin, (req, res) => {
+  const u = req.session.usuario;
+  if (!papeis.ehAdmin(u.papel) && !papeis.paineisDoPapel(u.papel).length) {
+    return res.redirect(paginaInicialPorPapel(u.papel));
+  }
+  res.sendFile(path.join(VIEWS, 'pesquisa-motorista.html'));
+});
+
 /**
  * Dados do relatório: TODAS as solicitações dos módulos que a pessoa acompanha.
  *
@@ -517,6 +533,34 @@ app.post(
  * junto, com o módulo marcado em cada linha, porque o relatório é gerencial e
  * a pergunta é sobre o conjunto.
  */
+/**
+ * Situação das linhas de MÓDULO (agregado, candidato) nas listas que juntam
+ * vários formulários. O terceiro já sai do banco com a situação montada
+ * (src/solicitacoes.js); os módulos só a recebiam na rota do próprio painel.
+ * Sem ela, a linha chegava só com status "pendente" e ficava fora de todas as
+ * faixas do Acompanhamento (a barra somava menos que o total).
+ * Mesma regra do painel do módulo: fluxo.situacaoSimplesDe + quem assumiu.
+ * Linha que já tem situação não é tocada.
+ */
+async function comSituacaoDeModulo(slug, linhas) {
+  const modulo = acharModulo(slug);
+  const faltam = linhas.filter((s) => !s.situacao);
+  if (!modulo || !modulo.temRdo || !faltam.length) return linhas;
+  const porAtendimento = await atendimentos.resumoDeVarias(slug, faltam.map((s) => s.id));
+  return linhas.map((s) => {
+    if (s.situacao) return s;
+    const at = porAtendimento[s.id];
+    return {
+      ...s,
+      situacao: fluxo.situacaoSimplesDe({
+        rdoAprovado: s.rdo ? s.rdo.aprovado : null,
+        status: s.status,
+        assumido: !!(at && at.emAtendimento),
+      }),
+    };
+  });
+}
+
 app.get(
   '/api/relatorios',
   exigirLogin,
@@ -530,7 +574,7 @@ app.get(
         const dados = dadosDe(slug);
         const modulo = acharModulo(slug);
         if (!dados || !modulo) return [];
-        const linhas = await dados.listar();
+        const linhas = await comSituacaoDeModulo(slug, await dados.listar());
         return linhas.map((s) => ({ ...s, modulo: slug, moduloRotulo: modulo.rotuloCurto }));
       })
     );
@@ -613,6 +657,20 @@ app.get(
   })
 );
 
+// ---- Caixa de entrada geral ---------------------------------------------
+//
+// Uma fila só, com o que chegou por todos os formulários. A tela não lê o
+// banco: ela chama as MESMAS rotas de lista de cada módulo, uma por uma, e
+// cada uma continua com a checagem de painel que sempre teve. Por isso aqui
+// basta exigir login — um módulo que esta pessoa não pode ver responde 403
+// para a tela e simplesmente não entra na soma.
+//
+// Precisa vir ANTES do laço dos módulos: "geral" não é slug de módulo, mas
+// uma rota /painel/:slug genérica capturaria o endereço se existisse.
+app.get('/painel/geral', exigirLogin, (req, res) => {
+  res.sendFile(path.join(VIEWS, 'painel-geral.html'));
+});
+
 // ---- Páginas dos módulos, geradas a partir do registro -------------------
 //
 // Cada módulo ganha /cadastro/<slug> e /painel/<slug>. O módulo com view
@@ -631,7 +689,13 @@ for (const m of MODULOS) {
 // ---- Endereços antigos, preservados -------------------------------------
 // /cadastro e /responsavel viraram rotas por módulo. Redirecionar em vez de
 // dar 404 mantém funcionando os favoritos e qualquer link já compartilhado.
-app.get('/cadastro', (req, res) => res.redirect(rotaFormulario('terceiro')));
+// SOLICITAÇÃO DE CADASTRO (18/12/2026): /cadastro deixou de levar direto ao
+// terceiro e virou a tela de escolha (tipo de cadastro e, no terceiro, tipo de
+// pesquisa). Ela só oferece os formulários que o menu da pessoa já traz, e
+// cada /cadastro/<módulo> continua com a própria checagem.
+app.get('/cadastro', exigirLogin, (req, res) => {
+  res.sendFile(path.join(VIEWS, 'solicitacao.html'));
+});
 app.get('/responsavel', (req, res) => res.redirect(rotaPainel('terceiro')));
 
 // Configuração do formulário — SOMENTE admin.
@@ -1691,13 +1755,16 @@ app.delete(
 // O solicitante NÃO vem do corpo: é sempre quem está logado. Assim ninguém
 // registra cadastro em nome de outra pessoa.
 //
-// RESTRITO A ADMIN, junto com a página /cadastro — não basta esconder o botão:
-// sem esta restrição, qualquer solicitante poderia gravar chamando a API direto.
+// QUEM PODE ENVIAR = QUEM PODE ABRIR O FORMULÁRIO: a mesma guarda da página
+// /cadastro/terceiro (papel com o formulário + e-mail @jomedlog.com.br, e
+// "somente admin" só se o módulo for marcado assim em src/modulos.js).
+// Antes era só admin, e a página abria para terceiro/solicitante: a pessoa
+// preenchia tudo e levava 403 no envio. Decisão de 18/12/2026.
 // --------------------------------------------------------------------------
 app.post(
   '/api/cadastros',
   exigirLogin,
-  exigirAdmin,
+  exigirFormulario('terceiro'),
   wrap(async (req, res) => {
     const resultado = await cadastros.validarECriar(req.body || {}, {
       nome: req.session.usuario.nome,
@@ -1742,7 +1809,7 @@ app.get(
         const dados = dadosDe(slug);
         const modulo = acharModulo(slug);
         if (!dados || !modulo) return [];
-        const linhas = await dados.listarPorEmail(u.email);
+        const linhas = await comSituacaoDeModulo(slug, await dados.listarPorEmail(u.email));
         return linhas.map((s) => ({
           ...s,
           modulo: slug,

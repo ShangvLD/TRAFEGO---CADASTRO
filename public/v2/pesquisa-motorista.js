@@ -1,0 +1,945 @@
+/* ============================================================================
+   Pesquisa GR (antes "Pesquisa motorista") — validade da pesquisa de cada motorista nas
+   GERENCIADORAS DE RISCO. Tela real do desenho aprovado no protótipo
+   (docs/v2/visual-geral/prototipo/v1/js/pg-pesquisa-motorista.js).
+
+   O que muda do protótipo é só a ORIGEM DO DADO:
+     - os motoristas vêm de GET /api/pesquisa-brk (todo condutor cadastrado,
+       com a última resposta GUARDADA da BrasilRisk). Abrir a tela não consulta
+       nenhuma gerenciadora;
+     - "Atualizar" chama POST /api/pesquisa-brk/:condutorId/consultar, que passa
+       por todas as travas de src/pesquisa-brk.js (cache, intervalo de 5 min por
+       motorista, freio de ritmo no banco, BR_ATIVA desligada por padrão);
+     - o seletor "Simular" do protótipo não existe aqui.
+
+   Regras que a tela mantém (as mesmas do protótipo e do serviço):
+     - cada motorista cai em UMA das 7 situações, então a soma fecha no total;
+     - "Sem consulta" é sem dado: aparece como "—", nunca como zero ou válido;
+     - só a BrasilRisk tem integração. Nas outras gerenciadoras não há dado: a
+       tela diz "sem integração" e mostra "—" (nenhum número inventado);
+     - em "Todas", a situação geral do motorista é a MAIS GRAVE entre as
+       gerenciadoras com integração;
+     - teto de 5 atualizações por minuto por pessoa (decisão de 18/12/2026),
+       contado nesta tela;
+     - quem vê: administrador e quem acompanha painel (a rota confere).
+
+   Abas Motoristas / Cavalos / Carretas (pedido de 18/12/2026): a pesquisa na
+   gerenciadora não é só do motorista. Cavalos e carretas vêm das solicitações
+   do Forms (placa, proprietário, motoristas e conjunto) e, sem integração de
+   placa em gerenciadora nenhuma, mostram "—" na situação. A janela do
+   motorista lista os cavalos e as carretas dele e a quem cada um pertence.
+
+   Origem (pedido de 18/12/2026): a lista junta, por CPF, o cadastro de
+   condutores, as solicitações do Forms e o Datapar (robô do WR, tabela
+   motoristas_wr). Cada motorista mostra de onde veio, e o filtro Origem separa.
+   O vínculo vem da classificação do Datapar (só ativos); quem não
+   está no Datapar cai em "Sem vínculo" — ninguém some da tela.
+
+   CPF: aparece INTEIRO (decisão de 18/12/2026: o time copia para as
+   gerenciadoras). A tela age pelo id do condutor; o CPF não vai para a URL.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const C = window.CVG;
+  const P = window.PECAS;
+  const { $, $$, esc } = C;
+  const ic = (n, c) => window.ic(n, c);
+
+  const AVISO_DIAS = 30;     // "vence em breve": faltam 30 dias ou menos (src/pesquisa-brk.js)
+  const TETO_POR_MIN = 5;    // por pessoa (decisão de 18/12/2026)
+  const COOLDOWN_MIN = 5;    // o servidor não reconsulta o mesmo motorista antes disso (confirmado em 18/12/2026)
+
+  /* ---- Gerenciadoras de risco ----------------------------------------------
+     integracao: 'pronta' | 'teste' | 'nao'. Só 'pronta' tem dado de verdade.
+     cor: só IDENTIFICA a gerenciadora (cabeçalho e filete). Não é cor de
+     status: a situação continua nos chips, com rótulo. Mesma lista do
+     protótipo (docs/v2/.../js/dados.js).                                   */
+  const GERENCIADORAS = [
+    { id: 'opentech', nome: 'Opentech', curto: 'OT', cor: '#E8710A', integracao: 'teste',
+      txt: 'A integração está em teste: o acesso ao serviço da Opentech ainda está bloqueado e aguardamos a liberação deles.' },
+    { id: 'brasilrisk', nome: 'BrasilRisk', curto: 'BRK', cor: '#6B7280', integracao: 'pronta' },
+    { id: 'apisul', nome: 'Apisul', curto: 'AP', cor: '#1D6FD8', integracao: 'nao' },
+    { id: 'otnet', nome: 'Otnet', curto: 'ON', cor: '#0F9D7A', integracao: 'nao' },
+    { id: 'opentech_azul', nome: 'Opentech Azul', curto: 'OA', cor: '#7C4DDB', integracao: 'nao' },
+  ];
+  const G_POR_ID = Object.fromEntries(GERENCIADORAS.map((g) => [g.id, g]));
+  let gerId = C.PREF.ler('pesq-gerenciadora', 'todas');
+  if (gerId !== 'todas' && !G_POR_ID[gerId]) gerId = 'todas';
+
+  /* ---- As 7 situações, na ordem de gravidade (ids = os do serviço) -------- */
+  const SIT = [
+    { id: 'pendencia', rotulo: 'Pendência na gerenciadora', curto: 'Pendência', chip: 'err', ic: 'block',
+      ajuda: 'A gerenciadora apontou problema no cadastro do motorista. Precisa de ação antes de viajar.' },
+    { id: 'vencida', rotulo: 'Vencida', curto: 'Vencida', chip: 'err', ic: 'error',
+      ajuda: 'A pesquisa foi aprovada, mas a data de validade já passou.' },
+    { id: 'sem_pesquisa', rotulo: 'Sem pesquisa válida', curto: 'Sem pesquisa', chip: 'err', ic: 'cancel',
+      ajuda: 'A gerenciadora respondeu que não existe pesquisa para este motorista, ou que ela está vencida.' },
+    { id: 'vence_em_breve', rotulo: 'Vence em breve', curto: 'Vence em breve', chip: 'warn', ic: 'schedule',
+      ajuda: 'Aprovada, mas faltam ' + AVISO_DIAS + ' dias ou menos para vencer.' },
+    { id: 'em_andamento', rotulo: 'Em andamento', curto: 'Em andamento', chip: 'info', ic: 'hourglass',
+      ajuda: 'A gerenciadora ainda está pesquisando.' },
+    { id: 'valida', rotulo: 'Válida', curto: 'Válida', chip: 'ok', ic: 'check_circle',
+      ajuda: 'Aprovada e faltam mais de ' + AVISO_DIAS + ' dias para vencer.' },
+    { id: 'sem_dado', rotulo: 'Sem consulta', curto: 'Sem consulta', chip: 'neu', ic: 'help',
+      ajuda: 'Ninguém consultou este motorista na gerenciadora ainda. Não é aprovado nem reprovado: é sem dado.' },
+  ];
+  const SIT_POR_ID = Object.fromEntries(SIT.map((s) => [s.id, s]));
+  const gravidade = (id) => { const i = SIT.findIndex((s) => s.id === id); return i < 0 ? SIT.length - 1 : i; };
+
+  /* ---- Vínculo do motorista (recorte da tela: muda os cards E a lista) ---- */
+  const VINCULOS = [
+    { id: 'agregado', rotulo: 'Agregado' },
+    { id: 'terceiro', rotulo: 'Terceiro' },
+    { id: 'frota', rotulo: 'Frota' },
+    { id: 'candidato', rotulo: 'Candidato' }, // "12 - MOTORISTA CANDIDATO EM AVALIAÇÃO" no Datapar
+    { id: 'sem', rotulo: 'Sem vínculo' },
+  ];
+  const vinculoDe = (m) => m.vinculo || 'sem';
+  const V_POR_ID = Object.fromEntries(VINCULOS.map((v) => [v.id, v]));
+  let vinculo = C.PREF.ler('pesq-vinculo', 'todos');
+  if (vinculo !== 'todos' && !V_POR_ID[vinculo]) vinculo = 'todos';
+
+  /* ---- De onde o motorista veio --------------------------------------------
+     O servidor junta, por CPF: o cadastro de condutores, as solicitações do
+     Forms e o Datapar (robô do WR). Categorias que não se sobrepõem, para a
+     soma fechar no total: quem veio dos dois, só do Forms, só do Datapar, ou
+     só está no cadastro do portal.                                          */
+  const ORIGENS = [
+    { id: 'forms_datapar', rotulo: 'Forms e Datapar', curto: 'Forms + Datapar' },
+    { id: 'forms', rotulo: 'Só Forms', curto: 'Forms' },
+    { id: 'datapar', rotulo: 'Só Datapar', curto: 'Datapar' },
+    { id: 'cadastro', rotulo: 'Só cadastro do portal', curto: 'Cadastro' },
+  ];
+  const O_POR_ID = Object.fromEntries(ORIGENS.map((o) => [o.id, o]));
+  function origemDe(m) {
+    const o = m.origens || [];
+    const f = o.includes('forms'), d = o.includes('datapar');
+    return f && d ? 'forms_datapar' : f ? 'forms' : d ? 'datapar' : 'cadastro';
+  }
+  let origemF = 'todas';      // filtro "Origem" da aba lateral
+  const chaveDoCpf = (cpf) => 'm:' + String(cpf || '').replace(/\D/g, '');
+
+  /* ---- O que se pesquisa: motorista, cavalo ou carreta (abas no topo) ------
+     Só o motorista tem pesquisa integrada (BrasilRisk). Cavalos e carretas vêm
+     das solicitações do Forms (placa + proprietário + motoristas que vieram
+     com ela) e mostram "—" em toda gerenciadora até existir integração de
+     placa: sem dado não vira número.                                         */
+  const ALVOS = [
+    { id: 'motorista', rotulo: 'Motoristas', um: 'motorista', ic: 'person' },
+    { id: 'cavalo', rotulo: 'Cavalos', um: 'cavalo', ic: 'local_shipping' },
+    { id: 'carreta', rotulo: 'Carretas', um: 'carreta', ic: 'rv_hookup' },
+  ];
+  const A_POR_ID = Object.fromEntries(ALVOS.map((a) => [a.id, a]));
+  let alvo = C.PREF.ler('pesq-alvo', 'motorista');
+  if (!A_POR_ID[alvo]) alvo = 'motorista';
+  const ehMotorista = () => alvo === 'motorista';
+
+  /* ---- Estado da tela ------------------------------------------------------ */
+  let VEICULOS = { cavalo: [], carreta: [] }; // do Forms, via GET /api/pesquisa-brk
+  let MOTORISTAS = null;      // null = carregando
+  let ativa = false;          // a consulta à BRK está ligada neste ambiente?
+  let erroCarga = null;
+  let filtro = null;          // id de situação, ou null = todas
+  let busca = '';
+  let proprietarioF = '';     // filtro "Proprietário" da aba lateral (trecho do nome)
+  let ocupado = null;         // chave do motorista que está sendo atualizado
+  // Com o Datapar a lista passa de 7 mil motoristas: a tabela desenha em
+  // páginas de PASSO linhas ("Mostrar mais"). Mudou filtro, aba ou busca: volta ao início.
+  const PASSO = 200;
+  let limite = PASSO;
+  let assinatura = '';
+  const minhasAtualizacoes = []; // instantes (ms) das minhas atualizações, para o teto
+
+  /* ---- Quem tem dado -------------------------------------------------------- */
+  /** A gerenciadora tem dado para o que está na tela? Placa: nenhuma, por enquanto. */
+  const temDado = (g) => g.integracao === 'pronta' && ehMotorista();
+  /** A resposta guardada de um motorista numa gerenciadora, ou null se não há integração. */
+  const registro = (m, g) => (g.integracao === 'pronta' && g.id === 'brasilrisk' ? m.brk || null : null); // veículo: brk null
+  /** Os itens da aba atual (motoristas, cavalos ou carretas), sem filtro. */
+  const itensDoAlvo = () => (ehMotorista() ? MOTORISTAS || [] : VEICULOS[alvo] || []);
+
+  /** Situação numa gerenciadora: a do serviço (o mesmo critério para todo mundo). */
+  const situacaoDe = (r) => (r && SIT_POR_ID[r.situacao] ? r.situacao : 'sem_dado');
+  /** Situação na visão atual: numa gerenciadora, ou a mais grave entre as que têm dado. */
+  function situacaoNaVisao(m) {
+    if (gerId !== 'todas') return situacaoDe(registro(m, G_POR_ID[gerId]));
+    const sits = GERENCIADORAS.filter(temDado).map((g) => situacaoDe(registro(m, g)));
+    return sits.reduce((pior, s) => (gravidade(s) < gravidade(pior) ? s : pior), 'sem_dado');
+  }
+
+  /* ---- Datas ---------------------------------------------------------------- */
+  const DIA = 86400000;
+  /** 'AAAA-MM-DD' -> Date local à meia-noite (null se ilegível). */
+  function dataDe(txt) {
+    const m = String(txt || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function hojeMeiaNoite() { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate()); }
+  /** Dias até vencer: o do serviço quando ele mandou; senão, pela data. */
+  function diasParaVencer(r) {
+    if (!r) return null;
+    if (typeof r.vence_em_dias === 'number') return r.vence_em_dias;
+    const d = dataDe(r.data_validade);
+    return d ? Math.round((d - hojeMeiaNoite()) / DIA) : null;
+  }
+  /** Validade usada para ordenar: a mais próxima de vencer entre as que têm dado. */
+  function validadeNaVisao(m) {
+    const gs = gerId === 'todas' ? GERENCIADORAS.filter(temDado) : [G_POR_ID[gerId]];
+    const vs = gs.map((g) => diasParaVencer(registro(m, g))).filter((v) => v != null);
+    return vs.length ? Math.min(...vs) : 9999;
+  }
+  function textoValidade(r) {
+    if (!r) return { data: '—', apoio: 'sem integração' };
+    const d = dataDe(r.data_validade);
+    if (!d) return { data: '—', apoio: situacaoDe(r) === 'sem_dado' ? 'sem dado' : 'não se aplica' };
+    const v = diasParaVencer(r);
+    return {
+      data: d.toLocaleDateString('pt-BR'),
+      apoio: v == null ? '' : v < 0 ? 'venceu há ' + (-v) + (v === -1 ? ' dia' : ' dias')
+        : v === 0 ? 'vence hoje' : 'faltam ' + v + (v === 1 ? ' dia' : ' dias'),
+    };
+  }
+  /** Horas desde a última consulta (null = nunca). O banco grava em UTC; comoData converte. */
+  function horasDesde(carimbo) {
+    if (!carimbo) return null;
+    const d = window.comoData ? window.comoData(carimbo) : new Date(String(carimbo).replace(' ', 'T') + 'Z');
+    return d && !isNaN(d) ? Math.max(0, (Date.now() - d.getTime()) / 3600000) : null;
+  }
+  function textoConsulta(r) {
+    if (!r) return 'sem integração';
+    const h = horasDesde(r.consultado_em);
+    if (h == null) return 'nunca consultado';
+    if (h < 1) return 'há instantes';
+    if (h < 24) return 'há ' + Math.round(h) + ' h';
+    const d = Math.round(h / 24);
+    return 'há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+  const chipSit = (id, curto) => {
+    const s = SIT_POR_ID[id];
+    return `<span class="chip chip--${s.chip}" title="${esc(s.ajuda)}">${ic(s.ic)}${esc(curto ? s.curto : s.rotulo)}</span>`;
+  };
+  const rotuloIntegracao = (g) => (temDado(g) ? ''
+    : ehMotorista() && g.integracao === 'teste' ? 'em teste' : 'sem integração');
+  const cpfDe = (m) => m.cpf || m.brk.cpf_mascarado || '—';
+
+  /* ======================================================================== */
+  /* Desenho                                                                   */
+  /* ======================================================================== */
+  /* ---- Proprietário que acompanhou o motorista no Forms ------------------ */
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const propDe = (m) => (m.proprietario ? m.proprietario.toLocaleUpperCase('pt-BR') : '');
+  const casaProprietario = (m) => !proprietarioF || semAcento(m.proprietario).includes(semAcento(proprietarioF));
+  /** O recorte da tela (muda os cards E a lista): vínculo (só motorista) + proprietário. */
+  const noRecorte = (m) => (!ehMotorista() || ((vinculo === 'todos' || vinculoDe(m) === vinculo)
+    && (origemF === 'todas' || origemDe(m) === origemF))) && casaProprietario(m);
+
+  /** Busca: nome ou CPF no motorista; placa, proprietário ou motorista no veículo. */
+  function casaBusca(m, b, bDig) {
+    if (!b) return true;
+    if (ehMotorista()) return m.nome.toUpperCase().includes(b) || (bDig && String(m.cpf || '').replace(/\D/g, '').includes(bDig));
+    const bPlaca = b.replace(/[^A-Z0-9]/g, '');
+    return (bPlaca && m.placa.replace(/[^A-Z0-9]/g, '').includes(bPlaca))
+      || semAcento(m.proprietario).includes(semAcento(b))
+      || m.motoristas.some((x) => semAcento(x.nome).includes(semAcento(b)) || (bDig.length >= 3 && String(x.cpf || '').replace(/\D/g, '').includes(bDig)));
+  }
+  /** Ordem da lista: mais grave primeiro; no veículo, depois a solicitação mais nova (a ordem do servidor). */
+  const ordem = (a, x) => gravidade(situacaoNaVisao(a)) - gravidade(situacaoNaVisao(x))
+    || validadeNaVisao(a) - validadeNaVisao(x)
+    || (ehMotorista() ? a.nome.localeCompare(x.nome, 'pt-BR') : a.pos - x.pos);
+
+  /** Filtros ativos, na ordem em que aparecem como etiqueta (cada um com ×). */
+  function ativosPM() {
+    const l = [];
+    if (gerId !== 'todas') l.push({ k: 'ger', t: 'Gerenciadora: ' + G_POR_ID[gerId].nome });
+    if (vinculo !== 'todos' && ehMotorista()) l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
+    if (origemF !== 'todas' && ehMotorista()) l.push({ k: 'orig', t: 'Origem: ' + O_POR_ID[origemF].rotulo });
+    if (proprietarioF) l.push({ k: 'prop', t: 'Proprietário: ' + proprietarioF });
+    return l;
+  }
+
+  function desenhar(el) {
+    const todas = gerId === 'todas';
+    const g = todas ? null : G_POR_ID[gerId];
+    const A = A_POR_ID[alvo];
+    const mot = ehMotorista();
+    const nomeVisao = todas ? 'nas gerenciadoras' : 'na ' + g.nome;
+    // Só no motorista uma gerenciadora sem integração vira tela vazia; no
+    // veículo a lista aparece (placa e dono) e a situação fica "—".
+    const semDadoNaVisao = mot && (todas ? !GERENCIADORAS.some(temDado) : !temDado(g));
+    const cadastro = itensDoAlvo();
+    const carregado = MOTORISTAS !== null;
+    const conta0 = { motorista: (MOTORISTAS || []).length, cavalo: VEICULOS.cavalo.length, carreta: VEICULOS.carreta.length };
+
+    const cab = `
+      <section class="pcab"><div class="pcab__linha">
+        <div class="pcab__tit"><h2>Pesquisa GR</h2>
+          <p class="mudo">Validade da pesquisa de cada ${esc(A.um)} ${esc(nomeVisao)}</p></div>
+        <div class="pcab__acoes">
+          <button class="btn" id="pb-filtros" aria-haspopup="dialog">${ic('filter_list')}Filtros${ativosPM().length
+            ? `<span class="selo num">${ativosPM().length}</span>` : ''}</button>
+          <button class="btn" id="pb-exportar" ${semDadoNaVisao || !cadastro.length ? 'disabled' : ''}>${ic('download')}Exportar</button>
+        </div></div>
+        <div class="abas pb-alvos" role="tablist" aria-label="O que pesquisar">
+          ${ALVOS.map((a) => `<button role="tab" id="pb-aba-${a.id}" data-alvo="${a.id}" aria-selected="${a.id === alvo}"
+            tabindex="${a.id === alvo ? 0 : -1}">${ic(a.ic)}${esc(a.rotulo)}${carregado ? `<span class="cont num">${conta0[a.id]}</span>` : ''}</button>`).join('')}
+        </div>
+        ${ativosPM().length ? `<div class="pcab__chips">
+          ${ativosPM().map((a) => `<button class="chipf chipf--on" data-tirar="${a.k}" aria-label="Tirar o filtro ${esc(a.t)}">${esc(a.t)}${ic('close')}</button>`).join('')}
+          <button class="btn btn--fantasma btn--pequeno" id="pb-limpar">Limpar filtros</button></div>` : ''}
+      </section>`;
+
+    if (MOTORISTAS === null && !erroCarga) {
+      el.innerHTML = cab + C.esqueleto(6);
+      ligar(el);
+      return;
+    }
+    if (erroCarga) {
+      el.innerHTML = cab + C.estado('erro', 'Não deu para carregar a lista',
+        erroCarga + ' Nada foi perdido: tente de novo em alguns segundos.',
+        '<button class="btn btn--pri" id="pb-tentar">' + ic('refresh') + 'Tentar de novo</button>');
+      ligar(el);
+      return;
+    }
+
+    const base = cadastro.filter(noRecorte);
+    const nomeVinc = !mot || vinculo === 'todos' ? '' : V_POR_ID[vinculo].rotulo.toLowerCase();
+    const comVinc = vinculo === 'sem' ? 'sem vínculo' : 'com vínculo ' + nomeVinc;
+    const conta = Object.fromEntries(SIT.map((s) => [s.id, 0]));
+    base.forEach((m) => { conta[situacaoNaVisao(m)] += 1; });
+    const total = base.length;
+    const b = busca.trim().toUpperCase();
+    const bDig = b.replace(/\D/g, '');
+    const lista = base
+      .filter((m) => !filtro || situacaoNaVisao(m) === filtro)
+      .filter((m) => casaBusca(m, b, bDig))
+      .sort(ordem);
+    const sig = [alvo, gerId, vinculo, origemF, proprietarioF, filtro, busca].join('|');
+    if (sig !== assinatura) { assinatura = sig; limite = PASSO; }
+    const visiveis = lista.slice(0, limite);
+    const resta = lista.length - visiveis.length;
+    const precisaAcao = conta.pendencia + conta.vencida + conta.sem_pesquisa;
+    const geral = todas ? ' Em "Todas", vale a situação mais grave entre as gerenciadoras com integração.' : '';
+    const oVeic = alvo === 'cavalo' ? 'o cavalo' : 'a carreta';
+
+    el.innerHTML = cab + (semDadoNaVisao ? C.estado('vazio',
+      g.integracao === 'teste' ? 'Integração com a ' + g.nome + ' em teste' : 'Ainda não há integração com a ' + g.nome,
+      (g.txt || 'Por enquanto não dá para consultar a pesquisa dos motoristas nesta gerenciadora.')
+        + ' Sem integração não há dado: nenhum número é mostrado.') : `
+
+      ${mot && !ativa ? `<div class="alerta alerta--warn">${ic('warning')}<span>
+        <strong>A consulta às gerenciadoras está desligada neste ambiente.</strong>
+        A lista mostra a última consulta guardada de cada motorista. O botão Atualizar volta quando a integração for ligada.</span></div>` : ''}
+
+      ${mot && todas ? `<div class="alerta alerta--info">${ic('info')}<span>
+        Só a <b>BrasilRisk</b> tem integração hoje. As colunas das outras gerenciadoras mostram "—" até a integração existir.</span></div>` : ''}
+
+      ${!mot ? `<div class="alerta alerta--info">${ic('info')}<span>
+        <strong>A pesquisa de placa ainda não está integrada em nenhuma gerenciadora.</strong>
+        A lista mostra ${alvo === 'cavalo' ? 'os cavalos' : 'as carretas'} que vieram nas solicitações do Forms, a quem
+        ${alvo === 'cavalo' ? 'eles pertencem' : 'elas pertencem'} e com que motorista vieram. A situação fica "—" até a integração existir.</span></div>` : ''}
+
+      ${total ? '' : cadastro.length ? C.estado('filtro', 'Nenhum resultado com esses filtros',
+        'Mude ou limpe os filtros (botão Filtros, no topo).') : mot ? C.estado('vazio', 'Nenhum motorista no cadastro',
+        'Quando houver condutores cadastrados, a situação da pesquisa de cada um aparece aqui.')
+        : C.estado('vazio', alvo === 'cavalo' ? 'Nenhum cavalo nas solicitações' : 'Nenhuma carreta nas solicitações',
+          'Quando uma solicitação do Forms trouxer a placa, ' + oVeic + ' aparece aqui.')}
+
+      <div class="grade-kpis grade-kpis--4">${mot ? `
+        ${kpi('Motoristas', total, proprietarioF || origemF !== 'todas' ? 'com os filtros' : nomeVinc ? comVinc : 'cadastro, Forms e Datapar', null,
+          (nomeVinc ? 'Motoristas ' + comVinc + '.' : 'Todos os motoristas do cadastro do portal, do Forms e do Datapar, sem repetir CPF.') + ' É a soma das 7 situações.' + geral)}
+        ${kpi('Precisam de ação', total ? precisaAcao : null, 'pendência, vencida ou sem pesquisa', precisaAcao ? 'err' : null,
+          'Soma de Pendência na gerenciadora, Vencida e Sem pesquisa válida.' + geral)}
+        ${kpi('Vencem em ' + AVISO_DIAS + ' dias', total ? conta.vence_em_breve : null, 'aprovadas, perto de vencer', conta.vence_em_breve ? 'warn' : null,
+          'Pesquisa aprovada com validade entre hoje e ' + AVISO_DIAS + ' dias.' + geral)}
+        ${kpi('Sem consulta', total ? conta.sem_dado : null, todas ? 'sem resposta em nenhuma gerenciadora' : 'nunca consultados na ' + g.nome, null,
+          (todas ? 'Motoristas sem resposta conclusiva em nenhuma gerenciadora com integração.'
+            : 'Motoristas sem nenhuma resposta conclusiva da ' + g.nome + '.') + ' Não contam como aprovados nem reprovados.')}` : kpisVeiculo(base, A)}
+      </div>
+
+      ${total ? `<section class="cartao cartao--tabela">
+        <div class="ferramentas" style="padding:12px 14px">
+          <div class="busca"><label class="sr" for="pb-busca">Buscar ${esc(A.um)}</label>${ic('search')}
+            <input id="pb-busca" type="search" placeholder="${mot ? 'Nome ou dígitos do CPF' : 'Placa, proprietário ou motorista'}" value="${esc(busca)}" autocomplete="off"></div>
+          <label class="sr" for="pb-sit">Situação${todas ? ' (a mais grave entre as gerenciadoras)' : ''}</label>
+          <select id="pb-sit" class="pb-sel">
+            <option value="">${todas ? 'Todas as situações gerais' : 'Todas as situações'} (${total})</option>
+            ${SIT.map((x) => `<option value="${x.id}" ${filtro === x.id ? 'selected' : ''} ${conta[x.id] ? '' : 'disabled'}>${esc(x.rotulo)} (${conta[x.id]})</option>`).join('')}
+          </select>
+          <span class="direita mudo num" style="font-size:.88rem" aria-live="polite">${lista.length} de ${total}</span>
+        </div>
+        ${lista.length ? (todas ? tabelaTodas(visiveis) : tabelaUma(visiveis, g)) + (resta ? `<div class="pb-mais">
+            <span class="mudo num">Mostrando ${visiveis.length} de ${lista.length}</span>
+            <button class="btn" id="pb-mais">${ic('expand_more')}Mostrar mais ${Math.min(PASSO, resta)}</button></div>` : '')
+          : C.estado('filtro', 'Nenhum resultado com esse filtro', 'Escolha outra situação ou mude a busca.')}
+      </section>
+      <p class="nota">${ic('info')} ${mot ? `A lista mostra a última resposta guardada de cada motorista e não consulta nenhuma gerenciadora ao abrir.
+        ${todas ? 'Para atualizar, escolha a gerenciadora em Filtros ou abra o motorista.'
+          : 'Só o botão <b>Atualizar</b> consulta a ' + esc(g.nome) + ','} Há um limite de ${TETO_POR_MIN} atualizações por minuto por pessoa.
+        O vínculo (agregado, terceiro, frota, candidato) vem da classificação no Datapar (só ativos): quem não está no Datapar aparece como "Sem vínculo".`
+        : `Placa e proprietário vêm das solicitações do Forms. O proprietário é o da solicitação mais recente que trouxe
+        ${alvo === 'cavalo' ? 'este cavalo' : 'esta carreta'}. Abra a linha para ver os motoristas e o conjunto.`}</p>` : ''}`);
+
+    ligar(el);
+  }
+
+  /** Cards do cavalo/da carreta: o que as solicitações do Forms respondem hoje. */
+  function kpisVeiculo(base, A) {
+    const total = base.length;
+    const donos = new Set(base.map(propDe).filter(Boolean)).size;
+    const semDono = base.filter((v) => !v.proprietario).length;
+    const emConjunto = base.filter((v) => v.pares.length).length;
+    const comOutro = alvo === 'cavalo' ? 'uma carreta' : 'um cavalo';
+    return `
+      ${kpi(A.rotulo, total, proprietarioF ? 'com os filtros' : 'nas solicitações do Forms', null,
+        'Placas diferentes que vieram no campo "Placa ' + (alvo === 'cavalo' ? 'Cavalo' : 'Carreta') + '" do Forms.')}
+      ${kpi('Proprietários', total ? donos : null, semDono ? semDono + ' sem proprietário informado' : 'todos com proprietário', null,
+        'Quantos proprietários diferentes. Vale o proprietário da solicitação mais recente de cada placa.')}
+      ${kpi('Em conjunto', total ? emConjunto : null, 'vieram com ' + comOutro, null,
+        'Placas que vieram na mesma solicitação que ' + comOutro + '.')}
+      ${kpi('Sem consulta', total || null, 'pesquisa de placa sem integração', null,
+        'Nenhuma gerenciadora tem a pesquisa de placa integrada ainda. Não conta como aprovado nem reprovado.')}`;
+  }
+
+  function kpi(rotulo, valor, apoio, tom, info) {
+    return P.kpi({ rotulo, valor, apoio, tom, info });
+  }
+
+  /* ---- Uma gerenciadora: situação, validade, consulta e Atualizar --------- */
+  function tabelaUma(lista, g) {
+    return `<div class="grade-caixa"><table class="grade pb-grade">
+      <thead><tr><th><span>${esc(rotuloColuna())}</span></th><th><span>Proprietário</span></th><th><span>Situação</span></th>
+        <th><span>Validade</span></th><th class="grade-esconde-movel"><span>Última consulta</span></th>
+        <th class="dir"><span>Ação</span></th></tr></thead>
+      <tbody>${lista.map((m) => linhaUma(m, g)).join('')}</tbody></table></div>`;
+  }
+  /** Título da primeira coluna: Motorista, Cavalo ou Carreta. */
+  const rotuloColuna = () => ({ motorista: 'Motorista', cavalo: 'Cavalo', carreta: 'Carreta' })[alvo];
+  function celNome(m, extra) {
+    if (!ehMotorista()) return celPlaca(m, extra);
+    const o = O_POR_ID[origemDe(m)];
+    return `<td class="c-nome${extra || ''}"><span class="principal-txt">${esc(m.nome)}</span><span class="sub"><span class="num">CPF ${esc(cpfDe(m))}</span> · ${esc(V_POR_ID[vinculoDe(m)].rotulo)}
+      · <span class="pb-origem pb-origem--${o.id}" title="De onde veio: ${esc(o.rotulo)}">${esc(o.curto)}</span></span></td>`;
+  }
+  /** Cavalo/carreta: a placa e o motorista da solicitação mais recente (+ quantos outros). */
+  function celPlaca(v, extra) {
+    const m0 = v.motoristas[0];
+    const mais = v.motoristas.length - 1;
+    const quem = m0 ? 'Motorista: ' + (m0.nome || 'CPF ' + m0.cpf) + (mais > 0 ? ' (+' + mais + ')' : '') : 'Sem motorista na solicitação';
+    return `<td class="c-nome${extra || ''}"><span class="principal-txt num pb-placa">${esc(v.placa)}</span><span class="sub">${esc(quem)}</span></td>`;
+  }
+  /** Proprietário que acompanhou o motorista no Forms (o da solicitação mais nova). */
+  function celProp(m, extra) {
+    const p = propDe(m);
+    return `<td class="pb-prop${extra || ''}">${p ? esc(p) : '<span class="mudo" title="Nenhuma solicitação com proprietário preenchido">—</span>'}</td>`;
+  }
+  function linhaUma(m, g) {
+    const r = registro(m, g);
+    const v = textoValidade(r);
+    return `<tr tabindex="0" data-abrir="${esc(m.chave)}" aria-label="Abrir ${esc(m.nome)}">
+      ${celNome(m)}
+      ${celProp(m)}
+      <td>${m.brk ? chipSit(situacaoDe(r)) : '<span class="mudo" title="A pesquisa de placa ainda não está integrada">—</span>'}</td>
+      <td class="nw"><span class="num">${esc(v.data)}</span><span class="sub">${esc(v.apoio)}</span></td>
+      <td class="nw mudo grade-esconde-movel">${esc(textoConsulta(r))}</td>
+      <td class="dir nw">${botaoAtualizar(m, g)}</td>
+    </tr>`;
+  }
+  function botaoAtualizar(m, g) {
+    if (!m.brk) return '<span class="mudo" title="A pesquisa de placa ainda não está integrada">—</span>';
+    const r = registro(m, g);
+    const chave = m.chave + '|' + g.id;
+    const h = r ? horasDesde(r.consultado_em) : null;
+    const recente = h != null && h < COOLDOWN_MIN / 60;
+    const libera = recente ? horaLiberada(r.consultado_em) : '';
+    const rot = ocupado === chave ? 'Consultando…' : recente ? 'Atualizado' : 'Atualizar';
+    return `<button class="btn btn--pequeno" data-atualizar="${chave}"
+      ${!ativa || ocupado || recente || !r ? 'disabled' : ''}
+      title="${!r ? 'Sem integração com a ' + esc(g.nome) : !ativa ? 'Integração desligada neste ambiente'
+        : recente ? 'Consultado há menos de ' + COOLDOWN_MIN + ' minutos. Pode atualizar de novo às ' + libera : 'Consultar este motorista na ' + esc(g.nome) + ' agora'}">
+      ${ic(ocupado === chave ? 'sync' : 'refresh')}${rot}</button>`;
+  }
+
+  /** Hora (HH:MM, horário de Brasília) em que o motorista pode ser atualizado de novo. */
+  function horaLiberada(consultadoEm) {
+    const d = window.comoData ? window.comoData(consultadoEm) : new Date(consultadoEm);
+    if (!d || isNaN(d)) return '';
+    return new Date(d.getTime() + COOLDOWN_MIN * 60000)
+      .toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  }
+
+  /* ---- Todas: duas colunas (Situação, Validade) por gerenciadora ---------- */
+  function tabelaTodas(lista) {
+    return `<div class="grade-caixa"><table class="grade pb-grade pb-grade--todas">
+      <thead>
+        <tr><th rowspan="2" class="pb-fixa"><span>${esc(rotuloColuna())}</span></th><th rowspan="2" class="pb-prop"><span>Proprietário</span></th>
+          ${GERENCIADORAS.map((g) => `<th colspan="2" class="pb-ger-th" style="--pg:${g.cor}"><span><i class="pb-pino" aria-hidden="true"></i>${esc(g.nome)}
+            ${rotuloIntegracao(g) ? `<small class="pb-semint">${esc(rotuloIntegracao(g))}</small>` : ''}</span></th>`).join('')}</tr>
+        <tr>${GERENCIADORAS.map((g) => `<th class="pb-ini pb-sub" style="--pg:${g.cor}"><span>Situação</span></th><th class="pb-sub" style="--pg:${g.cor}"><span>Validade</span></th>`).join('')}</tr>
+      </thead>
+      <tbody>${lista.map((m) => `<tr tabindex="0" data-abrir="${esc(m.chave)}" aria-label="Abrir ${esc(m.nome)}">
+        ${celNome(m, ' pb-fixa')}
+        ${celProp(m)}
+        ${GERENCIADORAS.map((g) => {
+          const r = registro(m, g);
+          if (!r) return `<td class="pb-ini mudo" style="--pg:${g.cor}">—</td><td class="mudo">—</td>`;
+          const v = textoValidade(r);
+          return `<td class="pb-ini nw" style="--pg:${g.cor}">${chipSit(situacaoDe(r), true)}</td>
+            <td class="nw"><span class="num">${esc(v.data)}</span><span class="sub">${esc(v.apoio)}</span></td>`;
+        }).join('')}
+      </tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function ligar(el) {
+    const bf = $('#pb-filtros', el);
+    if (bf) bf.addEventListener('click', () => abrirFiltros(el));
+    $$('[data-tirar]', el).forEach((b2) => b2.addEventListener('click', () => {
+      tirarFiltro(b2.dataset.tirar); desenhar(el);
+      const f = $('#pb-filtros', el); if (f) f.focus();
+    }));
+    const bl = $('#pb-limpar', el);
+    if (bl) bl.addEventListener('click', () => {
+      ['ger', 'vinc', 'orig', 'prop'].forEach(tirarFiltro); desenhar(el);
+      const f = $('#pb-filtros', el); if (f) f.focus();
+    });
+    const mais = $('#pb-mais', el);
+    if (mais) mais.addEventListener('click', () => {
+      const y = window.scrollY; limite += PASSO; desenhar(el); window.scrollTo(0, y);
+      const n = $('#pb-mais', el); if (n) n.focus();
+    });
+    const tentar = $('#pb-tentar', el);
+    if (tentar) tentar.addEventListener('click', () => carregar(el));
+    const ex = $('#pb-exportar', el);
+    if (ex) ex.addEventListener('click', () => exportar());
+    const fs = $('#pb-sit', el);
+    if (fs) fs.addEventListener('change', () => { filtro = fs.value || null; desenhar(el); });
+    const bb = $('#pb-busca', el);
+    let t;
+    if (bb) bb.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        busca = bb.value; desenhar(el);
+        const n = $('#pb-busca', el); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+      }, 250);
+    });
+    $$('[data-atualizar]', el).forEach((b2) => b2.addEventListener('click', (e) => {
+      e.stopPropagation(); atualizar(b2.dataset.atualizar, el);
+    }));
+    $$('[data-abrir]', el).forEach((tr) => {
+      const ab = () => detalhe(tr.dataset.abrir, el);
+      tr.addEventListener('click', ab);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === tr) ab(); });
+    });
+    // Abas Motoristas / Cavalos / Carretas: clique, e setas no teclado (padrão de tablist).
+    const abas = $$('[data-alvo]', el);
+    abas.forEach((b2, i) => {
+      b2.addEventListener('click', () => trocarAlvo(b2.dataset.alvo, el));
+      b2.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        trocarAlvo(abas[(i + d + abas.length) % abas.length].dataset.alvo, el);
+      });
+    });
+  }
+
+  function trocarAlvo(novo, el) {
+    if (!A_POR_ID[novo]) return;
+    if (novo !== alvo) {
+      alvo = novo; C.PREF.gravar('pesq-alvo', alvo); filtro = null; busca = '';
+      desenhar(el);
+    }
+    const a = $('#pb-aba-' + alvo, el); if (a) a.focus();
+  }
+
+  /* ---- Aba lateral de filtros (a mesma peça do Acompanhamento) ----------- */
+  function trocarGerenciadora(novo) {
+    if (novo === gerId) return;
+    gerId = novo; C.PREF.gravar('pesq-gerenciadora', gerId); filtro = null; busca = '';
+  }
+  function tirarFiltro(k) {
+    if (k === 'ger') trocarGerenciadora('todas');
+    if (k === 'vinc') { vinculo = 'todos'; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
+    if (k === 'orig') { origemF = 'todas'; filtro = null; }
+    if (k === 'prop') { proprietarioF = ''; filtro = null; }
+  }
+  function abrirFiltros(el) {
+    const cadastro = itensDoAlvo();
+    const mot = ehMotorista();
+    const donos = [...new Set(cadastro.map(propDe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    C.gaveta({
+      titulo: 'Filtros',
+      sub: 'Vazio significa "todos". Os filtros mudam os cards e a lista.',
+      corpo: `
+        <div class="secao-f"><h3>Pesquisa</h3>
+          <label class="campo"><span>Gerenciadora</span><select id="pf-ger">
+            <option value="todas" ${gerId === 'todas' ? 'selected' : ''}>Todas</option>
+            ${GERENCIADORAS.map((x) => `<option value="${x.id}" ${x.id === gerId ? 'selected' : ''}>${esc(x.nome)}${rotuloIntegracao(x) ? ' (' + esc(rotuloIntegracao(x)) + ')' : ''}</option>`).join('')}
+          </select></label>
+          <p class="mudo">"Todas" mostra uma coluna por gerenciadora. Só a BrasilRisk tem integração hoje, e só para motorista.</p>
+        </div>
+        <div class="secao-f"><h3>${mot ? 'Motorista' : rotuloColuna()}</h3>
+          ${mot ? `<label class="campo"><span>Vínculo</span><select id="pf-vinc">
+            <option value="todos" ${vinculo === 'todos' ? 'selected' : ''}>Todos (${cadastro.length})</option>
+            ${VINCULOS.map((v) => {
+              const n = cadastro.filter((m) => vinculoDe(m) === v.id).length;
+              return `<option value="${v.id}" ${vinculo === v.id ? 'selected' : ''} ${n || vinculo === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${n})</option>`;
+            }).join('')}
+          </select></label>
+          <label class="campo"><span>Origem</span><select id="pf-orig">
+            <option value="todas" ${origemF === 'todas' ? 'selected' : ''}>Todas (${cadastro.length})</option>
+            ${ORIGENS.map((o) => {
+              const n = cadastro.filter((m) => origemDe(m) === o.id).length;
+              return `<option value="${o.id}" ${origemF === o.id ? 'selected' : ''} ${n || origemF === o.id ? '' : 'disabled'}>${esc(o.rotulo)} (${n})</option>`;
+            }).join('')}
+          </select></label>
+          <p class="mudo">O vínculo vem da classificação do motorista no Datapar (só os ativos). A origem diz se o motorista veio do Forms, do Datapar ou dos dois.</p>` : ''}
+          <label class="campo"><span>Proprietário</span>
+            <input type="search" id="pf-prop" list="pf-prop-lista" value="${esc(proprietarioF)}" placeholder="Digite o nome" autocomplete="off">
+            <datalist id="pf-prop-lista">${donos.map((d) => `<option value="${esc(d)}"></option>`).join('')}</datalist></label>
+          <p class="mudo">${mot ? 'O proprietário é o que acompanhou o motorista na solicitação mais recente do Forms.'
+            : 'O proprietário é o da solicitação mais recente do Forms que trouxe esta placa. O vínculo vale só para motorista.'}</p>
+        </div>`,
+      pe: `<button class="btn" data-acao="limpar">Limpar tudo</button><button class="btn btn--pri" data-acao="aplicar">Aplicar</button>`,
+      aoAbrir: (g) => {
+        const voltar = () => { const f = $('#pb-filtros', el); if (f) f.focus(); };
+        $('[data-acao=limpar]', g).addEventListener('click', () => {
+          ['ger', 'vinc', 'orig', 'prop'].forEach(tirarFiltro); C.fecharCamada(); desenhar(el); voltar();
+        });
+        $('[data-acao=aplicar]', g).addEventListener('click', () => {
+          trocarGerenciadora($('#pf-ger', g).value);
+          const o = $('#pf-orig', g) ? $('#pf-orig', g).value : origemF;
+          if (o !== origemF) { origemF = o; filtro = null; }
+          const v = $('#pf-vinc', g) ? $('#pf-vinc', g).value : vinculo;
+          if (v !== vinculo) { vinculo = v; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
+          const p = $('#pf-prop', g).value.trim();
+          if (p !== proprietarioF) { proprietarioF = p; filtro = null; }
+          C.fecharCamada(); desenhar(el); voltar();
+        });
+        const campo = $('#pf-prop', g);
+        if (campo) campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-acao=aplicar]', g).click(); });
+      },
+    });
+  }
+
+  /* ======================================================================== */
+  /* Dados                                                                     */
+  /* ======================================================================== */
+  async function buscarLista() {
+    const r = await fetch('/api/pesquisa-brk', { headers: { Accept: 'application/json' } });
+    if (r.status === 401) { window.location.href = '/login'; return new Promise(() => {}); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.erro || 'O servidor não respondeu.');
+    ativa = !!j.ativa;
+    // Cavalos e carretas: a ordem do servidor já é "solicitação mais nova primeiro" (pos guarda isso).
+    const vs = j.veiculos || {};
+    VEICULOS = {};
+    ['cavalo', 'carreta'].forEach((tipo) => {
+      VEICULOS[tipo] = (vs[tipo] || []).map((v, pos) => ({
+        chave: tipo + ':' + String(v.placa).replace(/[^A-Z0-9]/gi, ''), tipo, pos,
+        nome: v.placa, placa: v.placa,
+        proprietario: v.proprietario || null,
+        motoristas: v.motoristas || [], pares: v.pares || [],
+        solicitacoes: v.solicitacoes || 0, ultima: v.ultima_solicitacao || null,
+        vinculo: null, brk: null,
+      }));
+    });
+    // A chave do motorista é o CPF (só dígitos): nem todo motorista está em
+    // condutores (quem veio do Forms ou do Datapar não tem id). Fica no DOM, nunca na URL.
+    return (j.itens || []).map((it) => ({
+      chave: chaveDoCpf(it.cpf),
+      id: it.condutor_id || null,
+      cavalos: it.cavalos || [],
+      carretas: it.carretas || [],
+      nome: it.nome || 'Sem nome',
+      cpf: it.cpf || null,
+      proprietario: it.proprietario || null, // do Forms: a solicitação mais nova com proprietário
+      vinculo: it.vinculo || null,           // da classificação no Datapar
+      origens: it.origens || [],
+      forms: it.forms || null,
+      datapar: it.datapar || null,
+      brk: it,
+    }));
+  }
+
+  async function carregar(el) {
+    erroCarga = null;
+    MOTORISTAS = null;
+    desenhar(el);
+    try {
+      MOTORISTAS = await buscarLista();
+    } catch (e) {
+      erroCarga = e.message || 'O servidor não respondeu.';
+    }
+    desenhar(el);
+  }
+
+  /* ---- "Atualizar": uma consulta, com todas as travas do serviço ---------- */
+  const MENSAGEM_POR_STATUS = {
+    422: 'O CPF deste motorista no cadastro é inválido. Corrija o cadastro para consultar.',
+    404: 'Este motorista não está mais no cadastro.',
+    503: 'A consulta à gerenciadora está desligada neste ambiente.',
+    429: 'Muitas consultas seguidas: a gerenciadora pede um intervalo. Tente de novo em instantes.',
+    502: 'A gerenciadora não respondeu. A tela continua com a última consulta guardada.',
+  };
+  async function atualizar(chave, el) {
+    const [chaveM, gid] = chave.split('|');
+    const m = (MOTORISTAS || []).find((x) => x.chave === chaveM);
+    const g = G_POR_ID[gid];
+    if (!m || !g || !registro(m, g) || !ativa) return;
+    const agora = Date.now();
+    while (minhasAtualizacoes.length && agora - minhasAtualizacoes[0] > 60000) minhasAtualizacoes.shift();
+    if (minhasAtualizacoes.length >= TETO_POR_MIN) {
+      const espera = Math.ceil((60000 - (agora - minhasAtualizacoes[0])) / 1000);
+      C.toast('Você já fez ' + TETO_POR_MIN + ' atualizações neste minuto. Tente de novo em ' + espera + ' s.', 'hourglass');
+      return;
+    }
+    minhasAtualizacoes.push(agora);
+    ocupado = chave; redesenhar(el);
+    let msg, icone;
+    try {
+      // No cadastro de condutores: pelo id. Veio do Forms/Datapar: CPF no corpo (nunca na URL).
+      const r = await fetch(m.id ? '/api/pesquisa-brk/' + encodeURIComponent(m.id) + '/consultar' : '/api/pesquisa-brk/consultar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(m.id ? { forcar: true } : { forcar: true, cpf: m.cpf }),
+      });
+      if (r.status === 401) { window.location.href = '/login'; return; }
+      const j = await r.json().catch(() => ({}));
+      if (j.ok && j.origem === 'brk') {
+        msg = 'Consulta feita na ' + g.nome + ': ' + SIT_POR_ID[situacaoDe(j)].rotulo + '.'; icone = 'check';
+      } else if (j.ok) {
+        msg = j.aviso || 'Mostrando o resultado guardado.'; icone = j.origem === 'cache-antigo' ? 'warning' : 'info';
+      } else {
+        msg = MENSAGEM_POR_STATUS[r.status] || j.erro || 'Não foi possível consultar agora.'; icone = 'error';
+      }
+    } catch (e) {
+      msg = 'Sem conexão com o servidor. Nada foi alterado.'; icone = 'error';
+    }
+    try { MOTORISTAS = await buscarLista(); } catch (e) { /* mantém a lista que já está na tela */ }
+    ocupado = null;
+    redesenhar(el);
+    C.toast(msg, icone);
+  }
+
+  /** Redesenha a página e, se a janela de detalhe estiver aberta, ela também. */
+  function redesenhar(el) {
+    desenhar(el);
+    const aberta = document.querySelector('[data-pb-detalhe]');
+    if (aberta) { C.fecharCamada(); detalhe(aberta.dataset.pbDetalhe, el); }
+  }
+
+  /** Motorista ('m:<id>') ou veículo ('cavalo:<placa>' / 'carreta:<placa>'), sem filtro nenhum. */
+  function acharItem(chave) {
+    const tipo = String(chave).split(':')[0];
+    const lista = tipo === 'm' ? MOTORISTAS || [] : VEICULOS[tipo] || [];
+    return lista.find((x) => x.chave === chave) || null;
+  }
+  const chaveDaPlaca = (tipo, placa) => tipo + ':' + String(placa).replace(/[^A-Z0-9]/gi, '');
+  const donoDaPlaca = (tipo, placa) => { const v = acharItem(chaveDaPlaca(tipo, placa)); return v ? v.proprietario : null; };
+  const dataCurta = (txt) => { const d = dataDe(txt); return d ? d.toLocaleDateString('pt-BR') : null; };
+  const txtDono = (p) => (p ? esc(p.toLocaleUpperCase('pt-BR')) : '<span class="mudo">Não informado no Forms</span>');
+  const botaoIr = (chave, rot) => (acharItem(chave)
+    ? `<button class="btn btn--pequeno" data-ir="${esc(chave)}" aria-label="Abrir ${esc(rot)}">${ic('open_in_new')}Abrir</button>` : '<span class="mudo">—</span>');
+
+  /* ---- Detalhe em janela ----------------------------------------------------
+     Motorista: uma linha por gerenciadora + os cavalos e as carretas dele, com
+     a quem cada um pertence. Cavalo/carreta: a quem pertence, os motoristas
+     que vieram com a placa e o conjunto (cavalo <-> carreta).               */
+  const CODIGOS_BRK = { 1: 'Não existe ou vencida', 2: 'Pesquisa em andamento', 3: 'Problema no cadastro',
+    4: 'Problema no SIPA', 5: 'Apto', 7: 'Sem viagens (PGR)' };
+  function detalhe(chave, el) {
+    const item = acharItem(chave);
+    if (!item) return;
+    const ligarJanela = (jan) => {
+      $$('[data-atualizar]', jan).forEach((b2) => b2.addEventListener('click', (e) => {
+        e.stopPropagation(); atualizar(b2.dataset.atualizar, el);
+      }));
+      // "Abrir" dentro da janela: troca para o motorista / a placa ligada.
+      $$('[data-ir]', jan).forEach((b2) => b2.addEventListener('click', () => {
+        const destino = b2.dataset.ir; C.fecharCamada(); detalhe(destino, el);
+      }));
+    };
+    if (item.brk) detalheMotorista(item, ligarJanela);
+    else detalheVeiculo(item, ligarJanela);
+  }
+
+  function detalheMotorista(m, ligarJanela) {
+    const gs = gerId === 'todas' ? GERENCIADORAS : [G_POR_ID[gerId]];
+    const mensagens = gs.map((g) => ({ g, r: registro(m, g) })).filter((x) => x.r && x.r.mensagem);
+    const placas = [...m.cavalos.map((v) => ({ tipo: 'cavalo', ...v })), ...m.carretas.map((v) => ({ tipo: 'carreta', ...v }))];
+    C.modal({
+      titulo: m.nome,
+      sub: 'CPF ' + esc(cpfDe(m)) + ' · ' + esc(V_POR_ID[vinculoDe(m)].rotulo)
+        + (propDe(m) ? ' · Proprietário: ' + esc(propDe(m)) : ''),
+      larga: true,
+      corpo: `<div data-pb-detalhe="${esc(m.chave)}">
+        ${!ativa ? `<div class="alerta alerta--warn" style="margin-bottom:10px">${ic('warning')}<span>
+          A consulta às gerenciadoras está desligada neste ambiente: o Atualizar fica travado.</span></div>` : ''}
+        ${mensagens.map((x) => {
+          // Vermelho só quando a resposta pede ação; "pesquisa válida" não é alerta de erro.
+          const grave = SIT_POR_ID[situacaoDe(x.r)].chip === 'err';
+          return `<div class="alerta alerta--${grave ? 'err' : 'info'}" style="margin-bottom:10px">${ic(grave ? 'warning' : 'info')}<span>
+          <strong>O que a ${esc(x.g.nome)} disse</strong>${esc(x.r.mensagem)}</span></div>`;
+        }).join('')}
+        <div class="grade-caixa" style="min-height:0;max-height:none"><table class="grade pb-det">
+          <thead><tr><th><span>Gerenciadora</span></th><th><span>Situação</span></th><th><span>Validade</span></th>
+            <th><span>Nº da pesquisa</span></th><th><span>Última consulta</span></th><th class="dir"><span>Ação</span></th></tr></thead>
+          <tbody>${gs.map((g) => {
+            const r = registro(m, g);
+            if (!r) {
+              return `<tr><td class="nw" style="--pg:${g.cor}"><i class="pb-pino" aria-hidden="true"></i><b>${esc(g.nome)}</b></td><td colspan="4" class="mudo">${esc(g.integracao === 'teste'
+                ? 'Integração em teste: ainda sem dado' : 'Sem integração: não há dado')}</td><td class="dir">—</td></tr>`;
+            }
+            const v = textoValidade(r);
+            const n = r.codigo_retorno != null ? Number(r.codigo_retorno) : null;
+            const cod = g.id === 'brasilrisk' && n != null ? 'resposta ' + n + ' (' + (CODIGOS_BRK[n] || 'outra') + ')' : '';
+            return `<tr><td class="nw" style="--pg:${g.cor}"><i class="pb-pino" aria-hidden="true"></i><b>${esc(g.nome)}</b></td><td>${chipSit(situacaoDe(r))}</td>
+              <td class="nw"><span class="num">${esc(v.data)}</span><span class="sub">${esc(v.apoio)}</span></td>
+              <td class="nw"><span class="num">${r.codigo_pesquisa ? esc(r.codigo_pesquisa) : '—'}</span>${cod ? `<span class="sub">${esc(cod)}</span>` : ''}</td>
+              <td class="nw mudo">${esc(textoConsulta(r))}${r.consultado_por ? `<span class="sub">por ${esc(r.consultado_por)}</span>` : ''}</td>
+              <td class="dir nw">${botaoAtualizar(m, g)}</td></tr>`;
+          }).join('')}</tbody></table></div>
+
+        <h3 class="pb-det-tit">De onde veio</h3>
+        ${blocoOrigem(m)}
+
+        <h3 class="pb-det-tit">Cavalos e carretas</h3>
+        ${placas.length ? `<div class="grade-caixa" style="min-height:0;max-height:none"><table class="grade pb-det">
+          <thead><tr><th><span>Tipo</span></th><th><span>Placa</span></th><th><span>A quem pertence</span></th><th class="dir"><span>Ação</span></th></tr></thead>
+          <tbody>${placas.map((v, i) => {
+            const primeiro = placas.findIndex((x) => x.tipo === v.tipo) === i;
+            return `<tr><td class="nw">${esc(v.tipo === 'cavalo' ? 'Cavalo' : 'Carreta')}${primeiro && placas.filter((x) => x.tipo === v.tipo).length > 1
+              ? '<span class="sub">o mais recente</span>' : ''}</td>
+              <td class="nw"><span class="num pb-placa">${esc(v.placa)}</span></td>
+              <td class="pb-prop">${txtDono(v.proprietario)}</td>
+              <td class="dir nw">${botaoIr(chaveDaPlaca(v.tipo, v.placa), v.placa)}</td></tr>`;
+          }).join('')}</tbody></table></div>
+          <p class="mudo pb-det-nota">Placas das solicitações do Forms deste motorista, da mais recente para a mais antiga. O dono é o da solicitação mais recente de cada placa.</p>`
+          : '<p class="mudo">Nenhuma placa de cavalo ou carreta nas solicitações do Forms deste motorista.</p>'}
+      </div>`,
+      pe: '<button class="btn" data-fechar>Fechar</button>',
+      aoAbrir: ligarJanela,
+    });
+  }
+
+  /** Forms, Datapar e cadastro do portal: o que cada origem sabe deste motorista. */
+  function blocoOrigem(m) {
+    const f = m.forms, d = m.datapar;
+    const naoTem = (t) => `<span class="mudo">${t}</span>`;
+    return `<dl class="pb-ficha pb-ficha--origem">
+      <div><dt>Forms</dt><dd>${f ? esc(f.solicitacoes + (f.solicitacoes === 1 ? ' solicitação' : ' solicitações'))
+        + (dataCurta(f.ultima) ? `<span class="sub">a mais recente em ${esc(dataCurta(f.ultima))}</span>` : '') : naoTem('Nunca veio pelo Forms')}</dd></div>
+      <div><dt>Datapar</dt><dd>${d ? esc(d.classificacao || d.tipo || 'Sem classificação') + (d.situacao ? ' · ' + esc(d.situacao) : '')
+        + (d.status_gr ? `<span class="sub">Status GR no Datapar: ${esc(d.status_gr)}</span>` : '')
+        + (dataCurta(d.visto_em) ? `<span class="sub">no último export de ${esc(dataCurta(d.visto_em))}</span>` : '') : naoTem('Não está no Datapar')}</dd></div>
+      <div><dt>Cadastro do portal</dt><dd>${m.id ? 'Sim' : naoTem('Não (só Forms/Datapar)')}</dd></div>
+    </dl>`;
+  }
+
+  function detalheVeiculo(v, ligarJanela) {
+    const cav = v.tipo === 'cavalo';
+    const outro = cav ? 'carreta' : 'cavalo';
+    const ultima = dataCurta(v.ultima);
+    C.modal({
+      titulo: v.placa,
+      sub: (cav ? 'Cavalo' : 'Carreta') + (propDe(v) ? ' · Proprietário: ' + esc(propDe(v)) : ''),
+      larga: true,
+      corpo: `<div data-pb-detalhe="${esc(v.chave)}">
+        <div class="alerta alerta--info" style="margin-bottom:10px">${ic('info')}<span>
+          A pesquisa de placa ainda não está integrada em nenhuma gerenciadora: não há situação nem validade para mostrar.</span></div>
+
+        <h3 class="pb-det-tit" style="margin-top:4px">A quem pertence</h3>
+        <dl class="pb-ficha">
+          <div><dt>Proprietário</dt><dd>${txtDono(v.proprietario)}</dd></div>
+          <div><dt>Solicitações com esta placa</dt><dd class="num">${v.solicitacoes}</dd></div>
+          <div><dt>Solicitação mais recente</dt><dd class="num">${ultima ? esc(ultima) : '—'}</dd></div>
+        </dl>
+
+        <h3 class="pb-det-tit">Motoristas que vieram com ${cav ? 'este cavalo' : 'esta carreta'}</h3>
+        ${v.motoristas.length ? `<div class="grade-caixa" style="min-height:0;max-height:none"><table class="grade pb-det">
+          <thead><tr><th><span>Motorista</span></th><th><span>CPF</span></th><th class="dir"><span>Ação</span></th></tr></thead>
+          <tbody>${v.motoristas.map((m, i) => `<tr>
+            <td>${esc(m.nome || 'Sem nome no Forms')}${i === 0 && v.motoristas.length > 1 ? '<span class="sub">o mais recente</span>' : ''}</td>
+            <td class="nw num">${esc(m.cpf || '—')}</td>
+            <td class="dir nw">${acharItem(chaveDoCpf(m.cpf)) ? botaoIr(chaveDoCpf(m.cpf), m.nome || 'motorista')
+              : '<span class="mudo" title="CPF inválido: não entra na lista de motoristas">—</span>'}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="mudo">Nenhuma solicitação com esta placa trouxe o CPF do motorista.</p>'}
+
+        <h3 class="pb-det-tit">${cav ? 'Carretas' : 'Cavalos'} do conjunto</h3>
+        ${v.pares.length ? `<div class="grade-caixa" style="min-height:0;max-height:none"><table class="grade pb-det">
+          <thead><tr><th><span>Placa</span></th><th><span>A quem pertence</span></th><th class="dir"><span>Ação</span></th></tr></thead>
+          <tbody>${v.pares.map((p) => `<tr><td class="nw"><span class="num pb-placa">${esc(p)}</span></td>
+            <td class="pb-prop">${txtDono(donoDaPlaca(outro, p))}</td>
+            <td class="dir nw">${botaoIr(chaveDaPlaca(outro, p), p)}</td></tr>`).join('')}</tbody></table></div>`
+          : `<p class="mudo">Nenhuma solicitação trouxe ${cav ? 'carreta com este cavalo' : 'cavalo com esta carreta'}.</p>`}
+      </div>`,
+      pe: '<button class="btn" data-fechar>Fechar</button>',
+      aoAbrir: ligarJanela,
+    });
+  }
+
+  /* ---- Exportar: a lista da tela (com os filtros), em .xlsx ---------------- */
+  function exportar() {
+    try {
+      if (!window.gerarXlsx || !window.baixarBlob) throw new Error('gerador de planilha indisponível');
+      const todas = gerId === 'todas';
+      const mot = ehMotorista();
+      const gs = todas ? GERENCIADORAS : [G_POR_ID[gerId]];
+      const b = busca.trim().toUpperCase(), bDig = b.replace(/\D/g, '');
+      const lista = itensDoAlvo().filter(noRecorte)
+        .filter((m) => !filtro || situacaoNaVisao(m) === filtro)
+        .filter((m) => casaBusca(m, b, bDig))
+        .sort(ordem);
+      const juntarPlacas = (l) => l.map((v) => v.placa).join(', ') || '—';
+      let cab, linhas;
+      if (mot) {
+        cab = [{ titulo: 'Motorista', largura: 34 }, { titulo: 'CPF', largura: 16 }, { titulo: 'Proprietário', largura: 30 },
+          { titulo: 'Vínculo', largura: 13 }, { titulo: 'Origem', largura: 18 }, { titulo: 'Classificação no Datapar', largura: 30 },
+          { titulo: 'Situação no Datapar', largura: 16 }, { titulo: 'Cavalos', largura: 18 }, { titulo: 'Carretas', largura: 18 }];
+        if (todas) cab.push({ titulo: 'Situação geral', largura: 24 });
+        gs.forEach((g) => {
+          cab.push({ titulo: g.nome + ' · situação', largura: 24 }, { titulo: g.nome + ' · validade', largura: 14 });
+          if (!todas) cab.push({ titulo: 'Última consulta', largura: 18 }, { titulo: 'Nº da pesquisa', largura: 16 });
+        });
+        linhas = lista.map((m) => {
+          const l = [m.nome, cpfDe(m), propDe(m) || '—', V_POR_ID[vinculoDe(m)].rotulo, O_POR_ID[origemDe(m)].rotulo,
+            (m.datapar && (m.datapar.classificacao || m.datapar.tipo)) || '—', (m.datapar && m.datapar.situacao) || '—', juntarPlacas(m.cavalos), juntarPlacas(m.carretas)];
+          if (todas) l.push(SIT_POR_ID[situacaoNaVisao(m)].rotulo);
+          gs.forEach((g) => {
+            const r = registro(m, g);
+            l.push(r ? SIT_POR_ID[situacaoDe(r)].rotulo : rotuloIntegracao(g), r ? textoValidade(r).data : '—');
+            if (!todas) l.push(textoConsulta(r), r && r.codigo_pesquisa ? r.codigo_pesquisa : '—');
+          });
+          return l;
+        });
+      } else {
+        const cav = alvo === 'cavalo';
+        cab = [{ titulo: 'Placa', largura: 12 }, { titulo: 'Tipo', largura: 10 }, { titulo: 'Proprietário', largura: 32 },
+          { titulo: 'Motoristas', largura: 40 }, { titulo: cav ? 'Carretas do conjunto' : 'Cavalos do conjunto', largura: 22 },
+          { titulo: 'Solicitações', largura: 12 }, { titulo: 'Solicitação mais recente', largura: 16 }, { titulo: 'Pesquisa', largura: 26 }];
+        linhas = lista.map((v) => [v.placa, cav ? 'Cavalo' : 'Carreta', propDe(v) || '—',
+          v.motoristas.map((m) => (m.nome || 'Sem nome') + (m.cpf ? ' (' + m.cpf + ')' : '')).join('; ') || '—',
+          v.pares.join(', ') || '—', v.solicitacoes, dataCurta(v.ultima) || '—', 'Sem integração de placa']);
+      }
+      const h = new Date(), p = (n) => String(n).padStart(2, '0');
+      const blob = window.gerarXlsx(cab, linhas, 'Pesquisa GR');
+      window.baixarBlob(blob, `pesquisa-gr_${alvo}_${todas ? 'todas' : gerId}_${p(h.getDate())}-${p(h.getMonth() + 1)}-${h.getFullYear()}.xlsx`);
+      C.toast('Planilha gerada com ' + linhas.length + ' ' + (mot ? 'motorista(s)' : alvo === 'cavalo' ? 'cavalo(s)' : 'carreta(s)') + '.', 'download');
+    } catch (e) {
+      C.toast('Não foi possível gerar a planilha: ' + e.message, 'error');
+    }
+  }
+
+  /* ======================================================================== */
+  /* Início                                                                    */
+  /* ======================================================================== */
+  function iniciar() {
+    const raiz = document.getElementById('av-pagina');
+    if (!raiz) return;
+    const dens = C.PREF.ler('densidade', null);
+    if (dens) document.documentElement.dataset.densidade = dens;
+    carregar(raiz);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  else iniciar();
+})();

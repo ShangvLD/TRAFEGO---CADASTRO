@@ -30,9 +30,14 @@ const PAPEIS = {
   // ---- Responsável: acompanha e decide em TODOS os módulos ----------------
   // Terceiro, agregado e candidato. É o perfil padrão de quem analisa
   // solicitação — não aprova só um tipo.
+  //
+  // TODOS os responsáveis (este e os restritos abaixo) também PREENCHEM e
+  // ENVIAM o Cadastro Terceiro (decisão de 18/12/2026). A regra de domínio
+  // @jomedlog.com.br do módulo continua valendo. A página inicial não muda:
+  // quem tem painel cai no painel.
   responsavel: {
     rotulo: 'Responsável',
-    formularios: [],
+    formularios: ['terceiro'], // envia o Cadastro Terceiro (decisão de 18/12/2026)
     paineis: '*',
     admin: false,
   },
@@ -42,19 +47,19 @@ const PAPEIS = {
   // "responsavel" acima é o padrão e alcança os três.
   responsavel_terceiro: {
     rotulo: 'Responsável — Terceiro',
-    formularios: [],
+    formularios: ['terceiro'], // envia o Cadastro Terceiro (decisão de 18/12/2026)
     paineis: ['terceiro'],
     admin: false,
   },
   responsavel_agregado: {
     rotulo: 'Responsável — Agregado',
-    formularios: [],
+    formularios: ['terceiro'], // envia o Cadastro Terceiro (decisão de 18/12/2026)
     paineis: ['agregado'],
     admin: false,
   },
   responsavel_candidato: {
     rotulo: 'Responsável — Candidato',
-    formularios: [],
+    formularios: ['terceiro'], // envia o Cadastro Terceiro (decisão de 18/12/2026)
     paineis: ['candidato'],
     admin: false,
   },

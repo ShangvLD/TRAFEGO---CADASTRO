@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Novo cadastro — Tráfego | Jomed</title>
+    <title>Solicitação de cadastro · Terceiro — Tráfego | Jomed</title>
     <link rel="icon" type="image/png" href="/img/logo-jomed.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,10 +12,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/cadastro.css">
+    <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
+    <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
 </head>
-<body class="has-header">
+<body class="has-header pele-v2">
 
     <!-- ============================= HEADER ============================= -->
     <header class="app-header">
@@ -57,8 +60,9 @@
     <main class="page-container">
 
         <section class="card card--hero">
-            <h2>Novo cadastro de terceiro</h2>
+            <h2>Solicitação de cadastro · Terceiro</h2>
             <p>Preencha os dados do condutor, do proprietário e do veículo. Os campos são conferidos na hora — CPF, placa e validade da CNH são validados antes do envio, para a solicitação não voltar por erro de digitação.</p>
+            <a class="hero-trocar" href="/cadastro?tipo=terceiro"><span class="material-symbols-rounded">swap_horiz</span> Trocar o tipo de cadastro</a>
         </section>
 
         <!-- ===================== TIPO DE PESQUISA ===================== -->
@@ -171,9 +175,12 @@
     </main>
 
     <script src="/js/app.js"></script>
+    <script src="/js/lateral.js?v=20261218u"></script>
+    <script src="/js/novos.js"></script>
     <!-- MESMO módulo de validação usado no servidor (uma só fonte de verdade). -->
     <script src="/js/validacao.js"></script>
     <script src="/js/upload.js"></script>
+    <script src="/v2/progresso-form.js?v=20261218h" defer></script>
     <script>
         const V = window.Validacao;
 
@@ -1009,9 +1016,37 @@
         // operações e os documentos vinham do banco e o resto já estava no
         // HTML. A tela mostra "carregando" e desenha uma vez só.
         // ------------------------------------------------------------------
+        /* Escolha feita na tela de Solicitação de cadastro (/cadastro): chega
+           pela URL (?pesquisa=&alvo=). Os cartões de tipo viram um resumo com
+           "Trocar". Sem a escolha na URL (favorito antigo), tudo como antes. */
+        function resumirEscolha() {
+            const tipo = tipoAtual();
+            if (!tipo) return;
+            const alvo = ALVO && (CONFIG.tiposDePesquisa || []).find((t) => t.id === ALVO);
+            const painel = document.getElementById('painel-pesquisa');
+            painel.classList.add('is-escolhido');
+            let r = document.getElementById('escolha-resumo');
+            if (!r) { r = document.createElement('div'); r.id = 'escolha-resumo'; r.className = 'escolha-resumo'; painel.appendChild(r); }
+            r.innerHTML = '<span class="material-symbols-rounded">' + esc(tipo.icone) + '</span>' +
+                '<span><strong>' + esc(tipo.rotulo) + (alvo ? ' · ' + esc(alvo.rotulo) : '') + '</strong>' +
+                '<small>' + esc(tipo.resumo || '') + '</small></span>' +
+                '<a class="btn btn--secundario" href="/cadastro?tipo=terceiro">Trocar</a>';
+        }
+
         (async () => {
             elSecoes.innerHTML = '<p class="form-secao__ajuda">Carregando o formulário...</p>';
+            const qp = new URLSearchParams(location.search);
+            const pedida = qp.get('pesquisa');
             await carregarConfig();
+            if (pedida && (CONFIG.tiposDePesquisa || []).some((t) => t.id === pedida)) {
+                TIPO = pedida;
+                ALVO = qp.get('alvo') || null;
+                ENCONTRADO = null;
+                desenharTiposDePesquisa();
+                if (!ehRenovacao() || ALVO) resumirEscolha();
+                await recarregarFormulario();
+                return;
+            }
             desenharTiposDePesquisa();
             desenharBlocoRenovacao();
             desenharSecoes();

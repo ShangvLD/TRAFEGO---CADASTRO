@@ -114,6 +114,9 @@
         formularios: dados.formularios || [],
         paineis: dados.paineis || [],
       };
+      // Guardado também em window: um script que carregue DEPOIS do evento
+      // (o lateral.js, quando ainda está baixando) usa isto em vez de perdê-lo.
+      window.dadosUsuario = dados;
       document.dispatchEvent(new CustomEvent('usuario-carregado', { detail: dados }));
     }
   } catch (e) {
