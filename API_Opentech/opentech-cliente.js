@@ -11,7 +11,9 @@
  *      Estourou → devolve a última resposta guardada (se houver) e avisa.
  *   3. MEMÓRIA CURTA. A mesma placa consultada de novo dentro de TTL devolve a
  *      resposta guardada. Checklist muda, então o TTL é curto (padrão 10 min).
- *   4. REDUNDÂNCIA SÓ PARA FALHA DE REDE. São 3 endereços (3 operadoras). Se o
+ *   4. HOMOLOGAÇÃO POR PADRÃO, HTTPS OBRIGATÓRIO. Produção só com OT_AMBIENTE=producao
+ *      E OT_PERMITIR_PRODUCAO=true. Endereço http é recusado: a chave vai no corpo.
+ *   5. REDUNDÂNCIA SÓ PARA FALHA DE REDE. São 3 endereços (3 operadoras). Se o
  *      1º não responde, tenta o 2º, depois o 3º. Resposta da OpenTech, mesmo de
  *      erro, NÃO troca de endereço: seria repetir a mesma chamada à toa.
  *
@@ -31,6 +33,8 @@ const NS = 'http://tempuri.org/';
 // Lista fechada. Parâmetros na ordem do WSDL (o ASMX é sensível à ordem).
 const OPERACOES_PERMITIDAS = {
   sgrCheckListConsulta: ['chaveacesso', 'nrplaca', 'cdcli', 'cdpas', 'cdSolicCheckList'],
+  // Autenticação, não negócio: troca usuário/senha por uma chave. Não gera AE nem altera cadastro.
+  sgrLogin: ['usuario', 'senha', 'dominio'],
 };
 const INTEIROS = new Set(['cdcli', 'cdpas', 'cdSolicCheckList']);
 
@@ -97,6 +101,8 @@ function transporteReal() {
         headers: { 'Content-Type': 'text/xml; charset=utf-8', 'SOAPAction': NS + acao },
         body: envelope,
         signal: ctrl.signal,
+        // A senha/chave vão no corpo: nunca seguir redirecionamento para outro endereço.
+        redirect: 'error',
       });
       return { status: r.status, texto: await r.text() };
     } finally { clearTimeout(t); }
@@ -107,7 +113,13 @@ function criar(opts = {}) {
   const dir = opts.dir || __dirname;
   const env = opts.env || lerEnv(dir);
   const chave = env.OT_CHAVE_ACESSO || '';
-  const urls = [env.OT_URL_1, env.OT_URL_2, env.OT_URL_3].filter(Boolean);
+  let chaveSessao = null; // chave obtida no login: só em memória, nunca em arquivo nem na tela
+  const chaveAtual = () => chave || chaveSessao || '';
+  // Homologação é o padrão: só vira produção por escolha explícita no .env.
+  const ambiente = String(env.OT_AMBIENTE || 'homologacao').toLowerCase() === 'producao' ? 'producao' : 'homologacao';
+  const urls = (ambiente === 'producao'
+    ? [env.OT_URL_1, env.OT_URL_2, env.OT_URL_3]
+    : [env.OT_URL_HOMOLOGACAO]).filter(Boolean);
   const timeoutMs = Number(env.OT_TIMEOUT_MS || 20000);
 
   const limitador = opts.limitador || criarLimitador({
@@ -118,30 +130,34 @@ function criar(opts = {}) {
   const memoria = opts.memoria || criarMemoria(Number(opts.ttlMs || 10 * 60000));
   const transporte = opts.transporte || transporteReal();
 
-  /** Tira a chave de qualquer texto que vá para log/tela. */
+  /** Tira chave, senha e usuário de qualquer texto que vá para log/tela. */
   const mascarar = (txt) => {
     let s = String(txt == null ? '' : txt);
-    if (chave) s = s.split(chave).join('***');
-    return s.replace(/<chaveacesso>[^<]*<\//gi, '<chaveacesso>***</');
+    for (const seg of [env.OT_SENHA, env.OT_USUARIO, chave, chaveSessao]) {
+      if (seg && String(seg).length >= 3) s = s.split(String(seg)).join('***');
+    }
+    return s.replace(/<(chaveacesso|senha|usuario)>[^<]*<\//gi, '<$1>***</');
   };
 
   function montarCorpo(operacao, params) {
     const ordem = OPERACOES_PERMITIDAS[operacao];
     const partes = ordem.map((nome) => {
-      const v = nome === 'chaveacesso' ? chave : params[nome];
+      const v = nome === 'chaveacesso' ? chaveAtual() : params[nome];
       if (v === undefined || v === null || v === '') return INTEIROS.has(nome) ? `<${nome}>0</${nome}>` : `<${nome}></${nome}>`;
       return `<${nome}>${esc(INTEIROS.has(nome) ? parseInt(v, 10) || 0 : v)}</${nome}>`;
     });
     return `<${operacao} xmlns="${NS}">${partes.join('')}</${operacao}>`;
   }
 
-  function interpreta(texto) {
+  function interpreta(texto, operacao) {
     const falha = campo(texto, 'faultstring');
     if (falha) return { falhaSoap: mascarar(falha) };
+    const chaveBruta = campo(texto, 'ReturnKey');
     return {
       returnId: campo(texto, 'ReturnID'),
       descricao: mascarar(campo(texto, 'ReturnDescription')),
-      chaveRetorno: mascarar(campo(texto, 'ReturnKey')),
+      // No login o ReturnKey é a chave nova: login() a guarda em memória e a tira daqui.
+      chaveRetorno: operacao === 'sgrLogin' ? chaveBruta : mascarar(chaveBruta),
     };
   }
 
@@ -154,14 +170,23 @@ function criar(opts = {}) {
       return { origem: 'erro', erro: 'OT_SOMENTE_LEITURA=false: este cliente só faz consulta' };
     }
     if (!opts.transporte) {
-      if (!chave) return { origem: 'erro', erro: 'OT_CHAVE_ACESSO vazio no .env' };
-      if (env.OT_PERMITIR_PRODUCAO !== 'true') {
-        return { origem: 'erro', erro: 'só existe produção: acrescente OT_PERMITIR_PRODUCAO=true no .env, com autorização' };
+      if (operacao === 'sgrLogin') {
+        if (!env.OT_USUARIO || !env.OT_SENHA) return { origem: 'erro', erro: 'OT_USUARIO ou OT_SENHA vazios no .env' };
+      } else if (!chaveAtual()) {
+        return { origem: 'erro', erro: 'sem chave de acesso: faça o login ou preencha OT_CHAVE_ACESSO no .env' };
+      }
+      if (ambiente === 'producao' && env.OT_PERMITIR_PRODUCAO !== 'true') {
+        return { origem: 'erro', erro: 'OT_AMBIENTE=producao exige OT_PERMITIR_PRODUCAO=true no .env, com autorização' };
+      }
+      // A chave (e, no login, a senha) vão no CORPO da chamada: em http ficariam em texto aberto.
+      if (urls.some((u) => !/^https:\/\//i.test(u))) {
+        return { origem: 'erro', erro: 'endereço sem https: recusado, a chave trafegaria em texto aberto' };
       }
     }
-    if (!urls.length) return { origem: 'erro', erro: 'nenhum OT_URL_* no .env' };
+    if (!urls.length) return { origem: 'erro', erro: ambiente === 'producao' ? 'nenhum OT_URL_1..3 no .env' : 'OT_URL_HOMOLOGACAO vazio no .env' };
 
-    const guardado = memoria.get(memoKey);
+    const usaMemoria = operacao !== 'sgrLogin'; // a chave do login nunca vai para a memória de respostas
+    const guardado = usaMemoria ? memoria.get(memoKey) : null;
     if (guardado && guardado.fresco) return Object.assign({ origem: 'memoria' }, guardado.valor);
 
     const motivo = limitador.bloqueio();
@@ -176,12 +201,25 @@ function criar(opts = {}) {
     for (let i = 0; i < urls.length; i++) {
       try {
         const resp = await transporte({ url: urls[i], acao: operacao, corpo, timeoutMs });
-        const dados = interpreta(resp.texto);
+        const dados = interpreta(resp.texto, operacao);
         dados.httpStatus = resp.status;
         dados.endereco = i + 1;
+        dados.ambiente = ambiente;
         dados.consultadoEm = new Date().toISOString();
+        // HTTP de erro SEM resposta SOAP não é resposta do serviço (ex.: página de proteção do
+        // Cloudflare). Mostrar isso como "resposta com campos vazios" enganaria.
+        if (resp.status >= 400 && !dados.falhaSoap) {
+          const cf = /cloudflare/i.test(resp.texto);
+          return { origem: 'erro', motivo: 'http', httpStatus: resp.status, endereco: i + 1, ambiente,
+            erro: cf ? `HTTP ${resp.status}: bloqueado pelo Cloudflare (página de proteção, não é resposta do serviço)`
+                     : `HTTP ${resp.status} sem resposta SOAP` };
+        }
+        if (!dados.falhaSoap && dados.returnId == null) {
+          return { origem: 'erro', motivo: 'inesperada', httpStatus: resp.status, endereco: i + 1, ambiente,
+            erro: 'resposta sem ReturnID: não é o formato sgrData documentado' };
+        }
         // Só guarda resposta de verdade (sem falha SOAP e sem HTTP de erro).
-        if (!dados.falhaSoap && resp.status >= 200 && resp.status < 300) memoria.set(memoKey, dados);
+        if (usaMemoria && !dados.falhaSoap && resp.status >= 200 && resp.status < 300) memoria.set(memoKey, dados);
         return Object.assign({ origem: 'opentech' }, dados);
       } catch (e) {
         falhas.push(`endereço ${i + 1}: ${mascarar(e && e.message)}`);
@@ -189,6 +227,21 @@ function criar(opts = {}) {
     }
     if (guardado) return Object.assign({ origem: 'memoria-vencida', aviso: 'rede: ' + falhas.join(' | ') }, guardado.valor);
     return { origem: 'erro', erro: 'nenhum dos endereços respondeu — ' + falhas.join(' | ') };
+  }
+
+  /**
+   * Troca usuário/senha por uma chave (sgrLogin). A chave fica SÓ na memória deste processo:
+   * não volta no resultado, não vai para arquivo, não é impressa. Devolve se obteve e o tamanho.
+   */
+  async function login() {
+    const r = await executar('sgrLogin', { usuario: env.OT_USUARIO, senha: env.OT_SENHA, dominio: env.OT_DOMINIO }, 'login');
+    if (r.origem !== 'opentech') return r;
+    const k = r.chaveRetorno;
+    delete r.chaveRetorno;
+    r.chaveObtida = !r.falhaSoap && !!k;
+    r.chaveTamanho = k ? k.length : 0;
+    if (r.chaveObtida) chaveSessao = k;
+    return r;
   }
 
   /** Situação de um checklist, pela placa e/ou pelo código da solicitação. */
@@ -206,7 +259,7 @@ function criar(opts = {}) {
     return executar('sgrCheckListConsulta', params, key);
   }
 
-  return { consultarChecklist, executar, mascarar, _limitador: limitador, _memoria: memoria, _montarCorpo: montarCorpo };
+  return { consultarChecklist, login, temChave: () => !!chaveAtual(), executar, mascarar, ambiente, _limitador: limitador, _memoria: memoria, _montarCorpo: montarCorpo };
 }
 
-module.exports = { criar, criarLimitador, criarMemoria, OPERACOES_PERMITIDAS, placaLimpa };
+module.exports = { criar, criarLimitador, criarMemoria, lerEnv, OPERACOES_PERMITIDAS, placaLimpa };
