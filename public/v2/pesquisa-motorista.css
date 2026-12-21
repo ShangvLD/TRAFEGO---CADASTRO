@@ -66,3 +66,27 @@
 .av .pb-brk .pb-brk__acoes { margin-top: 6px; }
 .av [data-pb-detalhe] > [data-pb-cadastro] > .det-vazio { padding: 10px 0; }
 .av [data-pb-docs] > .bloco-tit:first-child { margin-top: 18px; }
+
+/* ---------------------------------------------------------------------------
+   7. CARDS QUE FILTRAM (21/12/2026)
+
+   Clicar num card aplica o recorte dele na lista; clicar de novo tira. O card
+   em si continua sendo a peça .kpi de sempre — esta casca só dá o
+   comportamento de botão, a mão do mouse, o foco visível para quem usa
+   teclado e a marca de "ligado". Sem isso o card parecia estático e o time
+   tinha que ir ao select para ver "só os que precisam de ação".
+   --------------------------------------------------------------------------- */
+.av .kpi-clic { cursor: pointer; border-radius: 14px; }
+.av .kpi-clic > .kpi { height: 100%; transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease; }
+.av .kpi-clic:hover > .kpi { border-color: #c3ccd8; box-shadow: 0 6px 18px -10px rgba(16, 36, 60, .45); transform: translateY(-1px); }
+.av .kpi-clic:focus-visible { outline: none; }
+.av .kpi-clic:focus-visible > .kpi { outline: 2px solid var(--pri, #00447a); outline-offset: 2px; }
+.av .kpi-clic--on > .kpi { border-color: var(--pri, #00447a); box-shadow: inset 0 0 0 1px var(--pri, #00447a); }
+.av .kpi-clic--on > .kpi .kpi__rot::after {
+    content: "filtrando"; margin-left: 6px; padding: .1em .45em; border-radius: 999px;
+    background: var(--pri, #00447a); color: #fff; font-size: .68rem; font-weight: 600;
+    letter-spacing: .02em; vertical-align: middle;
+}
+@media (prefers-reduced-motion: reduce) {
+    .av .kpi-clic > .kpi, .av .kpi-clic:hover > .kpi { transition: none; transform: none; }
+}

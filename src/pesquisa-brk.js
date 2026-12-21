@@ -232,6 +232,9 @@ function motoristasDoForms(respostas) {
   return mapa;
 }
 
+/** Dono do veículo de quem é frota: a própria transportadora (21/12/2026). */
+const PROPRIETARIO_FROTA = 'JOMED TRANSPORTES';
+
 /* ---- Vínculo a partir da "Classificação" do Datapar ------------------------
    No WR o vínculo está na classificação ("13 - MOTORISTA TERCEIRO",
    "15 - MOTORISTA AGREGADO", "19 - MOTORISTA FROTA", "52 - MOTORISTA FROTA -
@@ -691,11 +694,15 @@ function criar(opts = {}) {
       resumo[classificar(m.reg, t).situacao] += 1;
       const placas = frota.porCpf[m.cpf] || { cavalos: [], carretas: [] };
       // CPF inteiro só na lista da tela de trabalho (ver o cabeçalho deste arquivo).
+      const vinculo = m.datapar ? vinculoDoDatapar(m.datapar.classificacao) : null;
       return Object.assign({ condutor_id: m.condutor_id, nome: m.nome, cpf: cpfFormatado(m.cpf),
         origens: [...new Set(m.origens)], // 'cadastro' | 'forms' | 'datapar'
-        vinculo: m.datapar ? vinculoDoDatapar(m.datapar.classificacao) : null,
+        vinculo,
         datapar: m.datapar, forms: m.forms,
-        proprietario: donos[m.cpf] || null,
+        // Motorista de frota dirige veículo da casa: o proprietário é a própria
+        // transportadora (decisão do Victor em 21/12/2026). Não é dado inventado,
+        // é o que o vínculo diz. Se o Forms trouxe um proprietário, ele manda.
+        proprietario: donos[m.cpf] || (vinculo === 'frota' ? PROPRIETARIO_FROTA : null),
         cavalos: placas.cavalos.map(comDono('cavalo')),
         carretas: placas.carretas.map(comDono('carreta')) }, publico(m.cpf, m.reg, {}));
     });

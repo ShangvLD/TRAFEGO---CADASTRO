@@ -87,6 +87,37 @@
   const SIT_POR_ID = Object.fromEntries(SIT.map((s) => [s.id, s]));
   const gravidade = (id) => { const i = SIT.findIndex((s) => s.id === id); return i < 0 ? SIT.length - 1 : i; };
 
+  /* ---- Conjuntos de situações: o veredito da gerenciadora -----------------
+     Pedido do Victor em 21/12/2026: filtrar por aprovado, em andamento e
+     reprovado. A BRK não devolve a palavra "reprovado". Ela devolve apto
+     (código 5), em andamento (2) e respostas conclusivas que NÃO aprovam
+     (3 problema de cadastro, 4 SIPA, 7 sem viagens) — as três que a tela
+     chama de Pendência. Então aqui "Reprovado" quer dizer "respondeu e não
+     aprovou", e o (i) do filtro diz isso.
+
+     Quem não tem pesquisa (código 1) e quem nunca foi consultado ficam FORA
+     dos três: sem resposta não é veredito, e virar "reprovado" seria acusar
+     o motorista de algo que a gerenciadora não disse. Esses dois continuam
+     com filtro próprio na lista de situações.
+
+     'acao' não é veredito: é o que o card "Precisam de ação" já somava. */
+  const CONJUNTOS = [
+    { id: 'ap_aprovado', rotulo: 'Aprovado', sits: ['valida', 'vence_em_breve'],
+      ajuda: 'A gerenciadora aprovou e a pesquisa está dentro da validade (inclui as que vencem em breve).' },
+    { id: 'ap_andamento', rotulo: 'Em andamento', sits: ['em_andamento'],
+      ajuda: 'A gerenciadora recebeu e ainda está pesquisando.' },
+    { id: 'ap_reprovado', rotulo: 'Reprovado', sits: ['pendencia'],
+      ajuda: 'A gerenciadora respondeu e não aprovou: há pendência no cadastro do motorista. Não entram aqui quem está sem pesquisa nem quem nunca foi consultado — sem resposta não é reprovação.' },
+    { id: 'acao', rotulo: 'Precisam de ação', sits: ['pendencia', 'vencida', 'sem_pesquisa'],
+      ajuda: 'Pendência na gerenciadora, vencida ou sem pesquisa válida.' },
+  ];
+  const CONJ_POR_ID = Object.fromEntries(CONJUNTOS.map((c) => [c.id, c]));
+  /** As situações que o filtro atual aceita, ou null quando não há filtro. */
+  const sitsDoFiltro = () => (CONJ_POR_ID[filtro] ? CONJ_POR_ID[filtro].sits : filtro ? [filtro] : null);
+  const casaFiltro = (m) => { const l = sitsDoFiltro(); return !l || l.includes(situacaoNaVisao(m)); };
+  const rotuloDoFiltro = () => (CONJ_POR_ID[filtro] ? CONJ_POR_ID[filtro].rotulo
+    : SIT_POR_ID[filtro] ? SIT_POR_ID[filtro].rotulo : '');
+
   /* ---- Vínculo do motorista (recorte da tela: muda os cards E a lista) ---- */
   const VINCULOS = [
     { id: 'agregado', rotulo: 'Agregado' },
@@ -255,6 +286,7 @@
     if (vinculo !== 'todos' && ehMotorista()) l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
     if (origemF !== 'todas' && ehMotorista()) l.push({ k: 'orig', t: 'Origem: ' + O_POR_ID[origemF].rotulo });
     if (proprietarioF) l.push({ k: 'prop', t: 'Proprietário: ' + proprietarioF });
+    if (filtro) l.push({ k: 'sit', t: rotuloDoFiltro() });
     return l;
   }
 
@@ -311,7 +343,7 @@
     const b = busca.trim().toUpperCase();
     const bDig = b.replace(/\D/g, '');
     const lista = base
-      .filter((m) => !filtro || situacaoNaVisao(m) === filtro)
+      .filter(casaFiltro)
       .filter((m) => casaBusca(m, b, bDig))
       .sort(ordem);
     const sig = [alvo, gerId, vinculo, origemF, proprietarioF, filtro, busca].join('|');
@@ -346,15 +378,15 @@
           'Quando uma solicitação do Forms trouxer a placa, ' + oVeic + ' aparece aqui.')}
 
       <div class="grade-kpis grade-kpis--4">${mot ? `
-        ${kpi('Motoristas', total, proprietarioF || origemF !== 'todas' ? 'com os filtros' : nomeVinc ? comVinc : 'cadastro, Forms e Datapar', null,
-          (nomeVinc ? 'Motoristas ' + comVinc + '.' : 'Todos os motoristas do cadastro do portal, do Forms e do Datapar, sem repetir CPF.') + ' É a soma das 7 situações.' + geral)}
-        ${kpi('Precisam de ação', total ? precisaAcao : null, 'pendência, vencida ou sem pesquisa', precisaAcao ? 'err' : null,
-          'Soma de Pendência na gerenciadora, Vencida e Sem pesquisa válida.' + geral)}
-        ${kpi('Vencem em ' + AVISO_DIAS + ' dias', total ? conta.vence_em_breve : null, 'aprovadas, perto de vencer', conta.vence_em_breve ? 'warn' : null,
-          'Pesquisa aprovada com validade entre hoje e ' + AVISO_DIAS + ' dias.' + geral)}
-        ${kpi('Sem consulta', total ? conta.sem_dado : null, todas ? 'sem resposta em nenhuma gerenciadora' : 'nunca consultados na ' + g.nome, null,
+        ${kpiFiltro('', kpi('Motoristas', total, proprietarioF || origemF !== 'todas' ? 'com os filtros' : nomeVinc ? comVinc : 'cadastro, Forms e Datapar', null,
+          (nomeVinc ? 'Motoristas ' + comVinc + '.' : 'Todos os motoristas do cadastro do portal, do Forms e do Datapar, sem repetir CPF.') + ' É a soma das 7 situações. Clique para tirar o filtro da lista.' + geral))}
+        ${kpiFiltro('acao', kpi('Precisam de ação', total ? precisaAcao : null, 'pendência, vencida ou sem pesquisa', precisaAcao ? 'err' : null,
+          'Soma de Pendência na gerenciadora, Vencida e Sem pesquisa válida. Clique para ver só esses na lista.' + geral))}
+        ${kpiFiltro('vence_em_breve', kpi('Vencem em ' + AVISO_DIAS + ' dias', total ? conta.vence_em_breve : null, 'aprovadas, perto de vencer', conta.vence_em_breve ? 'warn' : null,
+          'Pesquisa aprovada com validade entre hoje e ' + AVISO_DIAS + ' dias. Clique para ver só esses na lista.' + geral))}
+        ${kpiFiltro('sem_dado', kpi('Sem consulta', total ? conta.sem_dado : null, todas ? 'sem resposta em nenhuma gerenciadora' : 'nunca consultados na ' + g.nome, null,
           (todas ? 'Motoristas sem resposta conclusiva em nenhuma gerenciadora com integração.'
-            : 'Motoristas sem nenhuma resposta conclusiva da ' + g.nome + '.') + ' Não contam como aprovados nem reprovados.')}` : kpisVeiculo(base, A)}
+            : 'Motoristas sem nenhuma resposta conclusiva da ' + g.nome + '.') + ' Não contam como aprovados nem reprovados. Clique para ver só esses na lista.'))}` : kpisVeiculo(base, A)}
       </div>
 
       ${total ? `<section class="cartao cartao--tabela">
@@ -364,7 +396,15 @@
           <label class="sr" for="pb-sit">Situação${todas ? ' (a mais grave entre as gerenciadoras)' : ''}</label>
           <select id="pb-sit" class="pb-sel">
             <option value="">${todas ? 'Todas as situações gerais' : 'Todas as situações'} (${total})</option>
-            ${SIT.map((x) => `<option value="${x.id}" ${filtro === x.id ? 'selected' : ''} ${conta[x.id] ? '' : 'disabled'}>${esc(x.rotulo)} (${conta[x.id]})</option>`).join('')}
+            ${['Aprovação na gerenciadora', 'Atenção'].map((titulo) => `<optgroup label="${titulo}">
+              ${CONJUNTOS.filter((c) => (titulo === 'Atenção') === (c.id === 'acao')).map((c) => {
+                const n = c.sits.reduce((a, id) => a + conta[id], 0);
+                return `<option value="${c.id}" ${filtro === c.id ? 'selected' : ''} ${n || filtro === c.id ? '' : 'disabled'}>${esc(c.rotulo)} (${n})</option>`;
+              }).join('')}
+            </optgroup>`).join('')}
+            <optgroup label="Situação detalhada">
+              ${SIT.map((x) => `<option value="${x.id}" ${filtro === x.id ? 'selected' : ''} ${conta[x.id] ? '' : 'disabled'}>${esc(x.rotulo)} (${conta[x.id]})</option>`).join('')}
+            </optgroup>
           </select>
           <span class="direita mudo num" style="font-size:.88rem" aria-live="polite">${lista.length} de ${total}</span>
         </div>
@@ -403,6 +443,18 @@
 
   function kpi(rotulo, valor, apoio, tom, info) {
     return P.kpi({ rotulo, valor, apoio, tom, info });
+  }
+
+  /** Card que filtra a lista ao clicar. `id` vazio = tirar o filtro.
+      Fica como role="button" com tabindex para funcionar no teclado também:
+      quem navega por Tab chega nele e Enter/Espaço aplicam o filtro. */
+  function kpiFiltro(id, html) {
+    // O card "Motoristas" (id vazio) nunca fica marcado: ele é o "sem filtro",
+    // e um selo "filtrando" permanente ali só confundiria.
+    const ligado = !!id && filtro === id;
+    return `<div class="kpi-clic${ligado ? ' kpi-clic--on' : ''}" role="button" tabindex="0"
+      data-kpi="${id}" aria-pressed="${ligado}"
+      title="${id ? (ligado ? 'Clique para tirar este filtro' : 'Clique para filtrar a lista') : 'Clique para mostrar todos'}">${html}</div>`;
   }
 
   /* ---- Uma gerenciadora: situação, validade, consulta e Atualizar --------- */
@@ -499,7 +551,7 @@
     }));
     const bl = $('#pb-limpar', el);
     if (bl) bl.addEventListener('click', () => {
-      ['ger', 'vinc', 'orig', 'prop'].forEach(tirarFiltro); desenhar(el);
+      ['ger', 'vinc', 'orig', 'prop', 'sit'].forEach(tirarFiltro); desenhar(el);
       const f = $('#pb-filtros', el); if (f) f.focus();
     });
     const mais = $('#pb-mais', el);
@@ -513,6 +565,19 @@
     if (ex) ex.addEventListener('click', () => exportar());
     const fs = $('#pb-sit', el);
     if (fs) fs.addEventListener('change', () => { filtro = fs.value || null; desenhar(el); });
+    // Cards: clicar aplica (ou tira) o filtro daquele recorte.
+    $$('[data-kpi]', el).forEach((c) => {
+      const aplicar = () => {
+        const id = c.dataset.kpi;
+        filtro = !id || filtro === id ? null : id;
+        desenhar(el);
+        const volta = $(`[data-kpi="${id}"]`, el); if (volta) volta.focus();
+      };
+      c.addEventListener('click', aplicar);
+      c.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aplicar(); }
+      });
+    });
     const bb = $('#pb-busca', el);
     let t;
     if (bb) bb.addEventListener('input', () => {
@@ -562,6 +627,7 @@
     if (k === 'vinc') { vinculo = 'todos'; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
     if (k === 'orig') { origemF = 'todas'; filtro = null; }
     if (k === 'prop') { proprietarioF = ''; filtro = null; }
+    if (k === 'sit') filtro = null;
   }
   function abrirFiltros(el) {
     const cadastro = itensDoAlvo();
@@ -604,7 +670,7 @@
       aoAbrir: (g) => {
         const voltar = () => { const f = $('#pb-filtros', el); if (f) f.focus(); };
         $('[data-acao=limpar]', g).addEventListener('click', () => {
-          ['ger', 'vinc', 'orig', 'prop'].forEach(tirarFiltro); C.fecharCamada(); desenhar(el); voltar();
+          ['ger', 'vinc', 'orig', 'prop', 'sit'].forEach(tirarFiltro); C.fecharCamada(); desenhar(el); voltar();
         });
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
           trocarGerenciadora($('#pf-ger', g).value);
@@ -997,7 +1063,7 @@
       const gs = todas ? GERENCIADORAS : [G_POR_ID[gerId]];
       const b = busca.trim().toUpperCase(), bDig = b.replace(/\D/g, '');
       const lista = itensDoAlvo().filter(noRecorte)
-        .filter((m) => !filtro || situacaoNaVisao(m) === filtro)
+        .filter(casaFiltro)
         .filter((m) => casaBusca(m, b, bDig))
         .sort(ordem);
       const juntarPlacas = (l) => l.map((v) => v.placa).join(', ') || '—';
