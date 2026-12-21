@@ -490,6 +490,12 @@ function criar(opts = {}) {
   const timeoutMs = Number(env.BR_TIMEOUT_MS || 20000);
   // 5 min por motorista (confirmado pelo Victor em 18/12/2026).
   const cooldownForcarMin = Number(env.BR_COOLDOWN_FORCAR_MIN || 5);
+  /* De quantos em quantos minutos a carga automática roda. O Victor definiu
+     5 a 10 minutos em 21/12/2026, para quem acompanha uma solicitação ver a
+     pesquisa virar válida logo depois de enviar o formulário.
+     Fica VAZIO até a carga existir de fato: a tela só promete a próxima
+     atualização quando há quem a faça. Ligar = definir BR_CARGA_MIN. */
+  const cargaMin = Number(env.BR_CARGA_MIN) > 0 ? Number(env.BR_CARGA_MIN) : null;
   const cooldownForcarMs = cooldownForcarMin * 60000;
 
   const ativa = () => env.BR_ATIVA === 'true' && !!env.BR_LOGIN && !!env.BR_SENHA;
@@ -711,7 +717,7 @@ function criar(opts = {}) {
       if (m.reg && m.reg.consultado_em) pesquisaEm = maisNova(pesquisaEm, m.reg.consultado_em);
       if (m.datapar && m.datapar.visto_em) dataparEm = maisNova(dataparEm, m.datapar.visto_em);
     }
-    const atualizacao = { pesquisa: pesquisaEm, datapar: dataparEm, agora: new Date().toISOString() };
+    const atualizacao = { pesquisa: pesquisaEm, datapar: dataparEm, agora: new Date().toISOString(), cadencia_min: cargaMin };
 
     const resumo = { total: porCpf.size };
     SITUACOES.forEach((s) => { resumo[s.id] = 0; });
