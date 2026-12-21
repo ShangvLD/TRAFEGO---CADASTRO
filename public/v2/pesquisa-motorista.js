@@ -633,6 +633,16 @@
     const cadastro = itensDoAlvo();
     const mot = ehMotorista();
     const donos = [...new Set(cadastro.map(propDe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    // As contas da gaveta seguem o recorte da tela (vínculo, origem,
+    // proprietário), as mesmas dos cards — senão o número aqui dentro
+    // contradiria o número lá fora.
+    const noRec = cadastro.filter(noRecorte);
+    const contaF = Object.fromEntries(SIT.map((x) => [x.id, 0]));
+    noRec.forEach((m) => { contaF[situacaoNaVisao(m)] += 1; });
+    const opcao = (valor, rotulo, n) =>
+      `<option value="${valor}" ${filtro === valor ? 'selected' : ''} ${n || filtro === valor ? '' : 'disabled'}>${esc(rotulo)} (${n})</option>`;
+    const grupoConj = (titulo, so) => `<optgroup label="${titulo}">${CONJUNTOS.filter(so)
+      .map((c) => opcao(c.id, c.rotulo, c.sits.reduce((a, id) => a + contaF[id], 0))).join('')}</optgroup>`;
     C.gaveta({
       titulo: 'Filtros',
       sub: 'Vazio significa "todos". Os filtros mudam os cards e a lista.',
@@ -643,6 +653,17 @@
             ${GERENCIADORAS.map((x) => `<option value="${x.id}" ${x.id === gerId ? 'selected' : ''}>${esc(x.nome)}${rotuloIntegracao(x) ? ' (' + esc(rotuloIntegracao(x)) + ')' : ''}</option>`).join('')}
           </select></label>
           <p class="mudo">"Todas" mostra uma coluna por gerenciadora. Só a BrasilRisk tem integração hoje, e só para motorista.</p>
+          ${mot ? `<label class="campo"><span>Situação da pesquisa</span><select id="pf-sit">
+            <option value="">Todas (${noRec.length})</option>
+            ${grupoConj('Aprovação na gerenciadora', (c) => c.id !== 'acao')}
+            ${grupoConj('Atenção', (c) => c.id === 'acao')}
+            <optgroup label="Situação detalhada">
+              ${SIT.map((x) => opcao(x.id, x.rotulo, contaF[x.id])).join('')}
+            </optgroup>
+          </select></label>
+          <p class="mudo">A BrasilRisk não devolve a palavra "reprovado": <b>Reprovado</b> aqui é quem ela respondeu
+            e não aprovou (pendência no cadastro). Quem está sem pesquisa e quem nunca foi consultado ficam de fora
+            dos três — sem resposta não é veredito. É o mesmo filtro dos cards da tela.</p>` : ''}
         </div>
         <div class="secao-f"><h3>${mot ? 'Motorista' : rotuloColuna()}</h3>
           ${mot ? `<label class="campo"><span>Vínculo</span><select id="pf-vinc">
@@ -663,7 +684,7 @@
           <label class="campo"><span>Proprietário</span>
             <input type="search" id="pf-prop" list="pf-prop-lista" value="${esc(proprietarioF)}" placeholder="Digite o nome" autocomplete="off">
             <datalist id="pf-prop-lista">${donos.map((d) => `<option value="${esc(d)}"></option>`).join('')}</datalist></label>
-          <p class="mudo">${mot ? 'O proprietário é o que acompanhou o motorista na solicitação mais recente do Forms.'
+          <p class="mudo">${mot ? 'O proprietário é o que acompanhou o motorista na solicitação mais recente do Forms. Quem é de frota aparece como JOMED TRANSPORTES: o veículo é da casa.'
             : 'O proprietário é o da solicitação mais recente do Forms que trouxe esta placa. O vínculo vale só para motorista.'}</p>
         </div>`,
       pe: `<button class="btn" data-acao="limpar">Limpar tudo</button><button class="btn btn--pri" data-acao="aplicar">Aplicar</button>`,
@@ -680,6 +701,9 @@
           if (v !== vinculo) { vinculo = v; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
           const p = $('#pf-prop', g).value.trim();
           if (p !== proprietarioF) { proprietarioF = p; filtro = null; }
+          // Por último: trocar vínculo/origem/proprietário zera a situação, então
+          // ler o campo depois é o que faz "Frota + Reprovado" de uma vez só valer.
+          if ($('#pf-sit', g)) filtro = $('#pf-sit', g).value || null;
           C.fecharCamada(); desenhar(el); voltar();
         });
         const campo = $('#pf-prop', g);
