@@ -455,7 +455,11 @@ function repositorioSql() {
         // ATIVO e "AG. LIBERAÇÃO" (decisão do Victor, 18/12/2026): os em
         // liberação aparecem normalmente, respeitando o vínculo da
         // classificação. Só os INATIVO ficam de fora.
-        `SELECT cpf, nome, tipo, situacao, status_gr, classificacao, centro_custo, visto_em
+        // uf, municipio, categoria e registrado entraram em 21/12/2026: são os
+        // recortes que o Tráfego pediu na tela (de onde o motorista é, que CNH
+        // tem, se está registrado). O robô já gravava; ninguém lia.
+        `SELECT cpf, nome, tipo, situacao, status_gr, classificacao, centro_custo, visto_em,
+                uf, municipio, categoria, registrado
            FROM motoristas_wr
           WHERE upper(trim(situacao)) IN ('ATIVO', 'AG. LIBERAÇÃO')`
       ).all();
@@ -677,7 +681,12 @@ function criar(opts = {}) {
     for (const d of datapar) {
       if (!cpfValido(apenasDigitos(d.cpf))) continue;
       const m = entrar(d.cpf, { datapar: { tipo: d.tipo || null, situacao: d.situacao || null, status_gr: d.status_gr || null,
-        classificacao: d.classificacao || null, centro_custo: d.centro_custo || null, visto_em: d.visto_em || null } });
+        classificacao: d.classificacao || null, centro_custo: d.centro_custo || null, visto_em: d.visto_em || null,
+        uf: util(d.uf) || null, municipio: util(d.municipio) || null,
+        // A categoria vem do WR às vezes em minúscula ("ae"): normalizar aqui
+        // evita duas opções iguais no filtro da tela.
+        categoria: d.categoria ? String(d.categoria).trim().toUpperCase() : null,
+        registrado: util(d.registrado) || null } });
       if (!m.nome && d.nome) m.nome = String(d.nome).replace(/\s+/g, ' ').trim();
       m.origens.push('datapar');
     }

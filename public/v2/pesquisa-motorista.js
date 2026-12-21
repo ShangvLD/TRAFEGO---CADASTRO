@@ -148,7 +148,28 @@
     const f = o.includes('forms'), d = o.includes('datapar');
     return f && d ? 'forms_datapar' : f ? 'forms' : d ? 'datapar' : 'cadastro';
   }
-  let origemF = 'todas';      // filtro "Origem" da aba lateral
+  /* ---- Recortes vindos do WR (robô do Datapar) ----------------------------
+     O robô já gravava estes campos por CPF; até 21/12/2026 a tela não os lia.
+     São os recortes que o Tráfego pediu: de onde o motorista é, que CNH tem,
+     como está classificado e se é registrado. Valor vazio = "todos".
+     A origem (Forms/Datapar) continua aparecendo na linha da lista e na
+     exportação; o que saiu foi o filtro por origem, que ninguém usava.       */
+  const CAMPOS_WR = [
+    { id: 'uf', rotulo: 'UF', ajuda: 'Estado do endereço do motorista no WR.' },
+    { id: 'municipio', rotulo: 'Município', ajuda: 'Cidade do endereço do motorista no WR.' },
+    { id: 'categoria', rotulo: 'Categoria da CNH', ajuda: 'Categoria da habilitação no WR.' },
+    { id: 'classificacao', rotulo: 'Classificação', ajuda: 'A classificação crua do WR, com o código.' },
+    { id: 'registrado', rotulo: 'Registrado', ajuda: 'Se o WR marca o motorista como registrado.' },
+  ];
+  const wrF = {};             // { uf: 'SP', ... } — só o que está filtrado
+  const wrDe = (m, c) => (m.datapar && m.datapar[c] ? String(m.datapar[c]).trim() : '');
+  const casaWR = (m) => CAMPOS_WR.every((c) => !wrF[c.id] || wrDe(m, c.id) === wrF[c.id]);
+  /** Os valores que existem hoje num campo do WR, com quantos motoristas em cada. */
+  function valoresWR(lista, c) {
+    const conta = {};
+    lista.forEach((m) => { const v = wrDe(m, c); if (v) conta[v] = (conta[v] || 0) + 1; });
+    return Object.keys(conta).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((v) => ({ v, n: conta[v] }));
+  }
   const chaveDoCpf = (cpf) => 'm:' + String(cpf || '').replace(/\D/g, '');
 
   /* ---- O que se pesquisa: motorista, cavalo ou carreta (abas no topo) ------
@@ -263,7 +284,7 @@
   const casaProprietario = (m) => !proprietarioF || semAcento(m.proprietario).includes(semAcento(proprietarioF));
   /** O recorte da tela (muda os cards E a lista): vínculo (só motorista) + proprietário. */
   const noRecorte = (m) => (!ehMotorista() || ((vinculo === 'todos' || vinculoDe(m) === vinculo)
-    && (origemF === 'todas' || origemDe(m) === origemF))) && casaProprietario(m);
+    && casaWR(m))) && casaProprietario(m);
 
   /** Busca: nome ou CPF no motorista; placa, proprietário ou motorista no veículo. */
   function casaBusca(m, b, bDig) {
@@ -284,7 +305,9 @@
     const l = [];
     if (gerId !== 'todas') l.push({ k: 'ger', t: 'Gerenciadora: ' + G_POR_ID[gerId].nome });
     if (vinculo !== 'todos' && ehMotorista()) l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
-    if (origemF !== 'todas' && ehMotorista()) l.push({ k: 'orig', t: 'Origem: ' + O_POR_ID[origemF].rotulo });
+    if (ehMotorista()) CAMPOS_WR.forEach((c) => {
+      if (wrF[c.id]) l.push({ k: 'wr:' + c.id, t: c.rotulo + ': ' + wrF[c.id] });
+    });
     if (proprietarioF) l.push({ k: 'prop', t: 'Proprietário: ' + proprietarioF });
     if (filtro) l.push({ k: 'sit', t: rotuloDoFiltro() });
     return l;
@@ -346,7 +369,7 @@
       .filter(casaFiltro)
       .filter((m) => casaBusca(m, b, bDig))
       .sort(ordem);
-    const sig = [alvo, gerId, vinculo, origemF, proprietarioF, filtro, busca].join('|');
+    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, filtro, busca].join('|');
     if (sig !== assinatura) { assinatura = sig; limite = PASSO; }
     const visiveis = lista.slice(0, limite);
     const resta = lista.length - visiveis.length;
@@ -378,7 +401,7 @@
           'Quando uma solicitação do Forms trouxer a placa, ' + oVeic + ' aparece aqui.')}
 
       <div class="grade-kpis grade-kpis--4">${mot ? `
-        ${kpiFiltro('', kpi('Motoristas', total, proprietarioF || origemF !== 'todas' ? 'com os filtros' : nomeVinc ? comVinc : 'cadastro, Forms e Datapar', null,
+        ${kpiFiltro('', kpi('Motoristas', total, proprietarioF || Object.keys(wrF).length ? 'com os filtros' : nomeVinc ? comVinc : 'cadastro, Forms e Datapar', null,
           (nomeVinc ? 'Motoristas ' + comVinc + '.' : 'Todos os motoristas do cadastro do portal, do Forms e do Datapar, sem repetir CPF.') + ' É a soma das 7 situações. Clique para tirar o filtro da lista.' + geral))}
         ${kpiFiltro('acao', kpi('Precisam de ação', total ? precisaAcao : null, 'pendência, vencida ou sem pesquisa', precisaAcao ? 'err' : null,
           'Soma de Pendência na gerenciadora, Vencida e Sem pesquisa válida. Clique para ver só esses na lista.' + geral))}
@@ -551,7 +574,7 @@
     }));
     const bl = $('#pb-limpar', el);
     if (bl) bl.addEventListener('click', () => {
-      ['ger', 'vinc', 'orig', 'prop', 'sit'].forEach(tirarFiltro); desenhar(el);
+      ['ger', 'vinc', 'prop', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro); desenhar(el);
       const f = $('#pb-filtros', el); if (f) f.focus();
     });
     const mais = $('#pb-mais', el);
@@ -625,7 +648,7 @@
   function tirarFiltro(k) {
     if (k === 'ger') trocarGerenciadora('todas');
     if (k === 'vinc') { vinculo = 'todos'; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
-    if (k === 'orig') { origemF = 'todas'; filtro = null; }
+    if (k.indexOf('wr:') === 0) { delete wrF[k.slice(3)]; filtro = null; }
     if (k === 'prop') { proprietarioF = ''; filtro = null; }
     if (k === 'sit') filtro = null;
   }
@@ -633,6 +656,16 @@
     const cadastro = itensDoAlvo();
     const mot = ehMotorista();
     const donos = [...new Set(cadastro.map(propDe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    // As contas da gaveta seguem o recorte da tela (vínculo, recortes do WR,
+    // proprietário), as mesmas dos cards — senão o número aqui dentro
+    // contradiria o número lá fora.
+    const noRec = cadastro.filter(noRecorte);
+    const contaF = Object.fromEntries(SIT.map((x) => [x.id, 0]));
+    noRec.forEach((m) => { contaF[situacaoNaVisao(m)] += 1; });
+    const opcao = (valor, rotulo, n) =>
+      `<option value="${valor}" ${filtro === valor ? 'selected' : ''} ${n || filtro === valor ? '' : 'disabled'}>${esc(rotulo)} (${n})</option>`;
+    const grupoConj = (titulo, so) => `<optgroup label="${titulo}">${CONJUNTOS.filter(so)
+      .map((c) => opcao(c.id, c.rotulo, c.sits.reduce((a, id) => a + contaF[id], 0))).join('')}</optgroup>`;
     C.gaveta({
       titulo: 'Filtros',
       sub: 'Vazio significa "todos". Os filtros mudam os cards e a lista.',
@@ -643,6 +676,17 @@
             ${GERENCIADORAS.map((x) => `<option value="${x.id}" ${x.id === gerId ? 'selected' : ''}>${esc(x.nome)}${rotuloIntegracao(x) ? ' (' + esc(rotuloIntegracao(x)) + ')' : ''}</option>`).join('')}
           </select></label>
           <p class="mudo">"Todas" mostra uma coluna por gerenciadora. Só a BrasilRisk tem integração hoje, e só para motorista.</p>
+          ${mot ? `<label class="campo"><span>Situação da pesquisa</span><select id="pf-sit">
+            <option value="">Todas (${noRec.length})</option>
+            ${grupoConj('Aprovação na gerenciadora', (c) => c.id !== 'acao')}
+            ${grupoConj('Atenção', (c) => c.id === 'acao')}
+            <optgroup label="Situação detalhada">
+              ${SIT.map((x) => opcao(x.id, x.rotulo, contaF[x.id])).join('')}
+            </optgroup>
+          </select></label>
+          <p class="mudo">A BrasilRisk não devolve a palavra "reprovado": <b>Reprovado</b> aqui é quem ela respondeu
+            e não aprovou (pendência no cadastro). Quem está sem pesquisa e quem nunca foi consultado ficam de fora
+            dos três — sem resposta não é veredito. É o mesmo filtro dos cards da tela.</p>` : ''}
         </div>
         <div class="secao-f"><h3>${mot ? 'Motorista' : rotuloColuna()}</h3>
           ${mot ? `<label class="campo"><span>Vínculo</span><select id="pf-vinc">
@@ -652,34 +696,49 @@
               return `<option value="${v.id}" ${vinculo === v.id ? 'selected' : ''} ${n || vinculo === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${n})</option>`;
             }).join('')}
           </select></label>
-          <label class="campo"><span>Origem</span><select id="pf-orig">
-            <option value="todas" ${origemF === 'todas' ? 'selected' : ''}>Todas (${cadastro.length})</option>
-            ${ORIGENS.map((o) => {
-              const n = cadastro.filter((m) => origemDe(m) === o.id).length;
-              return `<option value="${o.id}" ${origemF === o.id ? 'selected' : ''} ${n || origemF === o.id ? '' : 'disabled'}>${esc(o.rotulo)} (${n})</option>`;
-            }).join('')}
-          </select></label>
-          <p class="mudo">O vínculo vem da classificação do motorista no Datapar (só os ativos). A origem diz se o motorista veio do Forms, do Datapar ou dos dois.</p>` : ''}
+          <p class="mudo">O vínculo vem da classificação do motorista no Datapar (só os ativos).</p>
+          ${CAMPOS_WR.map((c) => {
+            const vals = valoresWR(cadastro, c.id);
+            // Um campo que o WR não preencheu em ninguém não vira caixa vazia na tela.
+            if (!vals.length) return '';
+            // O "Todos" aqui vai sem número de propósito: as contas abaixo são
+            // só de quem está no WR, e um total maior ao lado delas parece erro.
+            return `<label class="campo"><span>${esc(c.rotulo)}</span><select id="pf-wr-${c.id}">
+              <option value="">Todos</option>
+              ${vals.map((x) => `<option value="${esc(x.v)}" ${wrF[c.id] === x.v ? 'selected' : ''}>${esc(x.v)} (${x.n})</option>`).join('')}
+            </select></label>`;
+          }).join('')}
+          <p class="mudo">UF, município, categoria da CNH, classificação e registrado vêm do WR, pelo CPF.
+            Quem não está no WR não entra nessas contas: sem dado não vira valor.</p>` : ''}
           <label class="campo"><span>Proprietário</span>
             <input type="search" id="pf-prop" list="pf-prop-lista" value="${esc(proprietarioF)}" placeholder="Digite o nome" autocomplete="off">
             <datalist id="pf-prop-lista">${donos.map((d) => `<option value="${esc(d)}"></option>`).join('')}</datalist></label>
-          <p class="mudo">${mot ? 'O proprietário é o que acompanhou o motorista na solicitação mais recente do Forms.'
+          <p class="mudo">${mot ? 'O proprietário é o que acompanhou o motorista na solicitação mais recente do Forms. Quem é de frota aparece como JOMED TRANSPORTES: o veículo é da casa.'
             : 'O proprietário é o da solicitação mais recente do Forms que trouxe esta placa. O vínculo vale só para motorista.'}</p>
         </div>`,
       pe: `<button class="btn" data-acao="limpar">Limpar tudo</button><button class="btn btn--pri" data-acao="aplicar">Aplicar</button>`,
       aoAbrir: (g) => {
         const voltar = () => { const f = $('#pb-filtros', el); if (f) f.focus(); };
         $('[data-acao=limpar]', g).addEventListener('click', () => {
-          ['ger', 'vinc', 'orig', 'prop', 'sit'].forEach(tirarFiltro); C.fecharCamada(); desenhar(el); voltar();
+          ['ger', 'vinc', 'prop', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro); C.fecharCamada(); desenhar(el); voltar();
         });
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
           trocarGerenciadora($('#pf-ger', g).value);
-          const o = $('#pf-orig', g) ? $('#pf-orig', g).value : origemF;
-          if (o !== origemF) { origemF = o; filtro = null; }
+          CAMPOS_WR.forEach((c) => {
+            const campoWR = $('#pf-wr-' + c.id, g);
+            if (!campoWR) return;
+            const novo = campoWR.value;
+            if (novo === (wrF[c.id] || '')) return;
+            if (novo) wrF[c.id] = novo; else delete wrF[c.id];
+            filtro = null;
+          });
           const v = $('#pf-vinc', g) ? $('#pf-vinc', g).value : vinculo;
           if (v !== vinculo) { vinculo = v; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
           const p = $('#pf-prop', g).value.trim();
           if (p !== proprietarioF) { proprietarioF = p; filtro = null; }
+          // Por último: trocar vínculo/origem/proprietário zera a situação, então
+          // ler o campo depois é o que faz "Frota + Reprovado" de uma vez só valer.
+          if ($('#pf-sit', g)) filtro = $('#pf-sit', g).value || null;
           C.fecharCamada(); desenhar(el); voltar();
         });
         const campo = $('#pf-prop', g);
