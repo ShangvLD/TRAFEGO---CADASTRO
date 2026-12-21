@@ -697,6 +697,22 @@ function criar(opts = {}) {
       semJoin.forEach((m) => { const p = cache.get(m.cpf); if (p && p.consultado_em) m.reg = p; });
     }
 
+    /* Frescor do que está na tela. Sai do que já foi lido aqui em cima: NÃO
+       custa uma consulta a mais ao banco, de propósito — a tela mostra "há
+       tanto" sem ficar batendo na API. São duas datas diferentes e cada uma
+       responde por si: a resposta mais nova guardada da gerenciadora e a
+       última passada do robô do WR. Sem nenhuma das duas, fica null: a tela
+       escreve "sem registro", nunca zero.                                  */
+    const emTexto = (v) => (v instanceof Date ? v.toISOString() : (v ? String(v) : null));
+    const maisNova = (a, b) => { const x = emTexto(b); return x && (!a || x > a) ? x : a; };
+    let pesquisaEm = null;
+    let dataparEm = null;
+    for (const m of porCpf.values()) {
+      if (m.reg && m.reg.consultado_em) pesquisaEm = maisNova(pesquisaEm, m.reg.consultado_em);
+      if (m.datapar && m.datapar.visto_em) dataparEm = maisNova(dataparEm, m.datapar.visto_em);
+    }
+    const atualizacao = { pesquisa: pesquisaEm, datapar: dataparEm, agora: new Date().toISOString() };
+
     const resumo = { total: porCpf.size };
     SITUACOES.forEach((s) => { resumo[s.id] = 0; });
     const itens = [...porCpf.values()].map((m) => {
@@ -731,7 +747,7 @@ function criar(opts = {}) {
         pares: v.pares.map(formatarPlaca),
       }));
     }
-    return { itens, veiculos, resumo, situacoes: SITUACOES, ativa: ativa() };
+    return { itens, veiculos, resumo, situacoes: SITUACOES, ativa: ativa(), atualizacao };
   }
 
   return { consultar, consultarPorCondutor, consultarDaLista, fichaDoForms, listar, ativa, _cfg: cfg };
