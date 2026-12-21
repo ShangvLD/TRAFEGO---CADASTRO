@@ -90,3 +90,63 @@
 @media (prefers-reduced-motion: reduce) {
     .av .kpi-clic > .kpi, .av .kpi-clic:hover > .kpi { transition: none; transform: none; }
 }
+
+/* ==========================================================================
+   8. GAVETA DE FILTROS E LEGENDA DE ATUALIZAÇÃO (21/12/2026)
+   A gaveta tinha oito campos soltos entre parágrafos e ficou ilegível. Agora
+   cada assunto é um cartão com cabeçalho, os campos vão em duas colunas e a
+   explicação mora no (i). Tudo dentro de .av, como o resto da v2.
+   ========================================================================== */
+.av .gf { display: flex; flex-direction: column; gap: 14px; }
+.av .gf__sec { border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface); overflow: hidden; }
+.av .gf__cab {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+  background: var(--c-primary-soft); border-bottom: 1px solid var(--c-border); color: var(--c-primary-strong);
+}
+.av .gf__cab h3 { font-size: .8rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: inherit; }
+.av .gf__cab .ic { width: 17px; height: 17px; }
+.av .gf__grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 10px; padding: 12px; }
+.av .gf__campo--largo { grid-column: 1 / -1; }
+.av .gf__campo > span { display: flex; align-items: center; gap: 1px; }
+.av .gf__campo select, .av .gf__campo input { width: 100%; }
+
+/* Busca de proprietário: campo com lista rolável, feita à mão porque o
+   datalist do navegador não mostra quantos motoristas cada dono tem. */
+.av .gf__busca { position: relative; }
+/* A seta se alinha pela ALTURA DO CAMPO, não pela do bloco: com a lista
+   aberta, "50% do bloco" jogava a seta para o meio da lista. */
+.av .gf__abre {
+  position: absolute; right: 4px; top: 0; height: 38px;
+  display: flex; align-items: center;
+  border: 0; background: none; padding: 0 5px; cursor: pointer; color: var(--c-muted); line-height: 0;
+}
+.av .gf__abre:hover { color: var(--c-primary); }
+.av .gf__busca input { padding-right: 30px; }
+/* A lista fica NO fluxo, não flutuando: a gaveta tem rolagem própria e um
+   balão absoluto seria cortado na borda de baixo. Assim ela empurra o
+   conteúdo e a própria gaveta rola até o nome escolhido. */
+.av .gf__ops {
+  max-height: 230px; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none;
+  background: var(--c-surface); border: 1px solid var(--c-border2); border-radius: 10px; box-shadow: var(--s-pop);
+}
+.av .gf__ops li {
+  display: flex; justify-content: space-between; gap: 10px; align-items: baseline;
+  padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: .86rem;
+}
+.av .gf__ops li:hover, .av .gf__ops li[aria-selected="true"] { background: var(--c-primary-soft); color: var(--c-primary-strong); }
+.av .gf__ops li .n { color: var(--c-muted); font-variant-numeric: tabular-nums; font-size: .8rem; }
+.av .gf__ops .gf__vazio { color: var(--c-muted); cursor: default; }
+.av .gf__ops .gf__vazio:hover { background: none; color: var(--c-muted); }
+
+/* Legenda de atualização, ao lado do botão Filtros. */
+.av .pb-frescor {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 5px 11px; border: 1px solid var(--c-border); border-radius: var(--r-pilula);
+  background: var(--c-surface); color: var(--c-muted); font-size: .8rem; font-weight: 500;
+}
+.av .pb-frescor .ic { width: 15px; height: 15px; }
+
+@media (max-width: 720px) {
+  .av .gf__grade { grid-template-columns: minmax(0, 1fr); }
+  .av .pb-frescor { white-space: normal; }
+}

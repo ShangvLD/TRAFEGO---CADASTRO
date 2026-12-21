@@ -87,36 +87,65 @@
   const SIT_POR_ID = Object.fromEntries(SIT.map((s) => [s.id, s]));
   const gravidade = (id) => { const i = SIT.findIndex((s) => s.id === id); return i < 0 ? SIT.length - 1 : i; };
 
-  /* ---- Conjuntos de situações: o veredito da gerenciadora -----------------
-     Pedido do Victor em 21/12/2026: filtrar por aprovado, em andamento e
-     reprovado. A BRK não devolve a palavra "reprovado". Ela devolve apto
-     (código 5), em andamento (2) e respostas conclusivas que NÃO aprovam
-     (3 problema de cadastro, 4 SIPA, 7 sem viagens) — as três que a tela
-     chama de Pendência. Então aqui "Reprovado" quer dizer "respondeu e não
-     aprovou", e o (i) do filtro diz isso.
+  /* ---- O veredito: quatro palavras, e todo motorista está em uma ---------
+     Decisão do Victor em 21/12/2026: a tela inteira fala Aprovado, Em
+     análise, Renovação e Pendência. Cada uma das 7 situações do serviço cai
+     em exatamente um veredito, então os quatro somam o total — ninguém fica
+     de fora e nada é contado duas vezes.
 
-     Quem não tem pesquisa (código 1) e quem nunca foi consultado ficam FORA
-     dos três: sem resposta não é veredito, e virar "reprovado" seria acusar
-     o motorista de algo que a gerenciadora não disse. Esses dois continuam
-     com filtro próprio na lista de situações.
+       Aprovado    válida ................... aprovada e com prazo de sobra
+       Em análise  em andamento ............. a gerenciadora ainda está pesquisando
+       Renovação   vence em breve, vencida .. já teve aprovação; o problema é o prazo
+       Pendência   pendência na gerenciadora,
+                   sem pesquisa, sem consulta
 
-     'acao' não é veredito: é o que o card "Precisam de ação" já somava. */
-  const CONJUNTOS = [
-    { id: 'ap_aprovado', rotulo: 'Aprovado', sits: ['valida', 'vence_em_breve'],
-      ajuda: 'A gerenciadora aprovou e a pesquisa está dentro da validade (inclui as que vencem em breve).' },
-    { id: 'ap_andamento', rotulo: 'Em andamento', sits: ['em_andamento'],
+     "Pendência" aqui quer dizer PENDENTE, não reprovado. A BrasilRisk não
+     devolve a palavra "reprovado": ela responde apto, em andamento, ou algo
+     conclusivo que não aprova. E quem nunca foi consultado entra no grupo
+     porque falta consultar, não porque alguém o recusou — o (i) de cada
+     filtro diz isso na tela, para o número não ser lido como acusação.    */
+  const VEREDITOS = [
+    /* Pendência conta só frota e agregado (decisão do Victor, 21/12/2026):
+       é por esses que a Jomed responde, e era o número que estava inflado —
+       5 mil terceiros sem consulta não são trabalho da Torre. O terceiro
+       continua na lista e no seu próprio veredito; o que muda é que ele não
+       entra NESTE número. Por isso os quatro cards deixam de somar o total:
+       o card diz "frota e agregado" embaixo, para ninguém somar errado.   */
+    { id: 'pendencia', rotulo: 'Pendência', chip: 'err', ic: 'block',
+      sits: ['pendencia', 'sem_pesquisa', 'sem_dado'], so: ['frota', 'agregado'], apoio: 'frota e agregado',
+      ajuda: 'Pendente: a gerenciadora apontou problema no cadastro, respondeu que não há pesquisa, ou o motorista nunca foi consultado. Não quer dizer reprovado — quer dizer que falta resolver. Conta só frota e agregado, que é por quem a Jomed responde; o terceiro aparece na lista, mas fora deste número.' },
+    { id: 'renovacao', rotulo: 'Renovação', chip: 'warn', ic: 'schedule',
+      sits: ['vencida', 'vence_em_breve'], apoio: 'vencidas ou vencendo em ' + AVISO_DIAS + ' dias',
+      ajuda: 'Já teve aprovação, mas o prazo é o problema: a validade já passou, ou faltam ' + AVISO_DIAS + ' dias ou menos para vencer.' },
+    { id: 'analise', rotulo: 'Em análise', chip: 'info', ic: 'hourglass',
+      sits: ['em_andamento'], apoio: 'na mão da gerenciadora',
       ajuda: 'A gerenciadora recebeu e ainda está pesquisando.' },
-    { id: 'ap_reprovado', rotulo: 'Reprovado', sits: ['pendencia'],
-      ajuda: 'A gerenciadora respondeu e não aprovou: há pendência no cadastro do motorista. Não entram aqui quem está sem pesquisa nem quem nunca foi consultado — sem resposta não é reprovação.' },
-    { id: 'acao', rotulo: 'Precisam de ação', sits: ['pendencia', 'vencida', 'sem_pesquisa'],
-      ajuda: 'Pendência na gerenciadora, vencida ou sem pesquisa válida.' },
+    { id: 'aprovado', rotulo: 'Aprovado', chip: 'ok', ic: 'check_circle',
+      sits: ['valida'], apoio: 'aprovadas e dentro do prazo',
+      ajuda: 'A gerenciadora aprovou e a pesquisa está dentro da validade, com mais de ' + AVISO_DIAS + ' dias pela frente.' },
   ];
-  const CONJ_POR_ID = Object.fromEntries(CONJUNTOS.map((c) => [c.id, c]));
+  const VER_POR_ID = Object.fromEntries(VEREDITOS.map((v) => [v.id, v]));
+  const VER_DA_SIT = {};
+  VEREDITOS.forEach((v) => v.sits.forEach((id) => { VER_DA_SIT[id] = v.id; }));
+  /** O veredito de um motorista na visão atual (sempre um dos quatro). */
+  const vereditoNaVisao = (m) => VER_DA_SIT[situacaoNaVisao(m)];
   /** As situações que o filtro atual aceita, ou null quando não há filtro. */
-  const sitsDoFiltro = () => (CONJ_POR_ID[filtro] ? CONJ_POR_ID[filtro].sits : filtro ? [filtro] : null);
-  const casaFiltro = (m) => { const l = sitsDoFiltro(); return !l || l.includes(situacaoNaVisao(m)); };
-  const rotuloDoFiltro = () => (CONJ_POR_ID[filtro] ? CONJ_POR_ID[filtro].rotulo
-    : SIT_POR_ID[filtro] ? SIT_POR_ID[filtro].rotulo : '');
+  const sitsDoFiltro = () => (VER_POR_ID[filtro] ? VER_POR_ID[filtro].sits : null);
+  const casaFiltro = (m) => {
+    const v = VER_POR_ID[filtro];
+    if (!v) return true;
+    return v.sits.includes(situacaoNaVisao(m)) && (!v.so || v.so.includes(vinculoDe(m)));
+  };
+  const rotuloDoFiltro = () => (VER_POR_ID[filtro] ? VER_POR_ID[filtro].rotulo : '');
+  /** Quantos motoristas em cada veredito, respeitando o recorte de cada um. */
+  function contaVer(lista) {
+    const c = Object.fromEntries(VEREDITOS.map((v) => [v.id, 0]));
+    lista.forEach((m) => {
+      const v = VER_POR_ID[vereditoNaVisao(m)];
+      if (!v.so || v.so.includes(vinculoDe(m))) c[v.id] += 1;
+    });
+    return c;
+  }
 
   /* ---- Vínculo do motorista (recorte da tela: muda os cards E a lista) ---- */
   const VINCULOS = [
@@ -156,10 +185,10 @@
      exportação; o que saiu foi o filtro por origem, que ninguém usava.       */
   const CAMPOS_WR = [
     { id: 'uf', rotulo: 'UF', ajuda: 'Estado do endereço do motorista no WR.' },
-    { id: 'municipio', rotulo: 'Município', ajuda: 'Cidade do endereço do motorista no WR.' },
     { id: 'categoria', rotulo: 'Categoria da CNH', ajuda: 'Categoria da habilitação no WR.' },
-    { id: 'classificacao', rotulo: 'Classificação', ajuda: 'A classificação crua do WR, com o código.' },
     { id: 'registrado', rotulo: 'Registrado', ajuda: 'Se o WR marca o motorista como registrado.' },
+    { id: 'municipio', rotulo: 'Município', largo: true, ajuda: 'Cidade do endereço do motorista no WR.' },
+    { id: 'classificacao', rotulo: 'Classificação', largo: true, ajuda: 'A classificação crua do WR, com o código.' },
   ];
   const wrF = {};             // { uf: 'SP', ... } — só o que está filtrado
   const wrDe = (m, c) => (m.datapar && m.datapar[c] ? String(m.datapar[c]).trim() : '');
@@ -191,6 +220,10 @@
   let VEICULOS = { cavalo: [], carreta: [] }; // do Forms, via GET /api/pesquisa-brk
   let MOTORISTAS = null;      // null = carregando
   let ativa = false;          // a consulta à BRK está ligada neste ambiente?
+  // Quando os dados da tela foram atualizados pela última vez. Vem do servidor
+  // junto da lista (nenhuma chamada a mais): { pesquisa, datapar, agora }.
+  let atualizacao = null;
+  let relogio = null;         // só reescreve a legenda; não recarrega nada
   let erroCarga = null;
   let filtro = null;          // id de situação, ou null = todas
   let busca = '';
@@ -253,10 +286,58 @@
     };
   }
   /** Horas desde a última consulta (null = nunca). O banco grava em UTC; comoData converte. */
-  function horasDesde(carimbo) {
+  /* O banco grava a pesquisa como texto UTC sem fuso ("AAAA-MM-DD HH:MM:SS"),
+     mas o carimbo do robô do WR vem com fuso ("...-03"). Marcar o primeiro
+     como Z e deixar o segundo em paz é o que faz as duas datas baterem. */
+  function emData(carimbo) {
     if (!carimbo) return null;
-    const d = window.comoData ? window.comoData(carimbo) : new Date(String(carimbo).replace(' ', 'T') + 'Z');
-    return d && !isNaN(d) ? Math.max(0, (Date.now() - d.getTime()) / 3600000) : null;
+    if (carimbo instanceof Date) return carimbo;
+    const t = String(carimbo).trim();
+    const comFuso = /(Z|[+-]\d{2}:?\d{2})$/.test(t);
+    const d = window.comoData && !comFuso ? window.comoData(t)
+      : new Date(t.replace(' ', 'T') + (comFuso ? '' : 'Z'));
+    return d && !isNaN(d) ? d : null;
+  }
+  function horasDesde(carimbo) {
+    const d = emData(carimbo);
+    return d ? Math.max(0, (Date.now() - d.getTime()) / 3600000) : null;
+  }
+  /** "há 30 minutos", "há 3 h", "há 2 dias" — a partir de um carimbo do servidor. */
+  function haQuantoTempo(carimbo) {
+    const h = horasDesde(carimbo);
+    if (h == null) return null;
+    const min = Math.round(h * 60);
+    if (min < 1) return 'agora mesmo';
+    if (min < 60) return 'há ' + min + (min === 1 ? ' minuto' : ' minutos');
+    if (h < 24) { const n = Math.round(h); return 'há ' + n + (n === 1 ? ' hora' : ' horas'); }
+    const d = Math.round(h / 24);
+    return 'há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+  /** Data e hora por extenso (horário de Brasília), para o título da legenda. */
+  function dataHora(carimbo) {
+    const d = emData(carimbo);
+    return d ? d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
+  }
+  /* ---- Legenda de frescor, ao lado do botão Filtros -----------------------
+     Duas datas, cada uma respondendo por si: a resposta mais nova guardada da
+     gerenciadora e a última passada do robô do WR. A "próxima atualização"
+     ainda NÃO tem horário definido — a carga da BrasilRisk é rodada à mão,
+     não há agendamento no ar. Enquanto não houver, a legenda diz isso em vez
+     de inventar um horário. Definida a periodicidade, é só preencher
+     PROXIMA_EM com o que estiver combinado.                                */
+  const PROXIMA_EM = null;    // sem agendamento hoje
+  function legendaFrescor() {
+    if (!atualizacao) return '';
+    const quando = haQuantoTempo(atualizacao.pesquisa);
+    const proxima = PROXIMA_EM ? 'próxima atualização ' + PROXIMA_EM : 'próxima atualização: sem horário definido';
+    const texto = (quando ? 'Atualizado ' + quando : 'Sem atualização registrada') + ' · ' + proxima;
+    const ajuda = (quando
+      ? 'Resposta mais recente guardada da gerenciadora: ' + dataHora(atualizacao.pesquisa) + '.'
+      : 'Nenhuma resposta de gerenciadora guardada ainda.')
+      + (atualizacao.datapar ? ' Cadastro do Datapar (robô do WR): ' + dataHora(atualizacao.datapar) + '.' : '')
+      + (PROXIMA_EM ? '' : ' A carga da BrasilRisk é rodada manualmente: ainda não há horário definido para a próxima.')
+      + (ativa ? '' : ' Neste ambiente a consulta às gerenciadoras está desligada: a tela mostra a última consulta guardada de cada motorista.');
+    return `<span class="pb-frescor" id="pb-frescor" title="${esc(ajuda)}">${ic('schedule')}${esc(texto)}</span>`;
   }
   function textoConsulta(r) {
     if (!r) return 'sem integração';
@@ -267,9 +348,13 @@
     const d = Math.round(h / 24);
     return 'há ' + d + (d === 1 ? ' dia' : ' dias');
   }
-  const chipSit = (id, curto) => {
-    const s = SIT_POR_ID[id];
-    return `<span class="chip chip--${s.chip}" title="${esc(s.ajuda)}">${ic(s.ic)}${esc(curto ? s.curto : s.rotulo)}</span>`;
+  /* O chip da lista mostra o veredito; o detalhe do serviço (vencida, sem
+     pesquisa, nunca consultado...) continua, no título, para quem precisa
+     saber de onde o veredito veio. */
+  const chipSit = (id) => {
+    const d = SIT_POR_ID[id];
+    const v = VER_POR_ID[VER_DA_SIT[id]];
+    return `<span class="chip chip--${v.chip}" title="${esc(v.rotulo + ': ' + v.ajuda + ' Resposta da gerenciadora: ' + d.rotulo.toLowerCase() + '.')}">${ic(v.ic)}${esc(v.rotulo)}</span>`;
   };
   const rotuloIntegracao = (g) => (temDado(g) ? ''
     : ehMotorista() && g.integracao === 'teste' ? 'em teste' : 'sem integração');
@@ -331,6 +416,7 @@
         <div class="pcab__tit"><h2>Pesquisa GR</h2>
           <p class="mudo">Validade da pesquisa de cada ${esc(A.um)} ${esc(nomeVisao)}</p></div>
         <div class="pcab__acoes">
+          ${mot ? legendaFrescor() : ''}
           <button class="btn" id="pb-filtros" aria-haspopup="dialog">${ic('filter_list')}Filtros${ativosPM().length
             ? `<span class="selo num">${ativosPM().length}</span>` : ''}</button>
           <button class="btn" id="pb-exportar" ${semDadoNaVisao || !cadastro.length ? 'disabled' : ''}>${ic('download')}Exportar</button>
@@ -373,7 +459,7 @@
     if (sig !== assinatura) { assinatura = sig; limite = PASSO; }
     const visiveis = lista.slice(0, limite);
     const resta = lista.length - visiveis.length;
-    const precisaAcao = conta.pendencia + conta.vencida + conta.sem_pesquisa;
+    const cVer = contaVer(base);
     const geral = todas ? ' Em "Todas", vale a situação mais grave entre as gerenciadoras com integração.' : '';
     const oVeic = alvo === 'cavalo' ? 'o cavalo' : 'a carreta';
 
@@ -382,9 +468,6 @@
       (g.txt || 'Por enquanto não dá para consultar a pesquisa dos motoristas nesta gerenciadora.')
         + ' Sem integração não há dado: nenhum número é mostrado.') : `
 
-      ${mot && !ativa ? `<div class="alerta alerta--warn">${ic('warning')}<span>
-        <strong>A consulta às gerenciadoras está desligada neste ambiente.</strong>
-        A lista mostra a última consulta guardada de cada motorista. O botão Atualizar volta quando a integração for ligada.</span></div>` : ''}
 
       ${mot && todas ? `<div class="alerta alerta--info">${ic('info')}<span>
         Só a <b>BrasilRisk</b> tem integração hoje. As colunas das outras gerenciadoras mostram "—" até a integração existir.</span></div>` : ''}
@@ -400,16 +483,9 @@
         : C.estado('vazio', alvo === 'cavalo' ? 'Nenhum cavalo nas solicitações' : 'Nenhuma carreta nas solicitações',
           'Quando uma solicitação do Forms trouxer a placa, ' + oVeic + ' aparece aqui.')}
 
-      <div class="grade-kpis grade-kpis--4">${mot ? `
-        ${kpiFiltro('', kpi('Motoristas', total, proprietarioF || Object.keys(wrF).length ? 'com os filtros' : nomeVinc ? comVinc : 'cadastro, Forms e Datapar', null,
-          (nomeVinc ? 'Motoristas ' + comVinc + '.' : 'Todos os motoristas do cadastro do portal, do Forms e do Datapar, sem repetir CPF.') + ' É a soma das 7 situações. Clique para tirar o filtro da lista.' + geral))}
-        ${kpiFiltro('acao', kpi('Precisam de ação', total ? precisaAcao : null, 'pendência, vencida ou sem pesquisa', precisaAcao ? 'err' : null,
-          'Soma de Pendência na gerenciadora, Vencida e Sem pesquisa válida. Clique para ver só esses na lista.' + geral))}
-        ${kpiFiltro('vence_em_breve', kpi('Vencem em ' + AVISO_DIAS + ' dias', total ? conta.vence_em_breve : null, 'aprovadas, perto de vencer', conta.vence_em_breve ? 'warn' : null,
-          'Pesquisa aprovada com validade entre hoje e ' + AVISO_DIAS + ' dias. Clique para ver só esses na lista.' + geral))}
-        ${kpiFiltro('sem_dado', kpi('Sem consulta', total ? conta.sem_dado : null, todas ? 'sem resposta em nenhuma gerenciadora' : 'nunca consultados na ' + g.nome, null,
-          (todas ? 'Motoristas sem resposta conclusiva em nenhuma gerenciadora com integração.'
-            : 'Motoristas sem nenhuma resposta conclusiva da ' + g.nome + '.') + ' Não contam como aprovados nem reprovados. Clique para ver só esses na lista.'))}` : kpisVeiculo(base, A)}
+      <div class="grade-kpis grade-kpis--4">${mot ? VEREDITOS.map((v) => kpiFiltro(v.id,
+        kpi(v.rotulo, total ? cVer[v.id] : null, v.apoio, cVer[v.id] ? v.chip : null,
+          v.ajuda + ' Clique para ver só esses na lista.' + geral))).join('') : kpisVeiculo(base, A)}
       </div>
 
       ${total ? `<section class="cartao cartao--tabela">
@@ -418,16 +494,8 @@
             <input id="pb-busca" type="search" placeholder="${mot ? 'Nome ou dígitos do CPF' : 'Placa, proprietário ou motorista'}" value="${esc(busca)}" autocomplete="off"></div>
           <label class="sr" for="pb-sit">Situação${todas ? ' (a mais grave entre as gerenciadoras)' : ''}</label>
           <select id="pb-sit" class="pb-sel">
-            <option value="">${todas ? 'Todas as situações gerais' : 'Todas as situações'} (${total})</option>
-            ${['Aprovação na gerenciadora', 'Atenção'].map((titulo) => `<optgroup label="${titulo}">
-              ${CONJUNTOS.filter((c) => (titulo === 'Atenção') === (c.id === 'acao')).map((c) => {
-                const n = c.sits.reduce((a, id) => a + conta[id], 0);
-                return `<option value="${c.id}" ${filtro === c.id ? 'selected' : ''} ${n || filtro === c.id ? '' : 'disabled'}>${esc(c.rotulo)} (${n})</option>`;
-              }).join('')}
-            </optgroup>`).join('')}
-            <optgroup label="Situação detalhada">
-              ${SIT.map((x) => `<option value="${x.id}" ${filtro === x.id ? 'selected' : ''} ${conta[x.id] ? '' : 'disabled'}>${esc(x.rotulo)} (${conta[x.id]})</option>`).join('')}
-            </optgroup>
+            <option value="">Todas as situações (${total})</option>
+            ${VEREDITOS.map((v) => `<option value="${v.id}" ${filtro === v.id ? 'selected' : ''} ${cVer[v.id] || filtro === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${cVer[v.id]})</option>`).join('')}
           </select>
           <span class="direita mudo num" style="font-size:.88rem" aria-live="polite">${lista.length} de ${total}</span>
         </div>
@@ -568,6 +636,15 @@
   function ligar(el) {
     const bf = $('#pb-filtros', el);
     if (bf) bf.addEventListener('click', () => abrirFiltros(el));
+    // A legenda envelhece sozinha, sem recarregar a tela nem chamar a API.
+    if (relogio) clearInterval(relogio);
+    relogio = setInterval(() => {
+      const f = $('#pb-frescor', el);
+      if (!f || !f.isConnected) { clearInterval(relogio); relogio = null; return; }
+      const q = haQuantoTempo(atualizacao && atualizacao.pesquisa);
+      if (q) f.lastChild.textContent = 'Atualizado ' + q + ' · ' + (PROXIMA_EM
+        ? 'próxima atualização ' + PROXIMA_EM : 'próxima atualização: sem horário definido');
+    }, 60000);
     $$('[data-tirar]', el).forEach((b2) => b2.addEventListener('click', () => {
       tirarFiltro(b2.dataset.tirar); desenhar(el);
       const f = $('#pb-filtros', el); if (f) f.focus();
@@ -655,72 +732,78 @@
   function abrirFiltros(el) {
     const cadastro = itensDoAlvo();
     const mot = ehMotorista();
-    const donos = [...new Set(cadastro.map(propDe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    // As contas da gaveta seguem o recorte da tela (vínculo, recortes do WR,
+    // Quantos itens cada proprietário tem: a busca mostra o número ao lado do
+    // nome, para quem procura saber o tamanho do que vai filtrar.
+    const porDono = {};
+    cadastro.forEach((m) => { const d = propDe(m); if (d) porDono[d] = (porDono[d] || 0) + 1; });
+    const donos = Object.keys(porDono).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    // As contas da gaveta seguem o recorte da tela (vínculo, campos do WR,
     // proprietário), as mesmas dos cards — senão o número aqui dentro
     // contradiria o número lá fora.
     const noRec = cadastro.filter(noRecorte);
-    const contaF = Object.fromEntries(SIT.map((x) => [x.id, 0]));
-    noRec.forEach((m) => { contaF[situacaoNaVisao(m)] += 1; });
-    const opcao = (valor, rotulo, n) =>
-      `<option value="${valor}" ${filtro === valor ? 'selected' : ''} ${n || filtro === valor ? '' : 'disabled'}>${esc(rotulo)} (${n})</option>`;
-    const grupoConj = (titulo, so) => `<optgroup label="${titulo}">${CONJUNTOS.filter(so)
-      .map((c) => opcao(c.id, c.rotulo, c.sits.reduce((a, id) => a + contaF[id], 0))).join('')}</optgroup>`;
+    const cVerF = contaVer(noRec);
+
+    /* A explicação de cada campo fica no (i), não em parágrafo: a gaveta tem
+       oito filtros e virava uma parede de texto. O conteúdo continua ali. */
+    const campoF = (rot, dentro, ajuda, largo) => `<label class="campo gf__campo${largo ? ' gf__campo--largo' : ''}">
+      <span>${esc(rot)}${ajuda ? C.info(ajuda) : ''}</span>${dentro}</label>`;
+    const secao = (icone, titulo, dentro) => `<section class="gf__sec">
+      <header class="gf__cab">${ic(icone)}<h3>${esc(titulo)}</h3></header>
+      <div class="gf__grade">${dentro}</div></section>`;
+
+    const ajudaSit = 'Cada motorista está em um dos quatro, e os quatro somam o total. '
+      + VEREDITOS.map((v) => v.rotulo + ': ' + v.ajuda).join(' ');
+    const selGer = `<select id="pf-ger">
+      <option value="todas" ${gerId === 'todas' ? 'selected' : ''}>Todas</option>
+      ${GERENCIADORAS.map((x) => `<option value="${x.id}" ${x.id === gerId ? 'selected' : ''}>${esc(x.nome)}${rotuloIntegracao(x) ? ' (' + esc(rotuloIntegracao(x)) + ')' : ''}</option>`).join('')}
+    </select>`;
+    const selSit = `<select id="pf-sit">
+      <option value="">Todas (${noRec.length})</option>
+      ${VEREDITOS.map((v) => `<option value="${v.id}" ${filtro === v.id ? 'selected' : ''} ${cVerF[v.id] || filtro === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${cVerF[v.id]})</option>`).join('')}
+    </select>`;
+    const selVinc = `<select id="pf-vinc">
+      <option value="todos" ${vinculo === 'todos' ? 'selected' : ''}>Todos (${cadastro.length})</option>
+      ${VINCULOS.map((v) => {
+        const n = cadastro.filter((m) => vinculoDe(m) === v.id).length;
+        return `<option value="${v.id}" ${vinculo === v.id ? 'selected' : ''} ${n || vinculo === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${n})</option>`;
+      }).join('')}
+    </select>`;
+    const camposWR = CAMPOS_WR.map((c) => {
+      const vals = valoresWR(cadastro, c.id);
+      // Campo que o WR não preencheu em ninguém não vira caixa vazia na tela.
+      if (!vals.length) return '';
+      // O "Todos" vai sem número de propósito: estas contas são só de quem
+      // está no WR, e um total maior ao lado delas pareceria erro.
+      return campoF(c.rotulo, `<select id="pf-wr-${c.id}">
+        <option value="">Todos</option>
+        ${vals.map((x) => `<option value="${esc(x.v)}" ${wrF[c.id] === x.v ? 'selected' : ''}>${esc(x.v)} (${x.n})</option>`).join('')}
+      </select>`, c.ajuda + ' Quem não está no WR não entra nesta conta.', c.largo);
+    }).join('');
+    const buscaProp = `<div class="gf__busca">
+      <input type="search" id="pf-prop" role="combobox" aria-expanded="false" aria-controls="pf-prop-ops"
+        aria-autocomplete="list" value="${esc(proprietarioF)}" placeholder="Digite para procurar" autocomplete="off">
+      <button type="button" class="gf__abre" id="pf-prop-abre" aria-label="Ver a lista de proprietários">${ic('expand_more')}</button>
+      <ul class="gf__ops" id="pf-prop-ops" role="listbox" aria-label="Proprietários" hidden></ul>
+    </div>`;
+
     C.gaveta({
       titulo: 'Filtros',
       sub: 'Vazio significa "todos". Os filtros mudam os cards e a lista.',
-      corpo: `
-        <div class="secao-f"><h3>Pesquisa</h3>
-          <label class="campo"><span>Gerenciadora</span><select id="pf-ger">
-            <option value="todas" ${gerId === 'todas' ? 'selected' : ''}>Todas</option>
-            ${GERENCIADORAS.map((x) => `<option value="${x.id}" ${x.id === gerId ? 'selected' : ''}>${esc(x.nome)}${rotuloIntegracao(x) ? ' (' + esc(rotuloIntegracao(x)) + ')' : ''}</option>`).join('')}
-          </select></label>
-          <p class="mudo">"Todas" mostra uma coluna por gerenciadora. Só a BrasilRisk tem integração hoje, e só para motorista.</p>
-          ${mot ? `<label class="campo"><span>Situação da pesquisa</span><select id="pf-sit">
-            <option value="">Todas (${noRec.length})</option>
-            ${grupoConj('Aprovação na gerenciadora', (c) => c.id !== 'acao')}
-            ${grupoConj('Atenção', (c) => c.id === 'acao')}
-            <optgroup label="Situação detalhada">
-              ${SIT.map((x) => opcao(x.id, x.rotulo, contaF[x.id])).join('')}
-            </optgroup>
-          </select></label>
-          <p class="mudo">A BrasilRisk não devolve a palavra "reprovado": <b>Reprovado</b> aqui é quem ela respondeu
-            e não aprovou (pendência no cadastro). Quem está sem pesquisa e quem nunca foi consultado ficam de fora
-            dos três — sem resposta não é veredito. É o mesmo filtro dos cards da tela.</p>` : ''}
-        </div>
-        <div class="secao-f"><h3>${mot ? 'Motorista' : rotuloColuna()}</h3>
-          ${mot ? `<label class="campo"><span>Vínculo</span><select id="pf-vinc">
-            <option value="todos" ${vinculo === 'todos' ? 'selected' : ''}>Todos (${cadastro.length})</option>
-            ${VINCULOS.map((v) => {
-              const n = cadastro.filter((m) => vinculoDe(m) === v.id).length;
-              return `<option value="${v.id}" ${vinculo === v.id ? 'selected' : ''} ${n || vinculo === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${n})</option>`;
-            }).join('')}
-          </select></label>
-          <p class="mudo">O vínculo vem da classificação do motorista no Datapar (só os ativos).</p>
-          ${CAMPOS_WR.map((c) => {
-            const vals = valoresWR(cadastro, c.id);
-            // Um campo que o WR não preencheu em ninguém não vira caixa vazia na tela.
-            if (!vals.length) return '';
-            // O "Todos" aqui vai sem número de propósito: as contas abaixo são
-            // só de quem está no WR, e um total maior ao lado delas parece erro.
-            return `<label class="campo"><span>${esc(c.rotulo)}</span><select id="pf-wr-${c.id}">
-              <option value="">Todos</option>
-              ${vals.map((x) => `<option value="${esc(x.v)}" ${wrF[c.id] === x.v ? 'selected' : ''}>${esc(x.v)} (${x.n})</option>`).join('')}
-            </select></label>`;
-          }).join('')}
-          <p class="mudo">UF, município, categoria da CNH, classificação e registrado vêm do WR, pelo CPF.
-            Quem não está no WR não entra nessas contas: sem dado não vira valor.</p>` : ''}
-          <label class="campo"><span>Proprietário</span>
-            <input type="search" id="pf-prop" list="pf-prop-lista" value="${esc(proprietarioF)}" placeholder="Digite o nome" autocomplete="off">
-            <datalist id="pf-prop-lista">${donos.map((d) => `<option value="${esc(d)}"></option>`).join('')}</datalist></label>
-          <p class="mudo">${mot ? 'O proprietário é o que acompanhou o motorista na solicitação mais recente do Forms. Quem é de frota aparece como JOMED TRANSPORTES: o veículo é da casa.'
-            : 'O proprietário é o da solicitação mais recente do Forms que trouxe esta placa. O vínculo vale só para motorista.'}</p>
-        </div>`,
+      corpo: `<div class="gf">
+        ${secao('verified_user', 'Pesquisa',
+          campoF('Gerenciadora', selGer, '"Todas" mostra uma coluna por gerenciadora. Só a BrasilRisk tem integração hoje, e só para motorista.', true)
+          + (mot ? campoF('Situação', selSit, ajudaSit, true) : ''))}
+        ${mot ? secao('person', 'Motorista',
+          campoF('Vínculo', selVinc, 'Vem da classificação do motorista no Datapar (só os ativos).') + camposWR) : ''}
+        ${secao('business', 'Proprietário',
+          campoF(mot ? 'Nome do proprietário' : 'Proprietário da placa', buscaProp, null, true))}
+      </div>`,
       pe: `<button class="btn" data-acao="limpar">Limpar tudo</button><button class="btn btn--pri" data-acao="aplicar">Aplicar</button>`,
       aoAbrir: (g) => {
         const voltar = () => { const f = $('#pb-filtros', el); if (f) f.focus(); };
         $('[data-acao=limpar]', g).addEventListener('click', () => {
-          ['ger', 'vinc', 'prop', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro); C.fecharCamada(); desenhar(el); voltar();
+          ['ger', 'vinc', 'prop', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro);
+          C.fecharCamada(); desenhar(el); voltar();
         });
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
           trocarGerenciadora($('#pf-ger', g).value);
@@ -736,13 +819,62 @@
           if (v !== vinculo) { vinculo = v; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
           const p = $('#pf-prop', g).value.trim();
           if (p !== proprietarioF) { proprietarioF = p; filtro = null; }
-          // Por último: trocar vínculo/origem/proprietário zera a situação, então
-          // ler o campo depois é o que faz "Frota + Reprovado" de uma vez só valer.
+          // Por último: trocar vínculo, campo do WR ou proprietário zera a
+          // situação, então ler este campo depois é o que faz valer os dois
+          // de uma vez ("Frota + Pendência").
           if ($('#pf-sit', g)) filtro = $('#pf-sit', g).value || null;
           C.fecharCamada(); desenhar(el); voltar();
         });
-        const campo = $('#pf-prop', g);
-        if (campo) campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-acao=aplicar]', g).click(); });
+
+        /* ---- Busca de proprietário: lista rolável que filtra ao digitar ----
+           São centenas de nomes; uma lista fixa não se procura e o datalist
+           do navegador não deixa ver quantos motoristas cada um tem.       */
+        const cx = $('#pf-prop', g);
+        const ops = $('#pf-prop-ops', g);
+        let marcado = -1;
+        function pintar() {
+          const t = cx.value.trim();
+          const achados = donos.filter((d) => !t || semAcento(d).includes(semAcento(t)));
+          const mostra = achados.slice(0, 200);
+          marcado = -1;
+          ops.innerHTML = mostra.length
+            ? mostra.map((d) => `<li role="option" aria-selected="false" data-dono="${esc(d)}">${esc(d)}<span class="n">${porDono[d]}</span></li>`).join('')
+              + (achados.length > mostra.length ? `<li class="gf__vazio">e mais ${achados.length - mostra.length}: escreva um pedaço do nome</li>` : '')
+            : '<li class="gf__vazio">Nenhum proprietário com esse nome</li>';
+          ops.hidden = false;
+          cx.setAttribute('aria-expanded', 'true');
+        }
+        const fechar = () => { ops.hidden = true; cx.setAttribute('aria-expanded', 'false'); };
+        const marcar = (n) => {
+          const its = [...ops.querySelectorAll('li[data-dono]')];
+          if (!its.length) return;
+          marcado = (n + its.length) % its.length;
+          its.forEach((x, i) => x.setAttribute('aria-selected', i === marcado ? 'true' : 'false'));
+          if (its[marcado].scrollIntoView) its[marcado].scrollIntoView({ block: 'nearest' });
+        };
+        if (cx) {
+          cx.addEventListener('input', pintar);
+          cx.addEventListener('focus', pintar);
+          $('#pf-prop-abre', g).addEventListener('click', () => { if (ops.hidden) { cx.focus(); pintar(); } else fechar(); });
+          ops.addEventListener('mousedown', (e) => {
+            const li = e.target.closest('li[data-dono]');
+            if (!li) return;
+            e.preventDefault();          // não tira o foco do campo
+            cx.value = li.dataset.dono; fechar();
+          });
+          cx.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); if (ops.hidden) pintar(); marcar(marcado + 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(marcado - 1); }
+            else if (e.key === 'Escape' && !ops.hidden) { e.preventDefault(); fechar(); }
+            else if (e.key === 'Enter') {
+              e.preventDefault();
+              const its = [...ops.querySelectorAll('li[data-dono]')];
+              if (!ops.hidden && marcado >= 0 && its[marcado]) { cx.value = its[marcado].dataset.dono; fechar(); }
+              else $('[data-acao=aplicar]', g).click();
+            }
+          });
+          g.addEventListener('click', (e) => { if (!e.target.closest('.gf__busca')) fechar(); });
+        }
       },
     });
   }
@@ -756,6 +888,7 @@
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.erro || 'O servidor não respondeu.');
     ativa = !!j.ativa;
+    atualizacao = j.atualizacao || null;
     // Cavalos e carretas: a ordem do servidor já é "solicitação mais nova primeiro" (pos guarda isso).
     const vs = j.veiculos || {};
     VEICULOS = {};
