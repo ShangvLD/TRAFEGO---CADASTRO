@@ -60,7 +60,21 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
   if (nav && nav.erro) throw new Error('navegação falhou: ' + nav.erro);
   await pausa(3500);
   if (process.env.PRE_JS) { await cdp('Runtime.evaluate', { expression: process.env.PRE_JS }); await cdp('Page.reload'); await pausa(3500); }
-  if (process.env.POS_JS) { await cdp('Runtime.evaluate', { expression: process.env.POS_JS, awaitPromise: true }); await pausa(800); }
+  if (process.env.POS_JS) {
+    // Runtime.evaluate não aceita await solto no topo: vira SyntaxError e o JS
+    // simplesmente não roda (foi assim que um clique "sumiu" em 21/12/2026).
+    // Por isso embrulhamos sempre numa função async, e o erro é mostrado.
+    const r = await cdp('Runtime.evaluate', {
+      expression: '(async () => {' + process.env.POS_JS + '})()',
+      awaitPromise: true, returnByValue: true,
+    });
+    if (r && r.exceptionDetails) {
+      const e = r.exceptionDetails;
+      console.error('POS_JS falhou: ' + ((e.exception && e.exception.description) || e.text));
+      process.exit(1);
+    }
+    await pausa(800);
+  }
   if (Number(rolar)) { await cdp('Runtime.evaluate', { expression: `window.scrollTo(0, ${Number(rolar)})` }); await pausa(500); }
   const est = await cdp('Runtime.evaluate', { expression: 'location.pathname + location.hash', returnByValue: true });
   // CLIP="x,y,largura,altura,zoom" recorta e amplia um pedaço (para conferir detalhe de 1 px).
