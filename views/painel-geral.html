@@ -15,9 +15,13 @@
     <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
-    <link rel="stylesheet" href="/css/caixa.css?v=20261218s">
+    <link rel="stylesheet" href="/css/caixa.css?v=20261222a">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
+    <!-- A gaveta de Filtros (public/js/caixa.js) usa CVG.gaveta: precisa do
+         CSS e dos scripts do v2, mesmo esta página não tendo nenhuma outra
+         peça do protótipo. -->
+    <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
 </head>
 <body class="has-header pele-v2">
 
@@ -85,7 +89,9 @@
     <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
     <script src="/js/atendimento.js"></script>
-    <script src="/js/caixa.js?v=20261218t"></script>
+    <script src="/v2/icones.js?v=20261218g"></script>
+    <script src="/v2/base.js?v=20261218g"></script>
+    <script src="/js/caixa.js?v=20261222a"></script>
     <script>
         /* ====================================================================
            CAIXA DE ENTRADA GERAL
@@ -121,8 +127,9 @@
 
            Substitui os três itens de menu "Painel Terceiro/Agregado/Candidato".
            Só recorta a lista que JÁ veio do servidor: quem não tem um painel
-           não recebe aquele módulo e não vê o botão dele. Indicadores e pastas
-           passam a contar só o recorte, para os números fecharem com a lista.
+           não recebe aquele módulo e não vê o botão dele. Indicadores e
+           cartões de recorte passam a contar só o recorte, para os números
+           fecharem com a lista.
            A escolha fica guardada (e ?modulo=<slug> na URL também vale).
            ------------------------------------------------------------------ */
         const elModulo = document.getElementById('filtro-modulo');
@@ -247,17 +254,18 @@
         /* --------------------------------------------------------------------
            A CAIXA
 
-           O mesmo módulo dos outros dois painéis (public/js/caixa.js): mesmas
-           pastas, mesmos indicadores, mesma ordenação. O que esta tela
-           acrescenta é a MARCA do formulário em cada linha — sem ela, duas
-           filas diferentes viram uma pilha sem explicação.
+           O mesmo módulo dos outros dois painéis (public/js/caixa.js): mesmos
+           cartões de recorte, mesmos indicadores, mesma ordenação. O que esta
+           tela acrescenta é a MARCA do formulário em cada linha — sem ela,
+           duas filas diferentes viram uma pilha sem explicação.
            ------------------------------------------------------------------ */
         const caixa = Caixa.criar({
             raiz: raiz,
             topo: document.getElementById('cx-topo'),
             escopo: 'geral',
             // Sem "Buscas salvas" no Painel único (pedido de 18/12/2026):
-            // o filtro por formulário e as pastas já fazem esse papel aqui.
+            // o filtro por formulário e os cartões de recorte já fazem esse
+            // papel aqui.
             semSalvas: true,
             visual: 'prototipo',
             anexosDe: (s) => (anexos[s.cx_chave] != null ? Number(anexos[s.cx_chave]) : null),
