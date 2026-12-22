@@ -40,6 +40,7 @@ const fluxo = require('./src/fluxo');
 const testePratico = require('./src/teste-pratico');
 const blacklist = require('./src/blacklist');
 const { criarRotas: rotasPesquisaBrk } = require('./src/rotas-pesquisa-brk');
+const { criarRotas: rotasCargaPesquisa } = require('./src/rotas-carga-pesquisa');
 const {
   exigirLogin,
   exigirAdmin,
@@ -67,11 +68,9 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
  * porque timingSafeEqual exige buffers do mesmo comprimento — e o comprimento
  * do que chegou é justamente uma das coisas que não devem vazar.
  */
-function segredoConfere(recebido, esperado) {
-  if (typeof recebido !== 'string' || !recebido) return false;
-  const digerir = (v) => crypto.createHash('sha256').update(String(v), 'utf8').digest();
-  return crypto.timingSafeEqual(digerir(recebido), digerir(esperado));
-}
+// A implementação virou src/segredo.js em 21/12/2026, para a rota da carga
+// automática usar a MESMA comparação. O comportamento aqui não mudou.
+const { segredoConfere } = require('./src/segredo');
 
 /**
  * Quem pode CONFIGURAR formulário: admin, ou quem acompanha algum painel.
@@ -513,6 +512,14 @@ app.post(
 // de acesso (quem analisa cadastro) está em src/rotas-pesquisa-brk.js.
 // --------------------------------------------------------------------------
 app.use('/api/pesquisa-brk', exigirLogin, rotasPesquisaBrk());
+
+// A carga automática da pesquisa. SEM exigirLogin de propósito: quem chama é o
+// agendador do Vercel, não uma pessoa — a rota tem segredo próprio
+// (BR_CARGA_SEGREDO) e, sem ele, responde 503 sem fazer nada. Ela não recebe
+// CPF: a fila sai da própria lista, dentro do serviço. Desligada enquanto
+// faltar BR_CARGA_MIN ou BR_ATIVA=true, que é como ela está em produção hoje.
+// Definição: docs/portal-cadastro/CARGA-PESQUISA-BRK.md
+app.use('/api/carga-pesquisa', rotasCargaPesquisa({ segredoConfere }));
 
 // A tela: "Pesquisa motorista" (desenho do protótipo, pg-pesquisa-motorista.js).
 // Mesma regra de acesso da rota de dados acima: admin, ou quem acompanha algum

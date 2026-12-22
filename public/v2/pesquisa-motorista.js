@@ -320,22 +320,32 @@
   }
   /* ---- Legenda de frescor, ao lado do botão Filtros -----------------------
      Duas datas, cada uma respondendo por si: a resposta mais nova guardada da
-     gerenciadora e a última passada do robô do WR. A "próxima atualização"
-     ainda NÃO tem horário definido — a carga da BrasilRisk é rodada à mão,
-     não há agendamento no ar. Enquanto não houver, a legenda diz isso em vez
-     de inventar um horário. Definida a periodicidade, é só preencher
-     PROXIMA_EM com o que estiver combinado.                                */
-  const PROXIMA_EM = null;    // sem agendamento hoje
+     gerenciadora e a última passada do robô do WR.
+
+     A "próxima atualização" só vira promessa quando o servidor manda de
+     quantos em quantos minutos a carga roda (cadencia_min). Sem isso, a
+     legenda diz que não há horário definido em vez de inventar um — quem
+     acompanha uma solicitação precisa saber se vale esperar.
+
+     "em até N min", e não um relógio: a carga roda de N em N minutos, então
+     o pior caso é N. Dizer "às 14:35" seria prometer um minuto exato que
+     depende de a fila ter trabalho e de a gerenciadora responder.         */
+  const cadencia = () => (atualizacao && atualizacao.cadencia_min) || null;
+  function textoProxima() {
+    const n = cadencia();
+    return n ? 'próxima em até ' + n + ' min' : 'próxima atualização: sem horário definido';
+  }
   function legendaFrescor() {
     if (!atualizacao) return '';
     const quando = haQuantoTempo(atualizacao.pesquisa);
-    const proxima = PROXIMA_EM ? 'próxima atualização ' + PROXIMA_EM : 'próxima atualização: sem horário definido';
-    const texto = (quando ? 'Atualizado ' + quando : 'Sem atualização registrada') + ' · ' + proxima;
+    const texto = (quando ? 'Atualizado ' + quando : 'Sem atualização registrada') + ' · ' + textoProxima();
+    const n = cadencia();
     const ajuda = (quando
       ? 'Resposta mais recente guardada da gerenciadora: ' + dataHora(atualizacao.pesquisa) + '.'
       : 'Nenhuma resposta de gerenciadora guardada ainda.')
       + (atualizacao.datapar ? ' Cadastro do Datapar (robô do WR): ' + dataHora(atualizacao.datapar) + '.' : '')
-      + (PROXIMA_EM ? '' : ' A carga da BrasilRisk é rodada manualmente: ainda não há horário definido para a próxima.')
+      + (n ? ' A carga roda de ' + n + ' em ' + n + ' minutos e atende primeiro os motoristas das solicitações novas, depois as pesquisas vencidas ou perto de vencer.'
+           : ' A carga da BrasilRisk é rodada manualmente: ainda não há horário definido para a próxima.')
       + (ativa ? '' : ' Neste ambiente a consulta às gerenciadoras está desligada: a tela mostra a última consulta guardada de cada motorista.');
     return `<span class="pb-frescor" id="pb-frescor" title="${esc(ajuda)}">${ic('schedule')}${esc(texto)}</span>`;
   }
@@ -642,8 +652,7 @@
       const f = $('#pb-frescor', el);
       if (!f || !f.isConnected) { clearInterval(relogio); relogio = null; return; }
       const q = haQuantoTempo(atualizacao && atualizacao.pesquisa);
-      if (q) f.lastChild.textContent = 'Atualizado ' + q + ' · ' + (PROXIMA_EM
-        ? 'próxima atualização ' + PROXIMA_EM : 'próxima atualização: sem horário definido');
+      if (q) f.lastChild.textContent = 'Atualizado ' + q + ' · ' + textoProxima();
     }, 60000);
     $$('[data-tirar]', el).forEach((b2) => b2.addEventListener('click', () => {
       tirarFiltro(b2.dataset.tirar); desenhar(el);
