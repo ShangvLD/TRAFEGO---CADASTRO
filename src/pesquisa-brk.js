@@ -496,6 +496,16 @@ function criar(opts = {}) {
      Fica VAZIO até a carga existir de fato: a tela só promete a próxima
      atualização quando há quem a faça. Ligar = definir BR_CARGA_MIN. */
   const cargaMin = Number(env.BR_CARGA_MIN) > 0 ? Number(env.BR_CARGA_MIN) : null;
+  /* Tamanho da leva e ritmo dentro dela: 8 chamadas a 5 s = 40 s no pior
+     caso, dentro do maxDuration de 60 s do vercel.json, com folga para a
+     BRK demorar. A rodada repete de 5 em 5 min, então isso dá ~2.300
+     consultas por dia — muito acima das ~15 de movimento diário.
+     O teto de tempo é trava à parte: a rodada para nele mesmo que a fila
+     tenha mais gente, e a próxima continua de onde esta parou. */
+  const cargaLote = Number(env.BR_CARGA_LOTE || 8);
+  const cargaPassoMs = Number(env.BR_CARGA_PASSO_MS || 5000);
+  const cargaTempoMs = Number(env.BR_CARGA_TEMPO_MS || 45000);
+  const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
   const cooldownForcarMs = cooldownForcarMin * 60000;
 
   const ativa = () => env.BR_ATIVA === 'true' && !!env.BR_LOGIN && !!env.BR_SENHA;
@@ -585,6 +595,86 @@ function criar(opts = {}) {
     await repo.fecharChamada(idChamada, 'ok');
     const novo = await repo.obter(cpf);
     return publico(cpf, novo, { ok: true, origem: 'brk' });
+  }
+
+  /* ==========================================================================
+     A CARGA AUTOMÁTICA
+
+     Roda sozinha de BR_CARGA_MIN em BR_CARGA_MIN minutos (o agendamento está
+     no vercel.json) e consulta uma leva pequena, na ordem de quem mais
+     precisa. Definição e os números que a sustentam:
+     docs/portal-cadastro/CARGA-PESQUISA-BRK.md.
+
+     Ela NÃO recebe CPF de ninguém: a fila sai da própria lista da tela, a
+     mesma que o usuário vê. Não existe caminho para alguém pedir a consulta
+     de um CPF qualquer por aqui.
+
+     Fica desligada enquanto faltar BR_CARGA_MIN ou BR_ATIVA: devolve o
+     motivo e não chama a gerenciadora. É assim que ela é entregue.
+     ========================================================================== */
+
+  /** A ordem de quem é consultado: primeiro quem o usuário está esperando. */
+  const PRIORIDADE = [
+    // 1. Solicitação recebida e o motorista ainda sem pesquisa nenhuma. É o
+    //    caso que motivou a carga: quem enviou o formulário está olhando.
+    { nome: 'solicitacao_nova', cabe: (m) => (m.origens || []).includes('forms') && m.situacao === 'sem_dado' },
+    // 2. O prazo é o problema: vencida, ou vencendo (o grupo "Renovação").
+    { nome: 'renovacao', cabe: (m) => m.situacao === 'vencida' || m.situacao === 'vence_em_breve' },
+    // 3. A gerenciadora disse que ainda está pesquisando: vale reperguntar.
+    { nome: 'em_andamento', cabe: (m) => m.situacao === 'em_andamento' },
+    // 4. O resto de quem nunca teve resposta. É fila que esvazia: quem já
+    //    respondeu não volta para cá.
+    { nome: 'sem_consulta', cabe: (m) => m.situacao === 'sem_dado' },
+  ];
+
+  /** Os CPFs candidatos, na ordem da prioridade e sem repetir. */
+  function filaDaCarga(itens) {
+    const vistos = new Set();
+    const fila = [];
+    for (const faixa of PRIORIDADE) {
+      for (const m of itens) {
+        const cpf = apenasDigitos(m.cpf);
+        if (!cpf || vistos.has(cpf) || !faixa.cabe(m)) continue;
+        vistos.add(cpf);
+        fila.push({ cpf, faixa: faixa.nome });
+      }
+    }
+    return fila;
+  }
+
+  /**
+   * Uma rodada da carga. Para quando bater o tamanho da leva, o teto de tempo
+   * ou o fim da fila — o que vier primeiro.
+   *
+   * Quem já tem resposta recente não gasta vaga: `consultar` devolve do cache
+   * sem falar com a BRK, e a rodada segue para o próximo. Só chamada que SAIU
+   * conta para o limite e espera o intervalo.
+   *
+   * @returns { ok, motivo?, chamadas, gravadas, cache, falhas, fila, por_faixa, ms }
+   */
+  async function carga({ limite = cargaLote, por = 'carga-automatica' } = {}) {
+    const comecou = Date.now();
+    const resumo = (extra) => Object.assign(
+      { chamadas: 0, gravadas: 0, cache: 0, falhas: 0, fila: 0, por_faixa: {}, ms: Date.now() - comecou }, extra);
+    if (!cargaMin) return resumo({ ok: false, motivo: 'sem_cadencia', erro: 'Carga automática não configurada (falta BR_CARGA_MIN).' });
+    if (!ativa()) return resumo({ ok: false, motivo: 'desligada', erro: 'A consulta à BRK está desligada neste ambiente.' });
+
+    const { itens } = await listar();
+    const fila = filaDaCarga(itens);
+    const conta = { chamadas: 0, gravadas: 0, cache: 0, falhas: 0, por_faixa: {} };
+    for (const alvo of fila) {
+      if (conta.chamadas >= limite) break;
+      if (Date.now() - comecou > cargaTempoMs) break;
+      const r = await consultar(alvo.cpf, { por });
+      if (r.origem === 'cache') { conta.cache += 1; continue; }   // não gastou chamada
+      conta.chamadas += 1;
+      conta.por_faixa[alvo.faixa] = (conta.por_faixa[alvo.faixa] || 0) + 1;
+      if (r.origem === 'brk') conta.gravadas += 1; else conta.falhas += 1;
+      // Ritmo: metade do teto da BRK. O sono fica DEPOIS da chamada, e só
+      // quando ainda há o que fazer, para a rodada não terminar dormindo.
+      if (conta.chamadas < limite && Date.now() - comecou + cargaPassoMs <= cargaTempoMs) await dormir(cargaPassoMs);
+    }
+    return resumo(Object.assign({ ok: true, fila: fila.length }, conta));
   }
 
   /** Mesma consulta, mas pelo id do condutor: a tela nunca precisa saber o CPF. */
@@ -756,7 +846,7 @@ function criar(opts = {}) {
     return { itens, veiculos, resumo, situacoes: SITUACOES, ativa: ativa(), atualizacao };
   }
 
-  return { consultar, consultarPorCondutor, consultarDaLista, fichaDoForms, listar, ativa, _cfg: cfg };
+  return { consultar, consultarPorCondutor, consultarDaLista, fichaDoForms, listar, carga, ativa, _cfg: cfg };
 }
 
 module.exports = {

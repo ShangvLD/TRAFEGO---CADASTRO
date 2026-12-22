@@ -46,40 +46,86 @@ As travas já no código (`src/pesquisa-brk.js`):
 As levas manuais rodam a **1 chamada a cada 6 s** — metade do teto — e nas
 4.500 consultas feitas em 18 e 21/12 não houve um único sinal de bloqueio.
 
-**Teto por rodada de 5 min a esse ritmo: 50 chamadas.**
-Fica definido **40 por rodada**, com a margem de sempre.
+O que limita a rodada não é a BrasilRisk: é **quanto tempo uma função do
+Vercel pode durar**. Por isso a leva é pequena e a rodada é curta:
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| `BR_CARGA_LOTE` | **8 chamadas** | cabe em 40 s |
+| `BR_CARGA_PASSO_MS` | **5.000 ms** | 1 chamada a cada 5 s |
+| `BR_CARGA_TEMPO_MS` | **45.000 ms** | trava de tempo da rodada |
+| `maxDuration` (vercel.json) | **60 s** | teto da função, com folga |
+
+**8 chamadas a cada 5 min = ~2.300 por dia**, contra as ~15 de movimento
+diário. Sobra muito: a fila esvazia e as rodadas seguintes não chamam
+ninguém. Quem já tem resposta recente não gasta vaga — `consultar` devolve do
+cache sem falar com a gerenciadora, e a rodada segue para o próximo.
 
 ## 4. A fila: quem é consultado primeiro
 
-Em cada rodada, até 40 CPFs, nesta ordem:
+Em cada rodada, até 8 CPFs, nesta ordem:
 
 1. **Motorista de solicitação recebida e ainda sem pesquisa.** É o que o
    usuário está acompanhando: entra em até 5 min.
 2. **Pesquisa vencida, ou vencendo em 30 dias ou menos** (o grupo "Renovação"
    da tela).
-3. **Resto da fila, do mais antigo para o mais novo** — os 2.627 sem resposta.
-   A 40 por rodada, esse resto se esgota em cerca de **1 dia**; depois disso as
-   rodadas quase sempre acham a fila vazia e não chamam ninguém.
+3. **Em andamento na gerenciadora** — vale reperguntar (a cada 6 h, pela trava
+   que já existe).
+4. **Resto de quem nunca teve resposta.** A 8 por rodada, esse resto se esgota
+   em pouco mais de **1 dia**; depois disso as rodadas quase sempre acham a
+   fila vazia e não chamam ninguém.
 
 Quem já tem resposta recente **não é consultado de novo**: a trava
 `precisaConsultar` continua mandando (6 h para "em andamento", 24 h para
 "pendência", e nada para quem está válido e longe de vencer). O número de
 chamadas por dia não cresce com o tamanho do cadastro, e sim com o movimento.
 
-## 5. O que falta para ligar
+## 5. A rota
 
-Nada disto está no ar. Em ordem:
+`GET` ou `POST` **`/api/carga-pesquisa`** (`src/rotas-carga-pesquisa.js`).
 
-1. **`BR_ATIVA=true`** nas variáveis do Vercel, com `BR_LOGIN` e `BR_SENHA`.
-   Hoje está desligado em produção **de propósito** — nenhuma chamada sai.
-2. **A rota da carga** (`/api/pesquisa-brk/carga`), com a fila da seção 4,
-   protegida por segredo próprio, para ninguém de fora disparar.
-3. **O agendamento** no `vercel.json`:
-   `{ "crons": [{ "path": "/api/pesquisa-brk/carga", "schedule": "*/5 * * * *" }] }`
-4. **`BR_CARGA_MIN=5`** nas variáveis. É o que faz a tela trocar
-   "sem horário definido" por "próxima em até 5 min" — a legenda só promete a
-   próxima atualização quando existe quem a faça.
+É a única rota do portal **sem sessão de usuário**: quem a chama é o agendador,
+não uma pessoa. Em troca:
 
-O item 4 já está implementado e no ar (o servidor manda `cadencia_min` para a
-tela). Os itens 1 a 3 são a próxima etapa, e dependem do seu aval: o 1 liga
-chamadas reais à gerenciadora em produção.
+- **Segredo próprio.** `Authorization: Bearer <BR_CARGA_SEGREDO>` (o formato que
+  o Vercel manda) ou `x-carga-secret`. Comparação em tempo constante, a mesma do
+  webhook do Forms (`src/segredo.js`). Sem `BR_CARGA_SEGREDO` definido ela
+  responde **503 e não faz nada**: não existe modo aberto.
+- **Não recebe CPF.** Nem lista, nem limite, nem parâmetro de quem chama. O
+  corpo é ignorado. A fila sai da própria lista da tela, dentro do serviço.
+- **Nenhuma regra de permissão mudou.** A rota é nova e não toca em nenhuma
+  outra.
+
+## 6. Como está hoje: construída e desligada
+
+| Peça | Estado |
+|---|---|
+| Serviço (`carga()` em `src/pesquisa-brk.js`) | pronto |
+| Rota `/api/carga-pesquisa` | pronta, responde 503 sem segredo |
+| Agendamento no `vercel.json` (`*/5 * * * *`) | no arquivo |
+| `BR_CARGA_SEGREDO` | **não definido** |
+| `BR_CARGA_MIN` | **não definido** |
+| `BR_ATIVA` | **não definido** (a consulta à BRK está desligada) |
+
+Com isso, o agendador chama de 5 em 5 minutos e recebe `503 sem_segredo`.
+**Nenhuma chamada sai para a gerenciadora**, e a tela continua dizendo
+"próxima atualização: sem horário definido".
+
+## 7. O que falta para ligar
+
+Três variáveis no Vercel, nesta ordem — e nenhuma delas é minha para pôr:
+
+1. **`BR_CARGA_SEGREDO`** — um segredo longo, só seu. A partir daqui o
+   agendador consegue entrar, e a rota responde `503 desligada`.
+2. **`BR_CARGA_MIN=5`** — a cadência. A tela passa a dizer "próxima em até
+   5 min". A rota ainda não chama ninguém.
+3. **`BR_ATIVA=true`**, com `BR_LOGIN` e `BR_SENHA` — **é esta que liga as
+   chamadas reais à BrasilRisk em produção.**
+
+Dá para parar em qualquer degrau, e desligar é tirar a variável de volta.
+
+Prova: `bench/carga.test.js` — 21 verificações com serviço e transporte de
+mentira (sem banco, sem BRK), cobrindo os dois desligamentos, a ordem da fila,
+o tamanho da leva, a rodada que continua de onde parou, a falha de rede que não
+derruba a rodada, e a rota (sem segredo, segredo errado, Bearer, cabeçalho,
+corpo com CPF ignorado).
