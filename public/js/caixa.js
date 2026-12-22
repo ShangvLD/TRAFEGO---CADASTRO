@@ -1,7 +1,15 @@
 /* ============================================================================
    TRÁFEGO — Cadastro
-   A CAIXA: a lista de solicitações em cartões, com pastas, recortes, busca,
-   ordenação por coluna, densidade e buscas salvas.
+   A CAIXA: a lista de solicitações em cartões, com recorte (os cartões do
+   topo), busca, filtros avançados (gaveta de Filtros), ordenação por coluna,
+   densidade e buscas salvas.
+
+   22/12/2026: as abas de pasta (Todas, Ninguém assumiu, Comigo, Esperando
+   cliente, Concluídas) e os cartões de recorte eram dois mecanismos de
+   filtro fazendo o mesmo trabalho. Viraram um só — os cartões do topo —
+   com "Todas", "Comigo" e "Esperando cliente" entrando na lista de cartões.
+   A gaveta de Filtros (situação, responsável, prioridade, cliente, período)
+   é nova; motorista/placa/proprietário continuam na busca da barra.
 
    POR QUE UM MÓDULO E NÃO CÓDIGO EM CADA TELA: o painel do Terceiro
    (views/responsavel.html) e o painel genérico dos módulos
@@ -149,30 +157,29 @@ window.Caixa = (function () {
     }
 
     // =====================================================================
-    // 3. PASTAS E RECORTES
+    // 3. OS CARTÕES QUE RECORTAM A LISTA
     //
-    // Pasta é "de quem é" (livre, comigo, concluída). Recorte é "o que pede
-    // ação" e vem dos indicadores do topo. Os dois juntos respondem
-    // "o que eu pego agora".
+    // Até 18/12/2026 "pasta" (de quem é: livre, comigo, concluída) e
+    // "recorte" (o que pede ação, vindo dos indicadores do topo) eram dois
+    // eixos de filtro separados — uma linha de abas E uma linha de cartões.
+    // Viraram UM eixo só, nos cartões: cada um já é exclusivo (clicar troca,
+    // clicar de novo volta a mostrar tudo), então não havia por que ter dois
+    // mecanismos fazendo a mesma coisa.
     // =====================================================================
-    function pastasPadrao(ctx) {
+    function kpisPadrao(ctx) {
         return [
-            { k: 'todas', rot: 'Todas', icone: 'inbox', teste: () => true },
-            { k: 'livres', rot: 'Ninguém assumiu', icone: 'person_add', teste: (s) => semDono(s) },
-            { k: 'minhas', rot: 'Comigo', icone: 'person', teste: (s) => ctx.souEu(s) },
-            { k: 'externo', rot: 'Esperando cliente', icone: 'schedule_send',
-              teste: (s) => !!(s.situacao && ['pendente_shopee', 'pendente_amazon'].includes(s.situacao.situacao)) },
-            { k: 'concluidas', rot: 'Concluídas', icone: 'check_circle', teste: (s) => finalizado(s) },
-        ];
-    }
-
-    function kpisPadrao() {
-        return [
+            { k: 'todas', icone: 'inbox', rot: 'Todas', extra: '',
+              apoio: 'toda a lista', teste: () => true },
             { k: 'livres', icone: 'person_add', rot: 'Ninguém assumiu', extra: '',
               apoio: 'esperando alguém pegar', teste: (s) => semDono(s) },
+            { k: 'minhas', icone: 'person', rot: 'Comigo', extra: '',
+              apoio: 'com você agora', teste: (s) => ctx.souEu(s) },
             { k: 'rdo', icone: 'travel_explore', rot: 'Aguardando RDO', extra: 'cx-kpi--acao',
               apoio: 'assumidas, sem a pesquisa interna',
               teste: (s) => !!(s.situacao && s.situacao.situacao === 'aguardando_rdo') },
+            { k: 'externo', icone: 'schedule_send', rot: 'Esperando cliente', extra: 'cx-kpi--externo',
+              apoio: 'aguardando Shopee ou Amazon',
+              teste: (s) => !!(s.situacao && ['pendente_shopee', 'pendente_amazon'].includes(s.situacao.situacao)) },
             { k: 'atrasadas', icone: 'schedule', rot: 'Fora do prazo', extra: 'cx-kpi--acao',
               apoio: 'passou da previsão', teste: (s) => atrasado(s) && !finalizado(s) },
             { k: 'concluidas', icone: 'check_circle', rot: 'Concluídas', extra: '',
@@ -225,21 +232,17 @@ window.Caixa = (function () {
         const CHAVE_FX = 'cx.buscas.' + escopo;     // as buscas são da caixa
 
         const st = {
-            pasta: 'todas',
             recorte: null,
             busca: '',
-            cliente: '',             // filtro avançado, só quando cfg.filtros o pede
+            cliente: '',             // filtro avançado, pela gaveta de Filtros
             de: '',                  // período: recebido de (AAAA-MM-DD, data local)
             ate: '',
+            situacoes: [],           // filtro avançado: situações marcadas na gaveta
+            responsavel: '',         // filtro avançado: nome exato de quem está com o cadastro
+            prioridade: '',          // filtro avançado: id do grau de importância
             ord: { k: 'chegada', dir: 'desc' },
         };
-        const PADRAO = { pasta: 'todas', recorte: null, busca: '', ord: { k: 'chegada', dir: 'desc' } };
-
-        // Filtros avançados que esta caixa mostra. Vazio = nenhum (o padrão do
-        // painel do terceiro, que não muda). O painel dos módulos pede
-        // ['cliente','periodo'] e com isso a barra antiga foi aposentada.
-        const FILTROS = Array.isArray(cfg.filtros) ? cfg.filtros : [];
-        const temFiltro = (k) => FILTROS.includes(k);
+        const PADRAO = { recorte: null, busca: '', ord: { k: 'chegada', dir: 'desc' } };
 
         let densidade = ler(CHAVE_DENS, 'confortavel');
         let salvas = ler(CHAVE_FX, null);
@@ -261,9 +264,9 @@ window.Caixa = (function () {
         /** Três exemplos para o time editar ou apagar — não são regra. */
         function sugestoesIniciais() {
             return [
-                { id: 'i1', nome: 'Fora do prazo e sem dono', pasta: 'livres', recorte: 'atrasadas', busca: '', ord: { k: 'espera', dir: 'desc' } },
-                { id: 'i2', nome: 'Aguardando RDO', pasta: 'todas', recorte: 'rdo', busca: '', ord: { k: 'espera', dir: 'desc' } },
-                { id: 'i3', nome: 'Comigo, por prioridade', pasta: 'minhas', recorte: null, busca: '', ord: { k: 'prioridade', dir: 'asc' } },
+                { id: 'i1', nome: 'Fora do prazo', recorte: 'atrasadas', busca: '', ord: { k: 'espera', dir: 'desc' } },
+                { id: 'i2', nome: 'Aguardando RDO', recorte: 'rdo', busca: '', ord: { k: 'espera', dir: 'desc' } },
+                { id: 'i3', nome: 'Comigo, por prioridade', recorte: 'minhas', busca: '', ord: { k: 'prioridade', dir: 'asc' } },
             ];
         }
 
@@ -356,29 +359,37 @@ window.Caixa = (function () {
                    '-' + String(d.getDate()).padStart(2, '0');
         }
 
-        function passaAvancado(s) {
-            if (temFiltro('cliente') && st.cliente) {
-                if (!clientesDe(s).some((c) => c.toUpperCase() === st.cliente)) return false;
-            }
-            if (temFiltro('periodo') && (st.de || st.ate)) {
+        /** Os filtros da gaveta: cliente, período, situação, responsável e prioridade. */
+        function passaAvancado(s, c) {
+            if (st.cliente && !clientesDe(s).some((x) => x.toUpperCase() === st.cliente)) return false;
+            if (st.de || st.ate) {
                 const dia = diaLocal(s);
                 if (!dia) return false;
                 if (st.de && dia < st.de) return false;
                 if (st.ate && dia > st.ate) return false;
             }
+            if (st.situacoes.length) {
+                const sit = s.situacao && s.situacao.situacao;
+                if (!sit || !st.situacoes.includes(sit)) return false;
+            }
+            if (st.responsavel) {
+                const r = c.resumoDe(s);
+                const nome = r && r.responsavel && r.responsavel.nome;
+                if (nome !== st.responsavel) return false;
+            }
+            if (st.prioridade && (!s.prioridade || s.prioridade.id !== st.prioridade)) return false;
             return true;
         }
 
         function aplicar(c, f) {
             const q = String(f.busca || '').trim().toLowerCase();
-            const pasta = pastasPadrao(c).find((p) => p.k === f.pasta) || pastasPadrao(c)[0];
-            const kpi = f.recorte ? kpisPadrao().find((x) => x.k === f.recorte) : null;
+            const kpi = f.recorte ? kpisPadrao(c).find((x) => x.k === f.recorte) : null;
             const filtrada = c.lista.filter((s) =>
-                pasta.teste(s) && (!kpi || kpi.teste(s)) && casa(s, q) && passaAvancado(s));
+                (!kpi || kpi.teste(s)) && casa(s, q) && passaAvancado(s, c));
             return ordenar(filtrada, f.ord);
         }
 
-        const igual = (f) => f.pasta === st.pasta && (f.recorte || null) === st.recorte
+        const igual = (f) => (f.recorte || null) === st.recorte
             && (f.busca || '') === st.busca && f.ord.k === st.ord.k && f.ord.dir === st.ord.dir;
 
         // ---- desenhar -----------------------------------------------------
@@ -386,12 +397,13 @@ window.Caixa = (function () {
             if (proto) {
                 // Desenho do protótipo (docs/v2/visual-geral): cartão com rótulo,
                 // número grande e apoio; filete de cor só quando pede ação.
-                return `<div class="pv-kpis">` + kpisPadrao().map((x) => {
+                return `<div class="pv-kpis">` + kpisPadrao(c).map((x) => {
                     const n = c.lista.filter(x.teste).length;
-                    const ativo = st.recorte === x.k;
-                    const tom = !n ? '' : x.k === 'atrasadas' ? 'err' : (x.k === 'livres' || x.k === 'rdo') ? 'warn' : '';
+                    const ativo = st.recorte === x.k || (x.k === 'todas' && !st.recorte);
+                    const tom = !n ? '' : x.k === 'atrasadas' ? 'err' : (x.k === 'livres' || x.k === 'rdo') ? 'warn'
+                        : x.k === 'externo' ? 'info' : '';
                     return `<button class="pv-kpi ${tom ? 'pv-kpi--' + tom : ''}" type="button" data-cx-rec="${x.k}" aria-pressed="${ativo}"
-                        title="${ativo ? 'Tirar este recorte da lista' : 'Mostrar só estas na lista'}">
+                        title="${ativo && x.k !== 'todas' ? 'Tirar este recorte da lista' : 'Mostrar só estas na lista'}">
                         ${tom ? '<span class="pv-kpi__marca"></span>' : ''}
                         <span class="pv-kpi__rot">${esc(x.rot)}</span>
                         <span class="pv-kpi__val">${n}</span>
@@ -399,11 +411,11 @@ window.Caixa = (function () {
                     </button>`;
                 }).join('') + `</div>`;
             }
-            return `<div class="cx-kpis">` + kpisPadrao().map((x) => {
+            return `<div class="cx-kpis">` + kpisPadrao(c).map((x) => {
                 const n = c.lista.filter(x.teste).length;
-                const ativo = st.recorte === x.k;
+                const ativo = st.recorte === x.k || (x.k === 'todas' && !st.recorte);
                 return `<button class="cx-kpi ${x.extra}" type="button" data-cx-rec="${x.k}" aria-pressed="${ativo}"
-                    title="${ativo ? 'Tirar este recorte da lista' : 'Mostrar só estas na lista'}">
+                    title="${ativo && x.k !== 'todas' ? 'Tirar este recorte da lista' : 'Mostrar só estas na lista'}">
                     <span class="cx-kpi__rot">${ic(x.icone)}${esc(x.rot)}</span>
                     <span class="cx-kpi__val">${n}</span>
                     <span class="cx-kpi__apoio">${esc(x.apoio)}</span>
@@ -421,27 +433,43 @@ window.Caixa = (function () {
             }).join('');
             return `<div class="cx-salvas">
                 <span class="fx-rot">${ic('bookmarks')}Buscas salvas</span>
-                ${chips || '<span class="fx-vazio">Nenhuma ainda. Monte pasta, recorte, busca e ordem, e clique em Salvar esta busca.</span>'}
+                ${chips || '<span class="fx-vazio">Nenhuma ainda. Monte o recorte, a busca e a ordem, e clique em Salvar esta busca.</span>'}
                 <button class="cx-btn fx-salvar" type="button" data-cx-salvar>${ic('bookmark_add')}Salvar esta busca</button>
             </div>`;
         }
 
-        function pastasHtml(c) {
-            return `<div class="cx-pastas" role="tablist">` + pastasPadrao(c).map((p) =>
-                `<button class="cx-pasta" role="tab" type="button" data-cx-pasta="${p.k}" aria-selected="${st.pasta === p.k}">
-                    ${ic(p.icone)}${esc(p.rot)}<span class="cx-pasta__n">${c.lista.filter(p.teste).length}</span>
-                </button>`).join('') + `</div>`;
+        /** Quantos filtros da gaveta estão ativos — vira o selo do botão Filtros. */
+        function filtrosAtivosN() {
+            let n = 0;
+            if (st.cliente) n++;
+            if (st.de || st.ate) n++;
+            if (st.situacoes.length) n++;
+            if (st.responsavel) n++;
+            if (st.prioridade) n++;
+            return n;
+        }
+
+        /** O botão de Filtros, com o selo de quantos estão ativos. */
+        function botaoFiltrosHtml() {
+            // Sem C.gaveta (a página não carregou v2/base.js e v2/icones.js) o
+            // botão não apareceria funcional — melhor não desenhá-lo.
+            if (!(window.CVG && window.CVG.gaveta)) return '';
+            const n = filtrosAtivosN();
+            return `<button class="${proto ? 'pv-btn-sec' : 'cx-btn'}" type="button" data-cx-filtros>
+                ${ic('filter_list')}Filtros${n ? `<span class="cx-filtro-selo num">${n}</span>` : ''}
+            </button>`;
         }
 
         function barraHtml() {
             if (proto) {
                 const todas = cfg.aoSelecao
                     ? `<label class="pv-todas"><input type="checkbox" data-cx-todos> Selecionar todas desta lista</label>` : '';
-                if (cfg.semBusca && !todas) return '';
+                const btnFiltros = botaoFiltrosHtml();
+                if (cfg.semBusca && !todas && !btnFiltros) return '';
                 return `<div class="pv-ferr">${cfg.semBusca ? '' : `<div class="pv-busca">${ic('search')}
                     <label class="cx-sr" for="cx-q-${escopo}">Buscar</label>
                     <input id="cx-q-${escopo}" type="search" placeholder="Nº, motorista ou placa" value="${esc(st.busca)}">
-                </div>`}${todas}</div>`;
+                </div>`}${btnFiltros}${todas}</div>`;
             }
             return `<div class="cx-barra">
                 ${cfg.semBusca ? '' : `<div class="cx-busca">${ic('search')}
@@ -449,6 +477,7 @@ window.Caixa = (function () {
                     <input id="cx-q-${escopo}" type="search" placeholder="Buscar nesta lista" value="${esc(st.busca)}">
                 </div>`}
                 <div class="cx-barra__dir">
+                    ${botaoFiltrosHtml()}
                     <label class="cx-sr" for="cx-ord-${escopo}">Ordenar por</label>
                     <select class="cx-btn" id="cx-ord-${escopo}" data-cx-sel-ord>
                         ${COLUNAS.map((c) => `<option value="${c.k}" ${st.ord.k === c.k ? 'selected' : ''}>Ordenar por ${esc(c.rot)}</option>`).join('')}
@@ -465,48 +494,83 @@ window.Caixa = (function () {
         }
 
         /**
-         * Linha de filtros avançados (cliente, período), só quando a tela os
-         * pede. É o que a barra de filtros antiga do painel dos módulos fazia —
-         * agora dentro da caixa, para haver UM modelo de filtro, não dois.
+         * A gaveta de Filtros: cliente, período, situação, responsável e
+         * prioridade. Motorista, placa e proprietário já têm a busca da barra
+         * — repeti-los aqui seria o mesmo filtro em dois lugares.
+         *
+         * As opções vêm do que ESTÁ na lista carregada (nunca de uma lista
+         * fixa): um cliente ou um responsável que não aparece em nenhum
+         * cadastro não vira opção morta no seletor.
          */
-        function filtrosHtml(c) {
-            if (!FILTROS.length) return '';
-            const partes = [];
-
-            if (temFiltro('cliente')) {
-                const nomes = new Set();
-                for (const s of c.lista) for (const n of clientesDe(s)) nomes.add(n.toUpperCase());
-                // Sem clientes na lista (ex.: módulo candidato) o filtro some —
-                // um seletor com uma opção só seria peso morto.
-                if (nomes.size) {
-                    partes.push(`<div class="cx-filtro">
-                        <label for="cx-cli-${escopo}">Cliente</label>
-                        <select id="cx-cli-${escopo}" data-cx-cli>
-                            <option value="">Todos</option>
-                            ${[...nomes].sort().map((n) => `<option value="${esc(n)}" ${st.cliente === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
-                        </select>
-                    </div>`);
+        function abrirFiltros() {
+            const c = ctx();
+            const sits = [];
+            const sitsVistas = new Set();
+            c.lista.forEach((s) => {
+                const sit = s.situacao;
+                if (sit && sit.situacao && !sitsVistas.has(sit.situacao)) {
+                    sitsVistas.add(sit.situacao);
+                    sits.push({ id: sit.situacao, rot: sit.rotulo || sit.situacao });
                 }
-            }
+            });
+            const resps = [...new Set(c.lista.map((s) => {
+                const r = c.resumoDe(s);
+                return r && r.responsavel && r.responsavel.nome;
+            }).filter(Boolean))].sort();
+            const prios = [];
+            const priosVistas = new Set();
+            c.lista.forEach((s) => {
+                if (s.prioridade && s.prioridade.id && !priosVistas.has(s.prioridade.id)) {
+                    priosVistas.add(s.prioridade.id);
+                    prios.push({ id: s.prioridade.id, rot: s.prioridade.rotulo });
+                }
+            });
+            const clientes = [...new Set(c.lista.flatMap((s) => clientesDe(s).map((x) => x.toUpperCase())))].sort();
 
-            if (temFiltro('periodo')) {
-                partes.push(`<div class="cx-filtro">
-                    <label for="cx-de-${escopo}">Recebido de</label>
-                    <input type="date" id="cx-de-${escopo}" data-cx-de value="${esc(st.de)}">
-                </div>
-                <div class="cx-filtro">
-                    <label for="cx-ate-${escopo}">até</label>
-                    <input type="date" id="cx-ate-${escopo}" data-cx-ate value="${esc(st.ate)}">
-                </div>`);
-            }
-
-            if (!partes.length) return '';
-            const ativo = !!(st.cliente || st.de || st.ate);
-            return `<div class="cx-filtros">${partes.join('')}
-                <div class="cx-filtro cx-filtro--acao">
-                    <button type="button" class="cx-limpar" data-cx-limpar ${ativo ? '' : 'disabled'}>Limpar filtros</button>
-                </div>
-            </div>`;
+            window.CVG.gaveta({
+                titulo: 'Filtros',
+                sub: 'Vazio significa "todos". Motorista, placa e proprietário já têm a busca da lista.',
+                corpo: `
+                    <div class="secao-f"><h3>Período</h3>
+                        <div class="linha2">
+                            <label class="campo"><span>Recebido de</span><input type="date" id="cxf-de" value="${esc(st.de)}"></label>
+                            <label class="campo"><span>até</span><input type="date" id="cxf-ate" value="${esc(st.ate)}"></label>
+                        </div>
+                    </div>
+                    ${sits.length ? `<div class="secao-f"><h3>Situação</h3>
+                        <div class="atalhos">${sits.map((x) => `<button type="button" class="chipf" data-cxf-sit="${esc(x.id)}" aria-pressed="${st.situacoes.includes(x.id)}">${esc(x.rot)}</button>`).join('')}</div>
+                    </div>` : ''}
+                    ${(resps.length || prios.length) ? `<div class="secao-f"><h3>Responsável e prioridade</h3>
+                        ${resps.length ? `<label class="campo"><span>Responsável</span><select id="cxf-resp"><option value="">Todos</option>
+                            ${resps.map((r) => `<option value="${esc(r)}" ${st.responsavel === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>` : ''}
+                        ${prios.length ? `<label class="campo"><span>Prioridade</span><select id="cxf-prio"><option value="">Todas</option>
+                            ${prios.map((p) => `<option value="${esc(p.id)}" ${st.prioridade === p.id ? 'selected' : ''}>${esc(p.rot)}</option>`).join('')}</select></label>` : ''}
+                    </div>` : ''}
+                    ${clientes.length ? `<div class="secao-f"><h3>Cliente</h3>
+                        <label class="campo"><span>Cliente</span><select id="cxf-cli"><option value="">Todos</option>
+                            ${clientes.map((n) => `<option value="${esc(n)}" ${st.cliente === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+                    </div>` : ''}`,
+                pe: `<button class="btn" data-acao="limpar">Limpar tudo</button><button class="btn btn--pri" data-acao="aplicar">Aplicar</button>`,
+                aoAbrir: (g) => {
+                    g.querySelectorAll('[data-cxf-sit]').forEach((b) => b.addEventListener('click', () => {
+                        b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+                    }));
+                    g.querySelector('[data-acao=limpar]').addEventListener('click', () => {
+                        st.cliente = ''; st.de = ''; st.ate = ''; st.situacoes = []; st.responsavel = ''; st.prioridade = '';
+                        window.CVG.fecharCamada(); desenhar();
+                    });
+                    g.querySelector('[data-acao=aplicar]').addEventListener('click', () => {
+                        st.de = (g.querySelector('#cxf-de') || {}).value || '';
+                        st.ate = (g.querySelector('#cxf-ate') || {}).value || '';
+                        st.situacoes = [...g.querySelectorAll('[data-cxf-sit]')]
+                            .filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.cxfSit);
+                        const rsel = g.querySelector('#cxf-resp'); st.responsavel = rsel ? rsel.value : '';
+                        const psel = g.querySelector('#cxf-prio'); st.prioridade = psel ? psel.value : '';
+                        const csel = g.querySelector('#cxf-cli'); st.cliente = csel ? csel.value : '';
+                        window.CVG.fecharCamada(); desenhar();
+                    });
+                },
+            });
         }
 
         function cabHtml() {
@@ -678,16 +742,9 @@ window.Caixa = (function () {
                         // merece o caminho de volta.
                         ? `<div class="cx-vazio">${cfg.vazioHtml()}</div>`
                         : `<div class="cx-vazio">${ic('inbox')}<h4 style="margin:8px 0 4px;color:var(--text)">Nada nesta lista</h4>
-                           <p style="margin:0">Troque de pasta, tire o recorte do topo ou limpe a busca.</p></div>`));
+                           <p style="margin:0">Tire o recorte do topo, limpe os Filtros ou a busca.</p></div>`));
 
-            // O painel dos módulos já tem barra de filtros própria (cliente,
-            // status, atendimento, período). Duas formas de filtrar a mesma
-            // lista acabam se contradizendo — lá as pastas, o recorte e as
-            // buscas salvas ficam desligados até as duas serem unificadas.
-            raiz.innerHTML = (cfg.semSalvas ? '' : salvasHtml(c))
-                + (cfg.semPastas ? '' : pastasHtml(c))
-                + filtrosHtml(c)
-                + barraHtml() + corpoHtml;
+            raiz.innerHTML = (cfg.semSalvas ? '' : salvasHtml(c)) + barraHtml() + corpoHtml;
 
             ligar();
             if (cfg.aoDesenhar) cfg.aoDesenhar(lista);
@@ -703,7 +760,6 @@ window.Caixa = (function () {
         function ligar() {
             const q = (sel) => raiz.querySelectorAll(sel);
 
-            q('[data-cx-pasta]').forEach((b) => b.addEventListener('click', () => { st.pasta = b.dataset.cxPasta; desenhar(); }));
             q('[data-cx-rec]').forEach((b) => b.addEventListener('click', () => {
                 st.recorte = st.recorte === b.dataset.cxRec ? null : b.dataset.cxRec; desenhar();
             }));
@@ -717,11 +773,14 @@ window.Caixa = (function () {
             const dir = raiz.querySelector('[data-cx-dir]');
             if (dir) dir.addEventListener('click', () => { st.ord.dir = st.ord.dir === 'asc' ? 'desc' : 'asc'; desenhar(); });
 
+            const filtros = raiz.querySelector('[data-cx-filtros]');
+            if (filtros) filtros.addEventListener('click', abrirFiltros);
+
             q('[data-cx-fx]').forEach((b) => b.addEventListener('click', () => {
                 const f = salvas.find((x) => x.id === b.dataset.cxFx);
                 if (!f) return;
                 const alvo = igual(f) ? PADRAO : f;
-                st.pasta = alvo.pasta; st.recorte = alvo.recorte || null; st.busca = alvo.busca || '';
+                st.recorte = alvo.recorte || null; st.busca = alvo.busca || '';
                 st.ord = { k: alvo.ord.k, dir: alvo.ord.dir };
                 desenhar();
             }));
@@ -732,16 +791,14 @@ window.Caixa = (function () {
             }));
             const salvar = raiz.querySelector('[data-cx-salvar]');
             if (salvar) salvar.addEventListener('click', () => {
-                const c = ctx();
-                const pasta = (pastasPadrao(c).find((p) => p.k === st.pasta) || {}).rot;
-                const rec = st.recorte ? (kpisPadrao().find((x) => x.k === st.recorte) || {}).rot : '';
-                const sugestao = [pasta, rec, st.busca && '"' + st.busca + '"', 'por ' + COL(st.ord.k).rot]
+                const rec = st.recorte ? (kpisPadrao(ctx()).find((x) => x.k === st.recorte) || {}).rot : '';
+                const sugestao = [rec, st.busca && '"' + st.busca + '"', 'por ' + COL(st.ord.k).rot]
                     .filter(Boolean).join(' · ');
                 const nome = window.prompt('Nome da busca salva:', sugestao);
                 if (!nome) return;
                 salvas = salvas.concat([{
                     id: 'u' + Date.now(), nome: nome.trim().slice(0, 60),
-                    pasta: st.pasta, recorte: st.recorte, busca: st.busca,
+                    recorte: st.recorte, busca: st.busca,
                     ord: { k: st.ord.k, dir: st.ord.dir },
                 }]);
                 gravar(CHAVE_FX, salvas); desenhar();
@@ -754,17 +811,6 @@ window.Caixa = (function () {
                 desenhar();
                 const novo = raiz.querySelector('[type=search]');
                 if (novo) { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch (e) { /* search sem seleção */ } }
-            });
-
-            const selCli = raiz.querySelector('[data-cx-cli]');
-            if (selCli) selCli.addEventListener('change', () => { st.cliente = selCli.value; desenhar(); });
-            const inDe = raiz.querySelector('[data-cx-de]');
-            if (inDe) inDe.addEventListener('change', () => { st.de = inDe.value; desenhar(); });
-            const inAte = raiz.querySelector('[data-cx-ate]');
-            if (inAte) inAte.addEventListener('change', () => { st.ate = inAte.value; desenhar(); });
-            const limpar = raiz.querySelector('[data-cx-limpar]');
-            if (limpar) limpar.addEventListener('click', () => {
-                st.cliente = ''; st.de = ''; st.ate = ''; desenhar();
             });
 
             const todos = raiz.querySelector('[data-cx-todos]');
