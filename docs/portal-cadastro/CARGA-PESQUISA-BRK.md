@@ -108,7 +108,7 @@ não uma pessoa. Em troca:
 |---|---|
 | Serviço (`carga()` em `src/pesquisa-brk.js`) | pronto |
 | Rota `/api/carga-pesquisa` | pronta, responde 503 sem segredo |
-| Agendamento no `vercel.json` (`*/5 * * * *`) | no arquivo |
+| Quem chama de 5 em 5 min | **falta decidir** — ver seção 8 |
 | `CRON_SECRET` | **não definido** |
 | `BR_CARGA_MIN` | **não definido** |
 | `BR_ATIVA` | **não definido** (a consulta à BRK está desligada) |
@@ -117,7 +117,26 @@ Com isso, o agendador chama de 5 em 5 minutos e recebe `503 sem_segredo`.
 **Nenhuma chamada sai para a gerenciadora**, e a tela continua dizendo
 "próxima atualização: sem horário definido".
 
-## 7. O que falta para ligar
+## 7. Quem vai chamar de 5 em 5 minutos
+
+O agendamento **não pode ficar no Vercel com o plano atual**. Tentamos em
+22/12/2026 e o deploy foi recusado: no plano Hobby o cron roda **no máximo uma
+vez por dia** (o próprio erro aponta para a página de preços de cron do
+Vercel). Uma vez por dia não serve para quem acompanha uma solicitação.
+
+Três caminhos, em ordem de custo:
+
+1. **A VM que já roda o robô do WR.** Ela já existe, já roda sozinha e já fala
+   com o Supabase. Uma tarefa agendada de 5 em 5 minutos chamando a URL com o
+   segredo no cabeçalho resolve, sem custo novo:
+   `curl -s -H "Authorization: Bearer <CRON_SECRET>" https://<portal>/api/carga-pesquisa`
+   **É a recomendação:** nada novo para contratar e nada novo para manter.
+2. **Vercel Pro.** Libera cron de 5 em 5 min; é só devolver o bloco `crons` ao
+   `vercel.json` (ele está guardado na seção 9).
+3. **Um agendador externo** (cron-job.org e parecidos). Funciona, mas põe mais
+   um serviço de fora no caminho — e ele passaria a conhecer o segredo.
+
+## 8. O que falta para ligar
 
 Três variáveis no Vercel, nesta ordem — e nenhuma delas é minha para pôr:
 
@@ -132,7 +151,18 @@ Três variáveis no Vercel, nesta ordem — e nenhuma delas é minha para pôr:
 
 Dá para parar em qualquer degrau, e desligar é tirar a variável de volta.
 
-Prova: `bench/carga.test.js` — 21 verificações com serviço e transporte de
+## 9. O bloco de cron, para quando o plano permitir
+
+```json
+"crons": [{ "path": "/api/carga-pesquisa", "schedule": "*/5 * * * *" }]
+```
+
+Vai no `vercel.json`, ao lado de `rewrites` e `functions`. Com o plano Hobby
+ele **derruba o deploy** — foi o que aconteceu em 22/12/2026.
+
+---
+
+Prova: `bench/carga.test.js` — 22 verificações com serviço e transporte de
 mentira (sem banco, sem BRK), cobrindo os dois desligamentos, a ordem da fila,
 o tamanho da leva, a rodada que continua de onde parou, a falha de rede que não
 derruba a rodada, e a rota (sem segredo, segredo errado, Bearer, cabeçalho,
