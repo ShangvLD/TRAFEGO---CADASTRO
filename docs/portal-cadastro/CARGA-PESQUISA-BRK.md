@@ -87,10 +87,16 @@ chamadas por dia não cresce com o tamanho do cadastro, e sim com o movimento.
 É a única rota do portal **sem sessão de usuário**: quem a chama é o agendador,
 não uma pessoa. Em troca:
 
-- **Segredo próprio.** `Authorization: Bearer <BR_CARGA_SEGREDO>` (o formato que
-  o Vercel manda) ou `x-carga-secret`. Comparação em tempo constante, a mesma do
-  webhook do Forms (`src/segredo.js`). Sem `BR_CARGA_SEGREDO` definido ela
-  responde **503 e não faz nada**: não existe modo aberto.
+- **Segredo próprio.** A rota não tem login: sem senha, qualquer um que
+  descobrisse o endereço poderia disparar rodadas de consulta à BrasilRisk. O
+  segredo é a senha dela.
+  **O nome da variável importa:** o agendador do Vercel só manda o cabeçalho
+  `Authorization: Bearer <valor>` quando existe uma variável chamada
+  exatamente **`CRON_SECRET`** — ele a envia sozinho, sem configurar cabeçalho
+  nenhum. `BR_CARGA_SEGREDO` é apelido, para disparar uma rodada à mão.
+  Comparação em tempo constante, a mesma do webhook do Forms (`src/segredo.js`).
+  Sem nenhuma das duas ela responde **503 e não faz nada**: não existe modo
+  aberto.
 - **Não recebe CPF.** Nem lista, nem limite, nem parâmetro de quem chama. O
   corpo é ignorado. A fila sai da própria lista da tela, dentro do serviço.
 - **Nenhuma regra de permissão mudou.** A rota é nova e não toca em nenhuma
@@ -103,7 +109,7 @@ não uma pessoa. Em troca:
 | Serviço (`carga()` em `src/pesquisa-brk.js`) | pronto |
 | Rota `/api/carga-pesquisa` | pronta, responde 503 sem segredo |
 | Agendamento no `vercel.json` (`*/5 * * * *`) | no arquivo |
-| `BR_CARGA_SEGREDO` | **não definido** |
+| `CRON_SECRET` | **não definido** |
 | `BR_CARGA_MIN` | **não definido** |
 | `BR_ATIVA` | **não definido** (a consulta à BRK está desligada) |
 
@@ -115,8 +121,10 @@ Com isso, o agendador chama de 5 em 5 minutos e recebe `503 sem_segredo`.
 
 Três variáveis no Vercel, nesta ordem — e nenhuma delas é minha para pôr:
 
-1. **`BR_CARGA_SEGREDO`** — um segredo longo, só seu. A partir daqui o
-   agendador consegue entrar, e a rota responde `503 desligada`.
+1. **`CRON_SECRET`** — um texto longo e aleatório, inventado na hora (uns 40
+   caracteres). Não é senha de ninguém, não vale em outro lugar, e você não
+   precisa guardar: se perder, gera outro. É só a senha desta rota. A partir
+   daqui o agendador consegue entrar, e a rota responde `503 desligada`.
 2. **`BR_CARGA_MIN=5`** — a cadência. A tela passa a dizer "próxima em até
    5 min". A rota ainda não chama ninguém.
 3. **`BR_ATIVA=true`**, com `BR_LOGIN` e `BR_SENHA` — **é esta que liga as

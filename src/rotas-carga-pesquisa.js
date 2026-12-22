@@ -9,11 +9,19 @@
    /api/pesquisa-brk (que está atrás do exigirLogin) e tem segredo próprio.
 
    QUEM PODE CHAMAR
-     Só quem apresentar o segredo, em `Authorization: Bearer <segredo>` (é o
-     que o Vercel manda) ou em `x-carga-secret`. Sem BR_CARGA_SEGREDO
-     definido, a rota responde 503 e não faz nada: não existe modo "aberto".
-     A comparação é em tempo constante (segredoConfere), pelo mesmo motivo do
-     webhook do Forms: comparar com !== vaza o segredo caractere a caractere.
+     Só quem apresentar o segredo, em `Authorization: Bearer <segredo>` ou em
+     `x-carga-secret`.
+
+     O NOME DA VARIÁVEL IMPORTA: o agendador do Vercel só manda o cabeçalho
+     Authorization quando existe uma variável chamada exatamente CRON_SECRET —
+     ele a envia sozinho, sem ninguém configurar cabeçalho nenhum. Por isso é
+     ela que vale aqui. BR_CARGA_SEGREDO fica como apelido, para quem precisar
+     disparar uma rodada à mão sem mexer no segredo do agendador.
+
+     Sem nenhuma das duas, a rota responde 503 e não faz nada: não existe modo
+     "aberto". A comparação é em tempo constante (segredoConfere), pelo mesmo
+     motivo do webhook do Forms: comparar com !== vaza o segredo caractere a
+     caractere.
 
    O QUE ELA NÃO FAZ
      Não recebe CPF, nem lista, nem parâmetro de quem chama. A fila sai da
@@ -42,7 +50,7 @@ const STATUS_POR_MOTIVO = {
 
 /**
  * @param servico        o serviço de pesquisa (injetável, para prova sem banco)
- * @param env            de onde vem BR_CARGA_SEGREDO (padrão: process.env)
+ * @param env            de onde vêm CRON_SECRET / BR_CARGA_SEGREDO (padrão: process.env)
  * @param segredoConfere comparação em tempo constante (vem do server.js)
  */
 function criarRotas({ servico, env = process.env, segredoConfere } = {}) {
@@ -51,11 +59,12 @@ function criarRotas({ servico, env = process.env, segredoConfere } = {}) {
   const r = express.Router();
 
   const rodar = wrap(async (req, res) => {
-    const esperado = env.BR_CARGA_SEGREDO;
+    // CRON_SECRET primeiro: é o nome que o agendador do Vercel conhece.
+    const esperado = env.CRON_SECRET || env.BR_CARGA_SEGREDO;
     res.set('Cache-Control', 'no-store');
     if (!esperado) {
       return res.status(503).json({ ok: false, motivo: 'sem_segredo',
-        erro: 'Carga automática não configurada (defina BR_CARGA_SEGREDO).' });
+        erro: 'Carga automática não configurada (defina CRON_SECRET).' });
     }
     const cabecalho = String(req.get('authorization') || '');
     const bearer = /^Bearer\s+(.+)$/i.exec(cabecalho);
