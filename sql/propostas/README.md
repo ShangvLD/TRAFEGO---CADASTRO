@@ -1,4 +1,20 @@
-# Propostas (não aplicadas)
+# Propostas
+
+**Etapa 5 começou em 23/12/2026.** As que já entraram em produção foram movidas
+para `aplicadas/` e espelhadas em `src/db.js` — elas NÃO são mais propostas, e o
+`testar-propostas.js` deixou de descobri-las (o espelho já cria tudo, e rodar o
+rollback delas agora acusaria diferença contra o próprio schema do `db.js`).
+
+| Aplicada em produção (23/12/2026) | Conferido |
+|---|---|
+| 001 `chave_dedup` + índice único parcial | coluna existe, índice vazio |
+| 003 `datapar_id`, `formalizado_em`, `datapar_situacao`, `datapar_origem` | 836 solicitações, 0 sem `datapar_situacao` |
+| 004 `origem_anexo` + `vw_documentos` recriada | view com 31 colunas, `security_invoker=true` |
+| 005 tabela `upload_pendente` | criada, vazia |
+| 010 `schema_version` nas três tabelas | criada com DEFAULT 1 |
+
+Continuam **pendentes** (não aplicadas): 011, 012, 020, 021 e 040.
+
 
 Arquivos numerados em `sql/propostas/` são **propostas** de mudança de banco para o
 fechamento do Portal (Etapa 3/PLANO.md). **Nada aqui é aplicado por si.** Só entram
