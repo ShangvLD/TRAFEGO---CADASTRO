@@ -261,19 +261,24 @@ sql/propostas/040_vinculo_espelho.sql                  [feito] (+rollback)
 src/memoria/fontes.js                                  [feito]
 src/memoria/resumo.js                                  [feito]
 src/memoria/proveniencia.js                            [feito] (não estava no plano)
+src/memoria/anotacoes.js                               [feito] (não estava no plano: a decisão vira histórico)
+src/memoria/medidas.js                                 [feito] P5.8
 src/rotas-memoria.js                                   [feito] POST, não GET: CPF não entra em URL
 public/v2/memoria-cadastro.js / .css                   [feito]
+public/v2/memoria-medidas.js + views/admin-memoria.html [feito] P5.8, só admin
 scripts/propostas/variantes-proprietario.js            [feito] só leitura, gera arquivo
-scripts/propostas/testar-p5-comportamento.js           [feito] 52 checagens
+scripts/propostas/testar-p5-comportamento.js           [feito] 68 checagens
 docs/integracoes/CONTRATO-ESPELHO-VEICULOS.md          [feito] descritivo: a tabela já existe
 docs/integracoes/CONTRATO-ESPELHO-PARCEIROS.md         [feito] (não estava no plano: é onde está o CNPJ)
 docs/portal-cadastro/DE-PARA-PROPRIETARIOS.md          [pendente] saída do script, rodado em produção
-MODIFICADO: src/cadastros.js (acharParaRenovar pelo espelho + proveniência)  [feito]
+MODIFICADO: src/cadastros.js (acharParaRenovar pelo espelho + proveniência + anotações) [feito]
             views/cadastro.html e views/modulo-formulario.html              [feito]
+            public/v2/janela-solicitacao.js (anotação ≠ transição no histórico) [feito]
+            src/menu.js e server.js (item e rota /admin/memoria)            [feito]
             src/pesquisas.js                                                [não precisou]
 ```
 
-**Resultado do P5 (22/12/2026):** construído e testado — 52 PASS de comportamento,
+**Resultado do P5 (23/12/2026):** construído e testado — 68 PASS de comportamento,
 32 PASS nas propostas (001–040, forward 2× + rollback), e as regressões do P1 (25),
 P2 (44) e P3 (67) seguem verdes, com 154 na validação. Detalhe em
 `ETAPA4-P5-RESULTADO.md`.
@@ -290,8 +295,20 @@ P2 (44) e P3 (67) seguem verdes, com 154 na validação. Detalhe em
 - `PROPRIO` (32% dos veículos) é frota própria, não busca fracassada.
 - A proveniência grava **fora da transação** do cadastro e tolera a proposta 040
   ausente: cadastro não pode quebrar por falta de uma coluna de medição.
+- A **renovação é oferecida na tela** quando a pesquisa anterior ainda vale e não
+  há nada em andamento. A oferta leva para o formulário de renovação com o CPF já
+  preenchido — pela sessão, nunca pela URL. Recusar é um clique, e o motivo é
+  opcional: exigir a frase só ensinaria a digitar ponto final.
+- As decisões (duplicidade conferida, renovação recusada) viram **anotação** no
+  histórico do P2, com `de = para` — não são transição de estado, e a tela de
+  detalhe as desenha como nota, não como etapa.
+- As **medidas do P5.8** não têm coluna própria para o tipo de anotação: são
+  contadas pelo sufixo da chave de idempotência. Criar estrutura em produção só
+  para contar não se justifica.
+- Na tela de medidas, **sem dado não é zero**: a medida que depende da proposta 040
+  aparece como "ainda não dá para medir", com o motivo escrito.
 
-**Dependências do P5:** a extração tolerante de `detalhes` (P4, pronta) · o espelho de veículo (robô do Victor, em construção) · o estado e o evento do P2, para registrar a confirmação de duplicidade e a recusa de renovação.
+**Dependências do P5:** a extração tolerante de `detalhes` (P4, pronta) · o espelho de veículo (robô do Victor, **pronto e carregado**) · o espelho de parceiros (robô do Victor, **pronto**, 4.279 linhas) · o estado e o evento do P2, para registrar a confirmação de duplicidade e a recusa de renovação — **feito**, via `src/memoria/anotacoes.js`.
 
 ---
 

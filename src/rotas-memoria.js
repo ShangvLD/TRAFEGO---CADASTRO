@@ -10,6 +10,8 @@
                                    placa devolve o veículo E o proprietário.
      POST /api/memoria/historico   corpo { "cpf" } ou { "placa" }: duplicidade,
                                    histórico e pesquisa anterior.
+     GET  /api/memoria/medidas     P5.8, SOMENTE ADMIN: as contagens que dizem
+                                   se a memória está surtindo efeito.
 
    POR QUE POST, E NÃO GET COM ?termo=
    O plano previa `GET /api/memoria/busca?termo=…`. Não dá: o termo é, muitas
@@ -70,9 +72,10 @@ function exigirMemoria(req, res, next) {
 }
 
 function criarRotas(opcoes) {
-  const { fontes, resumo, freio = criarFreio(), registrar = console.log } = opcoes || {};
+  const { fontes, resumo, medidas, freio = criarFreio(), registrar = console.log } = opcoes || {};
   const fts = fontes || require('./memoria/fontes').criar();
   const rsm = resumo || require('./memoria/resumo').criar({ estados: require('./estados') });
+  const mdd = medidas || require('./memoria/medidas').criar();
 
   const r = express.Router();
   r.use(exigirMemoria);
@@ -139,6 +142,33 @@ function criarRotas(opcoes) {
     );
     res.set('Cache-Control', 'no-store');
     res.json(saida);
+  }));
+
+  /* --- cadastro já existe no Datapar? casa por CPF (P5.9) -----------------
+     Devolve o ID do motorista (wr_id) quando o CPF já está no espelho WR —
+     prova de que o cadastro foi feito no Rodopar. CPF vai no CORPO, nunca na
+     URL, pela mesma razão de /busca e /historico. Sem casamento, achado=false
+     e a tela não mostra nada. */
+  r.post('/cadastro', wrap(async (req, res) => {
+    if (semFreio(req, res)) return;
+    const cpf = (req.body && req.body.cpf) || '';
+    const saida = await fts.cadastroPorCpf(cpf);
+    registrar(`[memoria] cadastro achado=${!!saida.achado} usuario=${identidade(req)}`);
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, ...saida });
+  }));
+
+  /* --- medidas de sucesso (P5.8) — SOMENTE ADMIN -------------------------
+     Não é um número de operação: é a prestação de contas do projeto. Fica
+     com quem administra, como a configuração do formulário. */
+  r.get('/medidas', wrap(async (req, res) => {
+    const u = (req.session && req.session.usuario) || {};
+    if (!papeis.ehAdmin(u.papel)) {
+      return res.status(403).json({ ok: false, erro: 'Somente administrador.' });
+    }
+    const saida = await mdd.tudo(fts);
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, medidas: saida });
   }));
 
   return r;

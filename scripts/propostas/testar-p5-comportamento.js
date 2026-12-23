@@ -11,6 +11,8 @@
            828 cadastros sem renovação detectada
      P5.E  proposta 040: colunas de proveniência, CHECK e o DEFAULT honesto
      P5.F  rotas: freio por usuário, tipo inválido e log sem o termo digitado
+     P5.G  anotações de decisão (duplicidade conferida, renovação recusada) e
+           as medidas do P5.8 — inclusive o "sem dado não é zero"
 
    NADA AQUI ABRE REDE. Os espelhos são criados e semeados aqui mesmo, com
    dados 100% fictícios: CPF de exemplo com DV válido, CNPJ inventado, placas
@@ -39,6 +41,8 @@ const modFontes = require('../../src/memoria/fontes');
 const modResumo = require('../../src/memoria/resumo');
 const rotas = require('../../src/rotas-memoria');
 const cadastros = require('../../src/cadastros');
+const anotacoes = require('../../src/memoria/anotacoes');
+const modMedidas = require('../../src/memoria/medidas');
 
 let passou = 0;
 let falhou = 0;
@@ -59,8 +63,8 @@ async function criarEspelhos() {
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS motoristas_wr (
-         cpf text PRIMARY KEY, nome text, tipo text, situacao text, status_gr text,
-         classificacao text, centro_custo text, visto_em text)`
+         cpf text PRIMARY KEY, wr_id integer, nome text, tipo text, situacao text, status_gr text,
+         classificacao text, registrado text, centro_custo text, visto_em text)`
     )
     .run();
   await db
@@ -86,17 +90,18 @@ async function criarEspelhos() {
 
 async function semear() {
   const motoristas = [
-    ['52998224725', 'MOTORISTA EXEMPLO DA SILVA', 'AGREGADO', 'ATIVO'],
-    ['11144477735', 'OUTRO MOTORISTA EXEMPLO', 'TERCEIRO', 'ATIVO'],
-    ['12345678909', 'MOTORISTA INATIVO EXEMPLO', 'TERCEIRO', 'INATIVO'],
+    // cpf, wr_id (ID do Datapar), nome, tipo, situacao, registrado
+    ['52998224725', 642, 'MOTORISTA EXEMPLO DA SILVA', 'AGREGADO', 'ATIVO', 'SIM'],
+    ['11144477735', 68, 'OUTRO MOTORISTA EXEMPLO', 'TERCEIRO', 'ATIVO', 'NÃO'],
+    ['12345678909', 70, 'MOTORISTA INATIVO EXEMPLO', 'TERCEIRO', 'INATIVO', 'NÃO'],
   ];
-  for (const [cpf, nome, tipo, situacao] of motoristas) {
+  for (const [cpf, wrId, nome, tipo, situacao, registrado] of motoristas) {
     await db
       .prepare(
-        `INSERT INTO motoristas_wr (cpf, nome, tipo, situacao, visto_em)
-         VALUES (?, ?, ?, ?, '2026-12-22') ON CONFLICT (cpf) DO NOTHING`
+        `INSERT INTO motoristas_wr (cpf, wr_id, nome, tipo, situacao, registrado, visto_em)
+         VALUES (?, ?, ?, ?, ?, ?, '2026-12-22') ON CONFLICT (cpf) DO NOTHING`
       )
-      .run(cpf, nome, tipo, situacao);
+      .run(cpf, wrId, nome, tipo, situacao, registrado);
   }
 
   // 12 veículos do mesmo proprietário: é o que prova o teto de 10.
@@ -676,6 +681,157 @@ async function main() {
     registrado.length === 1 && !/529982/.test(registrado[0]),
     registrado[0]
   );
+
+  /* ============ P5.G — anotações de decisão e medidas (P5.8) ============ */
+  console.log('\nP5.G — anotações e medidas');
+
+  // Oferta de renovação: pesquisa vigente e NADA em andamento.
+  const resumoFuturo = modResumo.criar({ estados, agora: () => new Date('2026-07-01T12:00:00Z') });
+  const resumoPassado = modResumo.criar({ estados, agora: () => new Date('2028-01-01T12:00:00Z') });
+
+  await db
+    .prepare(
+      `INSERT INTO pesquisa_brk (cpf, apto, data_pesquisa, data_validade)
+       VALUES ('11144477735', true, '2026-06-01', '2027-06-01')
+       ON CONFLICT (cpf) DO NOTHING`
+    )
+    .run();
+  const comRenov2 = await resumoFuturo.historico({ cpf: '11144477735' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.G pesquisa vigente e nada em andamento: a tela oferece renovação',
+    comRenov2.renovacao && comRenov2.renovacao.cabe === true &&
+      typeof comRenov2.renovacao.diasRestantes === 'number',
+    JSON.stringify(comRenov2.renovacao)
+  );
+  conferir(
+    'P5.G a oferta diz a validade em dd/mm/aaaa, não em ISO',
+    comRenov2.renovacao && /01\/06\/2027/.test(comRenov2.renovacao.texto),
+    comRenov2.renovacao && comRenov2.renovacao.texto
+  );
+  const venceu = await resumoPassado.historico({ cpf: '11144477735' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.G pesquisa vencida NÃO vira oferta de renovação',
+    !venceu.renovacao && venceu.pesquisa.vigente === false,
+    JSON.stringify({ renovacao: venceu.renovacao, vigente: venceu.pesquisa.vigente })
+  );
+  const comAberta = await resumoFuturo.historico({ cpf: '52998224725' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.G havendo solicitação em andamento, o aviso vem no lugar da oferta',
+    !comAberta.renovacao && comAberta.precisaConfirmar === true
+  );
+
+  // Anotações: a decisão vira evento de histórico com de === para.
+  const anot1 = await anotacoes.registrar(
+    { modulo: 'terceiro', solicitacaoId: sol1.id, estado: 'enviada', quem: 'Fulano Teste' },
+    {
+      duplicidade: { confirmou: true, abertas: [sol1.id] },
+      renovacao: { recusou: true, motivo: 'Mudou de empresa.', pesquisaAte: '2027-06-01' },
+    }
+  );
+  conferir('P5.G as duas decisões viram anotação', anot1.gravou === true && anot1.quantas === 2,
+    JSON.stringify(anot1));
+
+  const evs = await db
+    .prepare(`SELECT de, para, motivo, origem, chave FROM evento_solicitacao
+               WHERE solicitacao_id = ? AND de = para ORDER BY chave`)
+    .all(sol1.id);
+  conferir('P5.G anotação é de === para, e não transição falsa',
+    evs.length === 2 && evs.every((e) => e.de === e.para && e.origem === 'humano'),
+    JSON.stringify(evs));
+  conferir('P5.G a justificativa da recusa fica escrita no histórico',
+    evs.some((e) => /Mudou de empresa/.test(e.motivo || '')),
+    JSON.stringify(evs.map((e) => e.motivo)));
+
+  const anot2 = await anotacoes.registrar(
+    { modulo: 'terceiro', solicitacaoId: sol1.id, estado: 'enviada', quem: 'Fulano Teste' },
+    { duplicidade: { confirmou: true, abertas: [sol1.id] } }
+  );
+  const depois = await db
+    .prepare('SELECT COUNT(*)::int AS n FROM evento_solicitacao WHERE solicitacao_id = ? AND de = para')
+    .get(sol1.id);
+  conferir('P5.G anotar duas vezes não duplica a linha', depois.n === 2,
+    JSON.stringify({ anot2, n: depois.n }));
+
+  const semNada = await anotacoes.registrar(
+    { modulo: 'terceiro', solicitacaoId: sol1.id, estado: 'enviada' },
+    null
+  );
+  conferir('P5.G sem decisão nenhuma, nada é gravado', semNada.gravou === false);
+
+  // Medidas (P5.8).
+  const medidas = modMedidas.criar({ db });
+  const m = await medidas.tudo(fontes);
+  conferir('P5.G as medidas contam as anotações pelo tipo',
+    m.decisoes.disponivel === true && m.decisoes.duplicidadeConfirmada >= 1 &&
+      m.decisoes.renovacaoRecusada >= 1,
+    JSON.stringify(m.decisoes));
+  conferir('P5.G as medidas dizem de quando são os dados de cada fonte',
+    m.frescor.disponivel === true && m.frescor.fontes && m.frescor.fontes.motorista,
+    JSON.stringify(m.frescor));
+  conferir('P5.G nenhuma medida devolve nome, CPF ou placa',
+    !/529982|11144477|CAV1A23|EXEMPLO DA SILVA/.test(JSON.stringify(m)),
+    JSON.stringify(m).slice(0, 300));
+
+  const temOrigem = m.origemDosValores.disponivel === true;
+  conferir(
+    temOrigem
+      ? 'P5.G com a proposta 040 aplicada, a origem dos valores é medida'
+      : 'P5.G SEM a proposta 040, a origem não vira zero: vira "indisponível" com motivo',
+    temOrigem
+      ? typeof m.origemDosValores.total === 'number'
+      : m.origemDosValores.disponivel === false && !!m.origemDosValores.motivo,
+    JSON.stringify(m.origemDosValores)
+  );
+
+  // E o "sem dado não é zero" provado de verdade: sem a tabela, indisponível.
+  await db.prepare('ALTER TABLE proprietarios RENAME TO proprietarios_guardado').run();
+  const semTabela = await medidas.grafias();
+  await db.prepare('ALTER TABLE proprietarios_guardado RENAME TO proprietarios').run();
+  conferir('P5.G estrutura ausente devolve "indisponível", NUNCA 0',
+    semTabela.disponivel === false && /não existe/i.test(semTabela.motivo),
+    JSON.stringify(semTabela));
+
+  /* ============ P5.H — cadastro por CPF (ID do Datapar) ============ */
+  console.log('\nP5.H — cadastro por CPF (formalização automática)');
+
+  const casou = await fontes.cadastroPorCpf('529.982.247-25');
+  conferir(
+    'P5.H CPF que já tem cadastro devolve o wr_id (ID do Datapar)',
+    casou.achado === true && casou.wrId === '642' && casou.situacao === 'ATIVO' && casou.registrado === 'SIM',
+    JSON.stringify(casou)
+  );
+
+  const casouDigitos = await fontes.cadastroPorCpf('52998224725');
+  conferir(
+    'P5.H casa igual com ou sem pontuação no CPF',
+    casouDigitos.achado === true && casouDigitos.wrId === '642',
+    JSON.stringify(casouDigitos)
+  );
+
+  const semCadastro = await fontes.cadastroPorCpf('00000000000');
+  conferir(
+    'P5.H CPF sem cadastro responde achado=false, não erro',
+    semCadastro.achado === false && semCadastro.motivo === 'nao_encontrado',
+    JSON.stringify(semCadastro)
+  );
+
+  const cpfCurto = await fontes.cadastroPorCpf('529');
+  conferir(
+    'P5.H CPF incompleto nem consulta: achado=false, motivo cpf_invalido',
+    cpfCurto.achado === false && cpfCurto.motivo === 'cpf_invalido',
+    JSON.stringify(cpfCurto)
+  );
+
+  await db.prepare('ALTER TABLE motoristas_wr RENAME TO motoristas_wr_guardado').run();
+  fontes.esquecer();
+  const semFonte = await fontes.cadastroPorCpf('52998224725');
+  conferir(
+    'P5.H sem o espelho de motoristas, o casamento fica quieto (fonte ausente), não estoura',
+    semFonte.achado === false && semFonte.motivo === 'fonte_ausente' && semFonte.fonte === 'ausente',
+    JSON.stringify(semFonte)
+  );
+  await db.prepare('ALTER TABLE motoristas_wr_guardado RENAME TO motoristas_wr').run();
+  fontes.esquecer();
 
   /* ============================ fim ============================ */
   console.log(`\n${passou} PASS / ${falhou} FAIL`);

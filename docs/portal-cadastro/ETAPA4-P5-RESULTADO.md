@@ -122,6 +122,28 @@ retorno ganhou `origem` (`cadastro` ou `espelho`), e o resumo mostra o que o
 espelho sabe. Sem solicitação anterior no portal, todo documento entra como
 faltando — que é a verdade.
 
+**A oferta na tela (23/12).** Informado o CPF, se a pesquisa anterior ainda
+estiver válida e **não houver nada em andamento**, a tela oferece o caminho:
+"A pesquisa deste CPF está válida até 01/06/2027. Nesse caso o pedido costuma
+ser de renovação, não de cadastro novo", com dois botões — *Ir para a
+renovação* e *Não é renovação*.
+
+Três decisões dentro dessa caixa:
+
+- **Quem decide se a pesquisa ainda vale é o servidor**, não o navegador. O
+  relógio da máquina de quem preenche não governa validade de pesquisa.
+- **A identificação viaja pela sessão, não pela URL.** Clicar em "Ir para a
+  renovação" guarda o CPF em `sessionStorage`, navega para
+  `/cadastro/terceiro?pesquisa=renovacao&alvo=motorista` e a tela de destino
+  preenche o campo e apaga o rastro. CPF não entra em endereço de página.
+- **Recusar é um clique; o motivo é opcional.** Exigir texto obrigatório só
+  ensinaria a digitar ponto final. O fato da recusa é o que importa; a frase
+  é o detalhe, e quando existe vai inteira para o histórico.
+
+Conferido na tela: informado o CPF, clicado em "Ir para a renovação", o
+formulário de renovação abriu com o CPF já preenchido e o cadastro
+**encontrado pelo espelho** — exatamente o caminho que estava faltando.
+
 ### P5.6 — Privacidade
 
 Quem analisa cadastro vê o resumo completo. Quem só preenche formulário **não
@@ -141,11 +163,49 @@ empresa, e "quase sempre" não é critério para reescrever cadastro de ninguém
 O relatório é redigido: CNPJ, CPF e telefone digitados dentro do campo saem
 mascarados. O console só mostra contagens.
 
+### P5.8 — Medidas (`src/memoria/medidas.js` + `/admin/memoria`)
+
+Cinco números, numa tela nova **somente de administrador**, item "Memória de
+cadastro" no menu de Administração. Nenhuma permissão foi criada: é a mesma
+checagem de admin das telas de Usuários e Configurar formulário.
+
+| Medida | O que é |
+|---|---|
+| Grafias por proprietário | Jeitos de escrever ÷ documentos distintos. O alvo é 1,00 |
+| Proprietário vindo da fonte | % escolhido da lista em vez de digitado. Era 0 por construção |
+| Duplicidades conferidas | Quantas vezes alguém viu o aviso e seguiu conferindo |
+| Renovações | % das solicitações que nasceram como renovação. Era 0 em 828 |
+| Renovações recusadas | A oferta apareceu e a pessoa disse que não era o caso |
+
+Mais a tabela "de quando são os dados sugeridos", primeira coisa a olhar
+quando alguém disser que o portal trouxe um nome que não confere.
+
+**Sem dado não é zero.** Enquanto a proposta 040 não for aplicada, a medida de
+origem não existe: a tela diz *"A proposta 040 ainda não foi aplicada: não há
+coluna de origem para medir"*. Zero ali se leria como fracasso do projeto, e
+seria mentira.
+
+Uma decisão a registrar: o tipo da anotação é contado pelo **sufixo da chave
+de idempotência** (`<módulo>:<id>:<tipo>`), e não por uma coluna própria.
+Criar estrutura em produção só para facilitar uma contagem não se justifica.
+
+### As decisões viram histórico (`src/memoria/anotacoes.js`)
+
+Confirmar a duplicidade e recusar a renovação são **anotações** no histórico
+do P2, não transições: gravam `evento_solicitacao` com **`de = para`**,
+`origem = 'humano'` e chave idempotente — dois cliques não viram duas linhas.
+A tela de detalhe desenha essas linhas como nota, e não como etapa: um
+"Enviada → Enviada" no caminho da solicitação seria ruído.
+
+Grava **fora da transação** do cadastro e tolera a proposta 011 ausente, pelo
+mesmo motivo da proveniência: cadastro não quebra por causa de uma linha de
+registro.
+
 ### A tela (`public/v2/memoria-cadastro.js` + `.css`)
 
-Três coisas, nenhuma delas impedindo o envio: sugestão de motorista a partir
-de 3 letras, a placa puxando o proprietário, e o aviso de duplicidade com
-confirmação explícita.
+Quatro coisas, nenhuma delas impedindo o envio: sugestão de motorista a partir
+de 3 letras, a placa puxando o proprietário, o aviso de duplicidade com
+confirmação explícita e a oferta de renovação.
 
 Ligado em `views/cadastro.html` e `views/modulo-formulario.html`. **Sem o
 arquivo, os formulários funcionam exatamente como antes** — toda chamada é "se
@@ -158,7 +218,7 @@ der certo, melhora".
 | Bateria | Resultado |
 |---|---|
 | `testar-propostas.js` (001–040, forward 2× + rollback) | **32 PASS / 0 FAIL**, schema volta idêntico |
-| `testar-p5-comportamento.js` | **54 PASS / 0 FAIL** |
+| `testar-p5-comportamento.js` | **68 PASS / 0 FAIL** (P5.A a P5.G) |
 | `testar-p1-comportamento.js` (regressão) | 25 PASS / 0 FAIL |
 | `testar-p2-comportamento.js` (regressão) | 44 PASS / 0 FAIL |
 | `testar-p3-comportamento.js` (regressão) | 67 PASS / 0 FAIL |
@@ -223,9 +283,13 @@ sql/propostas/040_vinculo_espelho.sql              (+rollback)
 src/memoria/fontes.js
 src/memoria/resumo.js
 src/memoria/proveniencia.js
+src/memoria/anotacoes.js
+src/memoria/medidas.js
 src/rotas-memoria.js
 public/v2/memoria-cadastro.js
 public/v2/memoria-cadastro.css
+public/v2/memoria-medidas.js
+views/admin-memoria.html
 scripts/propostas/variantes-proprietario.js
 scripts/propostas/testar-p5-comportamento.js
 docs/integracoes/CONTRATO-ESPELHO-VEICULOS.md
@@ -236,10 +300,14 @@ docs/portal-cadastro/ETAPA4-P5-RESULTADO.md
 **Modificados (aditivo)**
 
 ```
-server.js                    monta /api/memoria
-src/cadastros.js             acharParaRenovar com o espelho; proveniência na gravação
-views/cadastro.html          CSS, script e quatro encaixes
+server.js                    monta /api/memoria; rota /admin/memoria
+src/menu.js                  item "Memória de cadastro" na Administração
+src/memoria/resumo.js        a oferta de renovação, decidida no servidor
+src/cadastros.js             acharParaRenovar com o espelho; proveniência e anotações
+views/cadastro.html          CSS, script e cinco encaixes
 views/modulo-formulario.html os mesmos encaixes
+public/v2/janela-solicitacao.js  anotação desenhada como nota, não como etapa
+public/v2/detalhe.css        o estilo dessa nota
 ```
 
 ---

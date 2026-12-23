@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/css/cadastro.css">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
     <link rel="stylesheet" href="/v2/pele.css?v=20261222c">
-    <link rel="stylesheet" href="/v2/memoria-cadastro.css?v=20261222a">
+    <link rel="stylesheet" href="/v2/memoria-cadastro.css?v=20261223a">
 </head>
 <body class="has-header pele-v2">
 
@@ -188,7 +188,7 @@
     <script src="/v2/progresso-form.js?v=20261218h" defer></script>
     <!-- P5 — sugestao do Datapar, placa que puxa o proprietario e aviso de
          duplicidade. Sem ele o formulario funciona igual ao de antes. -->
-    <script src="/v2/memoria-cadastro.js?v=20261222a"></script>
+    <script src="/v2/memoria-cadastro.js?v=20261223a"></script>
     <script>
         const V = window.Validacao;
 
@@ -706,6 +706,11 @@
             if (window.MemoriaCadastro) {
                 const pv = window.MemoriaCadastro.proveniencia();
                 if (pv) d.proveniencia = pv;
+                // E as decisoes tomadas diante do que a memoria mostrou
+                // (duplicidade conferida, renovacao recusada com motivo).
+                // Viram anotacao no historico da solicitacao.
+                const dec = window.MemoriaCadastro.decisoes && window.MemoriaCadastro.decisoes();
+                if (dec) d.memoriaDecisoes = dec;
             }
 
             const ident = CONFIG.pesquisa && CONFIG.pesquisa.identificacao;

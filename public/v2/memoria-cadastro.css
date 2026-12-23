@@ -13,7 +13,7 @@
 .mem-frescor {
   margin: 0 0 14px;
   font-size: 12px;
-  color: var(--c-texto-fraco, #6b7280);
+  color: var(--c-muted, #586679);
 }
 
 /* --- tarja abaixo de um campo ------------------------------------------- */
@@ -28,21 +28,21 @@
 }
 
 .mem-tarja--ok {
-  color: #14532d;
-  background: #f0fdf4;
-  border-color: #bbf7d0;
+  color: var(--c-ok-tx, #1e6b44);
+  background: var(--c-ok-bg, #e6f4ec);
+  border-color: var(--c-ok, #2e9b5f);
 }
 
 .mem-tarja--aviso {
-  color: #713f12;
-  background: #fefce8;
-  border-color: #fde68a;
+  color: var(--c-warn-tx, #8a5005);
+  background: var(--c-warn-bg, #fdf1de);
+  border-color: var(--c-warn, #d97b1f);
 }
 
 .mem-tarja--alerta {
-  color: #7f1d1d;
-  background: #fef2f2;
-  border-color: #fecaca;
+  color: var(--c-err-tx, #b42318);
+  background: var(--c-err-bg, #fdecea);
+  border-color: var(--c-err, #c8372d);
 }
 
 .mem-ponto {
@@ -82,8 +82,8 @@
   list-style: none;
   max-height: 260px;
   overflow-y: auto;
-  background: var(--c-fundo, #fff);
-  border: 1px solid var(--c-borda, #d1d5db);
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border2, #cfd7e2);
   border-radius: 8px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
 }
@@ -99,12 +99,12 @@
 
 .mem-sugestoes li:hover,
 .mem-sugestoes li:focus {
-  background: var(--c-realce, #f3f4f6);
+  background: var(--c-surface2, #f6f8fb);
   outline: none;
 }
 
 .mem-sugestoes li:focus-visible {
-  outline: 2px solid var(--c-foco, #2563eb);
+  outline: 2px solid var(--c-primary, #005a9e);
   outline-offset: -2px;
 }
 
@@ -115,7 +115,7 @@
 
 .mem-sugestoes span {
   font-size: 11px;
-  color: var(--c-texto-fraco, #6b7280);
+  color: var(--c-muted, #586679);
 }
 
 /* --- aviso de duplicidade ------------------------------------------------ */
@@ -123,10 +123,10 @@
   margin-top: 8px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
+  background: var(--c-warn-bg, #fdf1de);
+  border: 1px solid var(--c-warn, #d97b1f);
   font-size: 12px;
-  color: #713f12;
+  color: var(--c-warn-tx, #8a5005);
 }
 
 .mem-dup__titulo {
@@ -155,6 +155,58 @@
   margin-top: 8px;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* --- 4. Oferta de renovacao ---------------------------------------------
+   Convite, nao alarme: borda da cor de acao, nao da cor de aviso. A caixa
+   amarela de duplicidade significa "confira"; esta aqui significa "ha um
+   caminho mais curto". Confundir as duas cansa quem preenche. */
+.mem-renov {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-primary, #005a9e);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: var(--c-primary-soft, #e3eefa);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mem-renov__titulo {
+  margin: 0 0 8px;
+}
+
+/* `.mudo` existe no v2.css, que as telas de formulário não carregam. */
+.mem-renov .mudo {
+  color: var(--c-muted, #586679);
+  white-space: nowrap;
+}
+
+.mem-renov__acoes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mem-renov__motivo {
+  margin-top: 10px;
+}
+
+.mem-renov__motivo label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.mem-renov__motivo textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-border2, #cfd7e2);
+  border-radius: 4px;
+  font: inherit;
+  resize: vertical;
 }
 
 @media (prefers-reduced-motion: reduce) {

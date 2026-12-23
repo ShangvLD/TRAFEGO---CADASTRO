@@ -42,6 +42,15 @@
   /* O que foi escolhido de lista, por campo. Vira `proveniencia` no envio. */
   var marcas = { condutor: null, proprietario: null, cavalo: null, carreta: null };
 
+  /* Decisões que a pessoa tomou diante do que a memória mostrou. Viram
+     anotação no histórico da solicitação — ver `src/memoria/anotacoes.js`.
+     Não são campo do cadastro: são o registro de por que se seguiu assim. */
+  var decisoes = { duplicidade: null, renovacao: null };
+
+  /* Onde a identificação fica guardada ao trocar de tela para a renovação.
+     SESSIONSTORAGE, E NÃO A URL: um CPF não vai em endereço de página. */
+  var CHAVE_RENOVACAO = 'memoria-cadastro:renovacao';
+
   function esc(t) {
     var d = document.createElement('div');
     d.textContent = t == null ? '' : String(t);
@@ -340,10 +349,12 @@
   /* =======================================================================
      3. Aviso de duplicidade
      ===================================================================== */
-  async function avisarDuplicidade(form, idCampo, chave) {
+  async function avisarDuplicidade(form, idCampo, chave, identificacao) {
     var r = await pedir('historico', chave);
     var c = campo(form, idCampo);
     if (!c) return;
+
+    oferecerRenovacao(form, idCampo, r, identificacao);
 
     var antigo = c.querySelector('.mem-dup');
     if (antigo) antigo.remove();
@@ -373,6 +384,110 @@
       '<label class="mem-dup__confirma"><input type="checkbox" data-mem-confirma="1"> ' +
       'Já verifiquei e quero abrir outra mesmo assim</label>';
     c.appendChild(caixa);
+
+    var chk = caixa.querySelector('[data-mem-confirma]');
+    chk.addEventListener('change', function () {
+      // O formato é o que `src/memoria/anotacoes.js` espera. Um contrato só.
+      decisoes.duplicidade = chk.checked
+        ? { confirmou: true, abertas: r.emAndamento.map(function (i) { return i.id; }) }
+        : null;
+    });
+  }
+
+  /* =======================================================================
+     4. Renovação: oferecer antes de deixar abrir cadastro novo
+
+     A pesquisa ainda vale. Abrir cadastro completo aqui é refazer trabalho
+     que já existe — e é o que mais enche a fila. Então a tela OFERECE o
+     caminho da renovação. Quem recusa escreve por quê, e a justificativa
+     fica no histórico da solicitação, não só na cabeça de quem preencheu.
+     ===================================================================== */
+  function oferecerRenovacao(form, idCampo, r, identificacao) {
+    var c = campo(form, idCampo);
+    if (!c) return;
+
+    var antigo = c.querySelector('.mem-renov');
+    if (antigo) antigo.remove();
+    decisoes.renovacao = null;
+    if (!r || !r.ok || !r.renovacao || !r.renovacao.cabe) return;
+
+    var dias = r.renovacao.diasRestantes;
+    var caixa = document.createElement('div');
+    caixa.className = 'mem-renov';
+    caixa.innerHTML =
+      '<p class="mem-renov__titulo">' + esc(r.renovacao.texto) +
+        (typeof dias === 'number' && dias >= 0
+          ? ' <span class="mudo">(' + (dias === 0 ? 'vence hoje' : dias + ' dia' + (dias === 1 ? '' : 's')) + ')</span>'
+          : '') +
+      '</p>' +
+      '<div class="mem-renov__acoes">' +
+        '<button type="button" class="btn btn--secundario" data-mem-renovar="1">Ir para a renovação</button>' +
+        '<button type="button" class="mem-link" data-mem-nao-renovar="1">Não é renovação</button>' +
+      '</div>' +
+      '<div class="mem-renov__motivo" hidden>' +
+        '<label for="mem-renov-motivo">Por que não é renovação?</label>' +
+        '<textarea id="mem-renov-motivo" rows="2" maxlength="300" ' +
+          'placeholder="Ex.: mudou de empresa e o cadastro precisa nascer de novo."></textarea>' +
+      '</div>';
+    c.appendChild(caixa);
+
+    caixa.querySelector('[data-mem-renovar]').addEventListener('click', function () {
+      // A identificação viaja pela sessão, não pelo endereço.
+      try {
+        sessionStorage.setItem(CHAVE_RENOVACAO, JSON.stringify(identificacao || {}));
+      } catch (e) { /* sem sessionStorage a pessoa digita de novo, e pronto */ }
+      window.location.href =
+        '/cadastro/terceiro?pesquisa=renovacao&alvo=' + encodeURIComponent(r.renovacao.alvo || 'motorista');
+    });
+
+    var area = caixa.querySelector('.mem-renov__motivo');
+    var txt = caixa.querySelector('#mem-renov-motivo');
+    caixa.querySelector('[data-mem-nao-renovar]').addEventListener('click', function () {
+      area.hidden = false;
+      txt.focus();
+    });
+    // Clicar em "Não é renovação" JÁ É a recusa; o texto é o detalhe. Exigir
+    // a frase só ensinaria a digitar ponto final.
+    caixa.querySelector('[data-mem-nao-renovar]').addEventListener('click', function () {
+      decisoes.renovacao = { recusou: true, motivo: '', pesquisaAte: r.renovacao.validade || null };
+    });
+    txt.addEventListener('input', function () {
+      decisoes.renovacao = {
+        recusou: true,
+        motivo: txt.value.trim(),
+        pesquisaAte: r.renovacao.validade || null,
+      };
+    });
+  }
+
+  /** Veio da oferta de renovação: preenche a identificação que ficou guardada
+      e apaga o rastro — ela não fica na sessão depois de usada. */
+  function aproveitarRenovacaoPedida() {
+    var bruto = null;
+    try {
+      bruto = sessionStorage.getItem(CHAVE_RENOVACAO);
+      sessionStorage.removeItem(CHAVE_RENOVACAO);
+    } catch (e) { return; }
+    if (!bruto) return;
+
+    var dados;
+    try { dados = JSON.parse(bruto); } catch (e) { return; }
+    if (!dados || !dados.campo || !dados.valor) return;
+
+    // O bloco da renovação é desenhado depois que a configuração chega; por
+    // isso se espera o campo aparecer, por tempo limitado.
+    var tentativas = 0;
+    var t = setInterval(function () {
+      var el = document.getElementById(dados.campo);
+      if (el) {
+        clearInterval(t);
+        el.value = dados.valor;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('blur', { bubbles: true }));
+        return;
+      }
+      if (++tentativas > 40) clearInterval(t);
+    }, 150);
   }
 
   /* =======================================================================
@@ -414,11 +529,15 @@
     if (elCpf) {
       elCpf.addEventListener('change', function () {
         var d = digitos(elCpf.value);
-        if (d.length === 11) avisarDuplicidade(form, CAMPOS.condutorCpf, { cpf: d });
+        if (d.length === 11) {
+          avisarDuplicidade(form, CAMPOS.condutorCpf, { cpf: d },
+            { campo: 'renovacao_cpf', valor: formatarCpf(d) });
+        }
       });
     }
 
     mostrarFrescor(form);
+    aproveitarRenovacaoPedida();
   }
 
   /** O que o envio manda junto. Nenhum valor de campo: só a marca de como
@@ -440,10 +559,20 @@
     return false;
   }
 
+  /** As decisões que o envio manda junto, para virarem anotação no histórico.
+      Nenhum dado pessoal: só o que foi decidido e por quê. */
+  function decisoesDoEnvio() {
+    var saida = {};
+    if (decisoes.duplicidade) saida.duplicidade = decisoes.duplicidade;
+    if (decisoes.renovacao) saida.renovacao = decisoes.renovacao;
+    return Object.keys(saida).length ? saida : null;
+  }
+
   function limpar(form) {
     marcas = { condutor: null, proprietario: null, cavalo: null, carreta: null };
+    decisoes = { duplicidade: null, renovacao: null };
     if (!form) return;
-    Array.prototype.forEach.call(form.querySelectorAll('.mem-tarja, .mem-dup, .mem-frescor'), function (e) {
+    Array.prototype.forEach.call(form.querySelectorAll('.mem-tarja, .mem-dup, .mem-frescor, .mem-renov'), function (e) {
       e.remove();
     });
   }
@@ -451,6 +580,7 @@
   window.MemoriaCadastro = {
     ligar: ligar,
     proveniencia: proveniencia,
+    decisoes: decisoesDoEnvio,
     duplicidadePendente: duplicidadePendente,
     limpar: limpar,
     CAMPOS: CAMPOS,

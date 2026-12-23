@@ -728,6 +728,12 @@ app.get('/admin/usuarios', exigirLogin, exigirAdmin, (req, res) => {
   res.sendFile(path.join(VIEWS, 'admin-usuarios.html'));
 });
 
+// Medidas da memória de cadastro (P5.8) — SOMENTE admin. Prestação de contas
+// do projeto, não número de operação: por isso fica com quem administra.
+app.get('/admin/memoria', exigirLogin, exigirAdmin, (req, res) => {
+  res.sendFile(path.join(VIEWS, 'admin-memoria.html'));
+});
+
 // --------------------------------------------------------------------------
 // API de usuários (somente admin)
 //

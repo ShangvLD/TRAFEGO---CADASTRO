@@ -55,8 +55,21 @@ function emAberto(situacao, status) {
   return !/cancel|rejeit|conclu|formaliz|finaliz/.test(s);
 }
 
+/* ---------------------------------------------------------------------------
+   Validade da pesquisa anterior — só datas, sem hora, como o BRK as grava.
+   ------------------------------------------------------------------------- */
+function dataBr(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(String(iso))) return String(iso || '');
+  const [a, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}/${m}/${a}`;
+}
+
+function soData(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function criar(opcoes) {
-  const { db = require('../db'), estados = null } = opcoes || {};
+  const { db = require('../db'), estados = null, agora = () => new Date() } = opcoes || {};
 
   /** Quem analisa cadastro vê o resumo completo; quem só solicita, não. É a
       MESMA regra de acesso já usada na Blacklist, nos Relatórios e no
@@ -65,6 +78,19 @@ function criar(opcoes) {
     if (!usuario) return false;
     const papeis = require('../papeis');
     return papeis.ehAdmin(usuario.papel) || papeis.paineisDoPapel(usuario.papel).length > 0;
+  }
+
+  function vigenteAte(validade) {
+    if (!validade || !/^\d{4}-\d{2}-\d{2}/.test(String(validade))) return null;
+    return String(validade).slice(0, 10) >= soData(agora());
+  }
+
+  function diasAte(validade) {
+    if (!validade || !/^\d{4}-\d{2}-\d{2}/.test(String(validade))) return null;
+    const alvo = Date.parse(String(validade).slice(0, 10) + 'T00:00:00Z');
+    const hoje = Date.parse(soData(agora()) + 'T00:00:00Z');
+    if (Number.isNaN(alvo) || Number.isNaN(hoje)) return null;
+    return Math.round((alvo - hoje) / 86400000);
   }
 
   async function porCpf(cpf) {
@@ -149,11 +175,16 @@ function criar(opcoes) {
         )
         .get(d);
       if (!p) return null;
+      const validade = p.data_validade || null;
       return {
         apto: p.apto === null || p.apto === undefined ? null : !!p.apto,
         dataPesquisa: p.data_pesquisa || null,
-        validade: p.data_validade || null,
+        validade,
         consultadoEm: p.consultado_em || null,
+        // VIGENTE é conta de servidor, não de navegador: o relógio da máquina
+        // de quem preenche não decide se uma pesquisa ainda vale.
+        vigente: vigenteAte(validade),
+        diasRestantes: diasAte(validade),
       };
     } catch (err) {
       // Tabela ausente num banco antigo não derruba o resumo.
@@ -218,6 +249,21 @@ function criar(opcoes) {
       podeSeguir: !(TRAVA_DURA && abertas.length > 0),
       precisaConfirmar: abertas.length > 0,
     };
+
+    // SUGESTÃO DE RENOVAÇÃO (P5.7). Pesquisa ainda vigente e nada em
+    // andamento: o caminho certo é renovar, não abrir cadastro novo. É
+    // sugestão — quem recusa diz por quê, e a recusa fica no histórico.
+    if (pesquisa && pesquisa.vigente && abertas.length === 0) {
+      saida.renovacao = {
+        cabe: true,
+        alvo: 'motorista',
+        validade: pesquisa.validade,
+        diasRestantes: pesquisa.diasRestantes,
+        texto:
+          `A pesquisa deste CPF está válida até ${dataBr(pesquisa.validade)}. ` +
+          'Nesse caso o pedido costuma ser de renovação, não de cadastro novo.',
+      };
+    }
 
     if (abertas.length > 0) {
       const n = abertas.length;

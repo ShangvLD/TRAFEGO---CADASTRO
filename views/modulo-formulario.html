@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/css/cadastro.css">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
-    <link rel="stylesheet" href="/v2/memoria-cadastro.css?v=20261222a">
+    <link rel="stylesheet" href="/v2/memoria-cadastro.css?v=20261223a">
 </head>
 <body class="has-header pele-v2">
 
@@ -119,7 +119,7 @@
     <script src="/v2/progresso-form.js?v=20261218h" defer></script>
     <!-- P5 — mesma memoria do formulario de terceiro. Ela so se pendura
          nos campos que o modulo realmente tiver. -->
-    <script src="/v2/memoria-cadastro.js?v=20261222a"></script>
+    <script src="/v2/memoria-cadastro.js?v=20261223a"></script>
     <script>
         const V = window.Validacao;
         const SLUG = window.location.pathname.split('/').filter(Boolean)[1] || '';
@@ -291,6 +291,11 @@
             if (window.MemoriaCadastro) {
                 const pv = window.MemoriaCadastro.proveniencia();
                 if (pv) d.proveniencia = pv;
+                // E as decisoes tomadas diante do que a memoria mostrou
+                // (duplicidade conferida, renovacao recusada com motivo).
+                // Viram anotacao no historico da solicitacao.
+                const dec = window.MemoriaCadastro.decisoes && window.MemoriaCadastro.decisoes();
+                if (dec) d.memoriaDecisoes = dec;
             }
             return d;
         }
