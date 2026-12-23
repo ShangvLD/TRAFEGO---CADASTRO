@@ -13,6 +13,7 @@
      P5.F  rotas: freio por usuário, tipo inválido e log sem o termo digitado
      P5.G  anotações de decisão (duplicidade conferida, renovação recusada) e
            as medidas do P5.8 — inclusive o "sem dado não é zero"
+     P5.I  situação nas gerenciadoras e código do Datapar no formulário
 
    NADA AQUI ABRE REDE. Os espelhos são criados e semeados aqui mesmo, com
    dados 100% fictícios: CPF de exemplo com DV válido, CNPJ inventado, placas
@@ -790,6 +791,65 @@ async function main() {
   conferir('P5.G estrutura ausente devolve "indisponível", NUNCA 0',
     semTabela.disponivel === false && /não existe/i.test(semTabela.motivo),
     JSON.stringify(semTabela));
+
+  /* ====== P5.I — situação nas GRs e Datapar no formulário (bloco novo) ====== */
+  console.log('\nP5.I — situação nas gerenciadoras e código do Datapar');
+
+  // Fonte: a MESMA pesquisa_brk que alimenta a tela Pesquisa GR. O que se
+  // testa aqui é que o resumo devolve a situação já classificada, com rótulo,
+  // e que "nunca consultado" não some nem vira "tudo certo".
+  const grVigente = await resumoFuturo.historico({ cpf: '11144477735' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.I o resumo traz o bloco gr com a BrasilRisk e as gerenciadoras sem integração',
+    !!grVigente.gr && grVigente.gr.comIntegracao.length === 1 &&
+      grVigente.gr.comIntegracao[0].id === 'brasilrisk' &&
+      grVigente.gr.semIntegracao.length === 5 &&
+      grVigente.gr.semIntegracao.includes('Shopee GR'),
+    JSON.stringify(grVigente.gr)
+  );
+  conferir(
+    'P5.I apto e longe de vencer: situação "Válida", com a data e os dias restantes',
+    grVigente.gr.comIntegracao[0].situacao.id === 'valida' &&
+      grVigente.gr.comIntegracao[0].situacao.rotulo === 'Válida' &&
+      grVigente.gr.comIntegracao[0].validade === '2027-06-01' &&
+      grVigente.gr.comIntegracao[0].diasRestantes > 0,
+    JSON.stringify(grVigente.gr.comIntegracao[0])
+  );
+
+  const grVencida = await resumoPassado.historico({ cpf: '11144477735' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.I passada a validade, a mesma linha vira "Vencida" — e não some da tela',
+    grVencida.gr.comIntegracao[0].situacao.id === 'vencida' &&
+      grVencida.gr.comIntegracao[0].diasRestantes < 0,
+    JSON.stringify(grVencida.gr.comIntegracao[0])
+  );
+
+  // CPF fictício que nunca foi à BRK: sem dado é SEM DADO.
+  const grSemConsulta = await resumoFuturo.historico({ cpf: '39053344705' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.I CPF nunca consultado: "Sem consulta" com rótulo do serviço, nunca ausência nem "válida"',
+    grSemConsulta.gr.comIntegracao[0].situacao.id === 'sem_dado' &&
+      grSemConsulta.gr.comIntegracao[0].situacao.rotulo === 'Sem consulta' &&
+      grSemConsulta.gr.comIntegracao[0].validade === null,
+    JSON.stringify(grSemConsulta.gr.comIntegracao[0])
+  );
+
+  const grPlaca = await resumoFuturo.historico({ placa: 'CAV1A23' }, { usuario: { papel: 'admin' } });
+  conferir(
+    'P5.I por placa não há situação de GR: o bloco vem null, e não um quadro vazio',
+    grPlaca.gr === null,
+    JSON.stringify({ gr: grPlaca.gr })
+  );
+
+  const grSolicitante = await resumoFuturo.historico(
+    { cpf: '11144477735' },
+    { usuario: { papel: 'solicitante' } }
+  );
+  conferir(
+    'P5.I quem só preenche formulário também vê a situação na GR (é o dado que evita o retrabalho)',
+    !!grSolicitante.gr && grSolicitante.gr.comIntegracao[0].situacao.id === 'valida',
+    JSON.stringify({ restrito: grSolicitante.restrito, gr: !!grSolicitante.gr })
+  );
 
   /* ============ P5.H — cadastro por CPF (ID do Datapar) ============ */
   console.log('\nP5.H — cadastro por CPF (formalização automática)');

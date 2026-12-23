@@ -209,6 +209,81 @@
   resize: vertical;
 }
 
+
+/* ---------------------------------------------------------------------------
+   O que já se sabe do CPF: situação nas gerenciadoras e código no Datapar.
+   Fica no espaço livre embaixo do nome do condutor.
+
+   TODA COR TEM FALLBACK LITERAL de propósito: as telas de formulário não
+   carregam v2.css, e os tokens `--c-*` só existem lá dentro de `.av`. Sem o
+   fallback a caixa aparece sem borda e sem fundo.
+   ------------------------------------------------------------------------- */
+.mem-sit {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border2, #cfd7e2);
+  border-radius: 6px;
+  background: var(--c-surface2, #f6f8fb);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mem-sit__titulo {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--c-muted, #586679);
+}
+
+.mem-sit__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.mem-sit__linha--datapar {
+  margin-top: 8px;
+  margin-bottom: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-border2, #cfd7e2);
+}
+
+.mem-sit__gr {
+  min-width: 78px;
+  font-weight: 600;
+}
+
+.mem-sit__chip {
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Os mesmos tokens dos chips do v2.css (`-tx` = texto, `-bg` = fundo). */
+.mem-sit__chip--ok   { color: var(--c-ok-tx,   #1e6b44); background: var(--c-ok-bg,   #e6f4ec); }
+.mem-sit__chip--warn { color: var(--c-warn-tx, #8a5005); background: var(--c-warn-bg, #fdf1de); }
+.mem-sit__chip--err  { color: var(--c-err-tx,  #b42318); background: var(--c-err-bg,  #fdecea); }
+.mem-sit__chip--info { color: var(--c-info-tx, #00447a); background: var(--c-info-bg, #e3eefa); }
+.mem-sit__chip--neu  { color: var(--c-neu-tx,  #3a4a60); background: var(--c-neu-bg,  #eef1f5); }
+
+.mem-sit__prazo,
+.mem-sit__sem,
+.mem-sit .mudo {
+  color: var(--c-muted, #586679);
+}
+
+.mem-sit__sem {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.mem-sit__codigo {
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mem-sugestoes {
     box-shadow: none;

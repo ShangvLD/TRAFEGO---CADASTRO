@@ -23,6 +23,11 @@
 'use strict';
 
 const { apenasDigitos, normalizarPlaca, formatarCpf } = require('../validacao');
+/* O MESMO classificador da tela Pesquisa GR (src/pesquisa-brk.js). A situação
+   do motorista na gerenciadora não pode ter dois critérios no sistema: o que
+   a tela Pesquisa GR chama de "Válida" é o que o formulário chama de
+   "Válida". Por isso aqui se importa a função, não se recopia a regra. */
+const { classificar, SITUACAO } = require('../pesquisa-brk');
 
 /** Quantas solicitações encerradas o resumo mostra. Histórico inteiro não é
     resumo — e a tela tem link para a busca completa. */
@@ -31,6 +36,12 @@ const TETO_ANTERIORES = 5;
 /** A trava dura do P5.4, desligada. Ligar aqui transforma o aviso em recusa.
     Fica como constante, e não como `if` espalhado, para ser um lugar só. */
 const TRAVA_DURA = false;
+
+/* Gerenciadoras SEM integração. A lista existe para a tela poder DIZER que
+   não sabe, em vez de calar — silêncio ali seria lido como "tudo certo".
+   Mesma relação da tela Pesquisa GR (public/v2/pesquisa-motorista.js); quando
+   uma ganhar integração, sai daqui e entra em `comIntegracao`. */
+const SEM_INTEGRACAO = ['Opentech', 'Apisul', 'Otnet', 'Opentech Azul', 'Shopee GR'];
 
 /* ---------------------------------------------------------------------------
    Grafias que o mesmo documento assume no texto livre do Forms.
@@ -170,12 +181,17 @@ function criar(opcoes) {
     try {
       const p = await db
         .prepare(
-          `SELECT apto, data_pesquisa, data_validade, consultado_em
+          `SELECT apto, codigo_retorno, data_pesquisa, data_validade, consultado_em
              FROM pesquisa_brk WHERE cpf = ?`
         )
         .get(d);
       if (!p) return null;
       const validade = p.data_validade || null;
+      // A SITUAÇÃO É CONTA DE SERVIDOR e vem pronta com rótulo e ajuda: assim
+      // o formulário não precisa conhecer código de retorno da BRK nem repetir
+      // a tabela de situações.
+      const cls = classificar(p, agora());
+      const sit = SITUACAO[cls.situacao] || null;
       return {
         apto: p.apto === null || p.apto === undefined ? null : !!p.apto,
         dataPesquisa: p.data_pesquisa || null,
@@ -185,6 +201,10 @@ function criar(opcoes) {
         // de quem preenche não decide se uma pesquisa ainda vale.
         vigente: vigenteAte(validade),
         diasRestantes: diasAte(validade),
+        situacao: sit
+          ? { id: cls.situacao, rotulo: sit.rotulo, tom: sit.tom, ajuda: sit.ajuda }
+          : null,
+        venceEmDias: cls.venceEmDias,
       };
     } catch (err) {
       // Tabela ausente num banco antigo não derruba o resumo.
@@ -234,6 +254,19 @@ function criar(opcoes) {
 
     const pesquisa = temCpf ? await pesquisaDe(cpf) : null;
 
+    /* SITUAÇÃO NA GERENCIADORA, sempre presente quando a chave é CPF.
+       `pesquisa` é null quando nunca houve consulta — e "nunca consultado" é
+       uma situação ("Sem consulta"), não ausência de resposta. Deixar null
+       aqui faria a tela ter de inventar o rótulo, e "sem dado" viraria, na
+       primeira pressa, "sem restrição". Só a BrasilRisk responde; as outras
+       gerenciadoras não têm integração e isso vai dito, não omitido. */
+    const situacaoBrk = temCpf
+      ? (pesquisa && pesquisa.situacao) || (() => {
+          const s0 = SITUACAO[classificar(null, agora()).situacao];
+          return { id: s0.id, rotulo: s0.rotulo, tom: s0.tom, ajuda: s0.ajuda };
+        })()
+      : null;
+
     const saida = {
       ok: true,
       chave: temCpf
@@ -243,6 +276,15 @@ function criar(opcoes) {
       anteriores: anteriores.slice(0, TETO_ANTERIORES),
       totalAnteriores: anteriores.length,
       pesquisa,
+      gr: temCpf
+        ? {
+            comIntegracao: [{ id: 'brasilrisk', nome: 'BrasilRisk', situacao: situacaoBrk,
+              validade: (pesquisa && pesquisa.validade) || null,
+              diasRestantes: (pesquisa && pesquisa.diasRestantes) == null ? null : pesquisa.diasRestantes,
+              consultadoEm: (pesquisa && pesquisa.consultadoEm) || null }],
+            semIntegracao: SEM_INTEGRACAO,
+          }
+        : null,
       travaDura: TRAVA_DURA,
       // AVISA, NÃO BLOQUEIA: `podeSeguir` só vira false quando a trava dura for
       // ligada por decisão do Tráfego.
