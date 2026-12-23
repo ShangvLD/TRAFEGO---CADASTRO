@@ -342,6 +342,7 @@
     { id: 'apisul', nome: 'Apisul', curto: 'AP', cor: '#1D6FD8', integracao: 'nao' },
     { id: 'otnet', nome: 'Otnet', curto: 'ON', cor: '#0F9D7A', integracao: 'nao' },
     { id: 'opentech_azul', nome: 'Opentech Azul', curto: 'OA', cor: '#7C4DDB', integracao: 'nao' },
+    { id: 'shopee_gr', nome: 'Shopee GR', curto: 'SGR', cor: '#DC2626', integracao: 'nao' },
   ];
   // Para qual gerenciadora cada cliente manda passar o cadastro.
   // EXEMPLO do protótipo, A CONFIRMAR com o Tráfego. Amazon → BrasilRisk
