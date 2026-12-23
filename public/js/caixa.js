@@ -760,7 +760,14 @@ window.Caixa = (function () {
         function ligar() {
             const q = (sel) => raiz.querySelectorAll(sel);
 
-            q('[data-cx-rec]').forEach((b) => b.addEventListener('click', () => {
+            // Os cartões de recorte são desenhados em cfg.topo, que pode estar
+            // FORA da raiz (Painel único, painel de módulo, do responsável):
+            // sem varrer o topo, o clique no cartão não ligava e a lista não
+            // recortava. Varre a raiz E o topo.
+            const cartoes = [];
+            raiz.querySelectorAll('[data-cx-rec]').forEach((b) => cartoes.push(b));
+            if (cfg.topo && cfg.topo !== raiz) cfg.topo.querySelectorAll('[data-cx-rec]').forEach((b) => cartoes.push(b));
+            cartoes.forEach((b) => b.addEventListener('click', () => {
                 st.recorte = st.recorte === b.dataset.cxRec ? null : b.dataset.cxRec; desenhar();
             }));
             q('[data-cx-ord]').forEach((b) => b.addEventListener('click', () => ordenarPor(b.dataset.cxOrd)));
