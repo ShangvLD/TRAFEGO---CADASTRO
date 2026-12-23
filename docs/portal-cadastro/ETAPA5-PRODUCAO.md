@@ -1,6 +1,7 @@
 # Etapa 5 — o que entrou em produção
 
-**23/12/2026.** Registro do que foi aplicado no banco de produção
+**23/12/2026 — Etapa 5 concluída no banco: as dez propostas do fechamento
+entraram.** Registro do que foi aplicado no banco de produção
 (`ctlymegxsnwsqpabkhwd`), do que subiu de código, e do que ficou faltando.
 Este arquivo é o diário da fase: quem vier depois precisa saber o estado real
 do banco, não o estado planejado.
@@ -19,12 +20,31 @@ conferida antes da seguinte.
 | 004 | `documentos.origem_anexo` + CHECK, com `vw_documentos` derrubada e recriada | view de volta com **31 colunas**, `origem_anexo` presente, `security_invoker = true` |
 | 005 | tabela `upload_pendente` + índice | criada, vazia |
 | 010 | `schema_version` em `solicitacoes`, `solicitacoes_agregado` e `solicitacoes_candidato` | criada com `DEFAULT 1` |
+| 011 | `solicitacoes.estado` + `evento_solicitacao` **append-only** | gatilho e os 2 índices de pé; **51** reprovadas viraram `rejeitada` |
+| 012 | configuração: CNH de volta no terceiro (opcional) e 2 códigos duplicados do agregado desligados | **0** documentos gravados com os códigos `CURSO_*` — nada ficou órfão de rótulo |
+| 020 | tabela `execucao_destino` + 3 CHECKs + 2 índices | criada, vazia |
+| 021 | tabela `outbox_execucao` + 2 CHECKs + 2 índices | criada, vazia (a fila nasce dormindo) |
+| 040 | `wr_id` e `origem_valor` em `condutores`, `veiculos` e `proprietarios` | 6 colunas, 3 CHECKs, 3 índices parciais |
 
-Nenhuma delas muda comportamento sozinha: são coluna e tabela novas, vazias.
-O único `UPDATE` de dado foi o da 003, preenchendo `datapar_situacao` —
-`nao_aplicavel` para quem foi reprovado, `nao_no_datapar` para o resto.
-Reprovado não vai para o Datapar, e deixá-lo como pendente seria fila que
-nunca anda.
+Quase nenhuma muda comportamento sozinha: são coluna e tabela novas, vazias.
+Houve três escritas em dado, e só três:
+
+- **003** preencheu `datapar_situacao` — `nao_aplicavel` para quem foi reprovado,
+  `nao_no_datapar` para o resto. Reprovado não vai para o Datapar, e deixá-lo
+  como pendente seria fila que nunca anda.
+- **011** marcou como `rejeitada` as **51** solicitações reprovadas. As outras
+  785 ficaram em `enviada`, que é o default — o estado real delas é **derivado**
+  na leitura por `src/estados.js`, a partir do RDO, das decisões e da
+  formalização. A coluna não é uma segunda verdade.
+- **012** é a única que o Tráfego vê: ligou o **número da CNH** no terceiro
+  (opcional, não obrigatório — tornar obrigatório travaria quem não tem a CNH
+  em mãos) e desligou `CURSO_DIRECAO_SEGURA` e `CURSO_ACIDENTE_RODOVIA` no
+  agregado, que apareciam como segundo campo de upload para a mesma coisa.
+  Desativados, não apagados: se algum anexo tivesse sido gravado com esses
+  códigos, apagar deixaria o documento sem rótulo na tela. A conferência
+  prévia mostrou **0** documentos com eles, mas a decisão continua certa.
+
+**AVISAR O TRÁFEGO sobre a 012** — é mudança de tela para quem preenche.
 
 ### A armadilha da 004, e por que ela não nos pegou
 
@@ -60,28 +80,7 @@ roda o schema inteiro contra a produção. Passou.
 
 ## 3. O que **não** entrou
 
-### Propostas pendentes
-
-| # | O que é | Consequência de estar faltando |
-|---|---|---|
-| 011 | `solicitacoes.estado` + `evento_solicitacao` append-only | o histórico do P2 e as **anotações do P5** (duplicidade conferida, renovação recusada) não têm onde gravar — o código tolera e segue sem registrar |
-| 020 | tabela `execucao_destino` | o P3 não tem onde guardar o resultado por destino |
-| 021 | tabela `outbox_execucao` | a fila (que nasceria dormindo) não existe |
-| 040 | `wr_id` e `origem_valor` nas três tabelas de cadastro | a **proveniência** não grava e a medida "proprietário vindo da fonte" aparece como *indisponível* |
-| 012 | configuração do formulário | o número da CNH continua desligado no terceiro, e o agregado segue com dois campos de upload duplicados |
-
-**Nada disso quebra o que está no ar.** Foi escrito para tolerar a ausência:
-sem a coluna, a funcionalidade fica quieta em vez de estourar. Mas boa parte
-do que acabou de subir está inerte até essas propostas entrarem.
-
-A 012 é a única que o Tráfego vai ver na tela, e merece aviso ao time antes.
-
-### Espelho do `db.js`
-
-As cinco aplicadas foram espelhadas em `src/db.js` e movidas para
-`sql/propostas/aplicadas/`, mas esse commit **não entrou no PR #13** — ele
-ficou de fora do merge por questão de minutos. Enquanto não entrar na `main`,
-produção está correta, mas **um banco novo nasceria diferente dela**.
+As dez propostas do fechamento entraram. Sobrou o que sempre esteve fora:
 
 ### Bloco 3 — camada de API até o dashboard
 
@@ -90,10 +89,18 @@ O `A_01`, que era o único ERRO do advisor, **já estava resolvido**: as duas
 views expostas estão com `security_invoker = true` e sem concessão para
 `anon`/`authenticated`.
 
-O `H_08` traz backfill e, como o de-para de proprietários, continua fora:
-escrever em cima de dado existente é decisão à parte, não carona de uma fase.
+### Escrita sobre dado que já existe
 
----
+Continuam fora, e cada uma é decisão à parte, não carona de uma fase:
+
+- o **backfill do `H_08`**;
+- o **de-para de proprietários** (`scripts/propostas/variantes-proprietario.js`),
+  que reescreveria razão social — duas grafias que normalizam igual quase
+  sempre são a mesma empresa, e "quase sempre" não é critério para reescrever
+  o cadastro de ninguém;
+- o **fecho em lote** da formalização no Datapar e dos 744 atendimentos
+  antigos, e a **mudança do caminho do Storage** com os 42 objetos existentes
+  (decisões (d), (e) e (h) da Entrevista) — todas pedem simulação antes.
 
 ## 4. Como conferir o estado do banco a qualquer momento
 

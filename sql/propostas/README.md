@@ -1,19 +1,26 @@
 # Propostas
 
-**Etapa 5 começou em 23/12/2026.** As que já entraram em produção foram movidas
-para `aplicadas/` e espelhadas em `src/db.js` — elas NÃO são mais propostas, e o
-`testar-propostas.js` deixou de descobri-las (o espelho já cria tudo, e rodar o
-rollback delas agora acusaria diferença contra o próprio schema do `db.js`).
+**Etapa 5 concluída em 23/12/2026: as DEZ propostas entraram em produção.**
+Todas foram movidas para `aplicadas/` e espelhadas em `src/db.js`, menos a 012,
+que é configuração (linha de tabela) e não tem espelho. Esta pasta ficou sem
+proposta pendente — o `testar-propostas.js` não tem mais o que descobrir aqui.
 
-| Aplicada em produção (23/12/2026) | Conferido |
-|---|---|
-| 001 `chave_dedup` + índice único parcial | coluna existe, índice vazio |
-| 003 `datapar_id`, `formalizado_em`, `datapar_situacao`, `datapar_origem` | 836 solicitações, 0 sem `datapar_situacao` |
-| 004 `origem_anexo` + `vw_documentos` recriada | view com 31 colunas, `security_invoker=true` |
-| 005 tabela `upload_pendente` | criada, vazia |
-| 010 `schema_version` nas três tabelas | criada com DEFAULT 1 |
+| # | O que entrou | Conferido em produção |
+|---|---|---|
+| 001 | `chave_dedup` + índice único parcial | índice vazio |
+| 003 | `datapar_id`, `formalizado_em`, `datapar_situacao`, `datapar_origem` | 836 solicitações, 0 sem situação |
+| 004 | `origem_anexo` + `vw_documentos` recriada | view com 31 colunas, `security_invoker=true` |
+| 005 | tabela `upload_pendente` | criada, vazia |
+| 010 | `schema_version` nas três tabelas | `DEFAULT 1` |
+| 011 | `estado` + `evento_solicitacao` append-only | gatilho e 2 índices de pé; 51 reprovadas viraram `rejeitada` |
+| 012 | configuração do formulário | CNH de volta (opcional); 2 códigos duplicados do agregado desligados |
+| 020 | tabela `execucao_destino` | criada, vazia |
+| 021 | tabela `outbox_execucao` | criada, vazia (fila dormindo) |
+| 040 | `wr_id` e `origem_valor` nas três tabelas de cadastro | 6 colunas, 3 CHECKs, 3 índices parciais |
 
-Continuam **pendentes** (não aplicadas): 011, 012, 020, 021 e 040.
+**O espelho foi conferido contra a produção, objeto a objeto:** um banco novo
+montado pelo `db.js` produz os mesmos **89 objetos** — 12 CHECKs, 65 colunas
+(com tipo, nulidade e default), 11 índices e 1 gatilho —, sem uma diferença.
 
 
 Arquivos numerados em `sql/propostas/` são **propostas** de mudança de banco para o
