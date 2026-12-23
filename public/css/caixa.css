@@ -155,63 +155,7 @@
 .cx-kpi--acao { border-left: 3px solid var(--warning); }
 .cx-kpi--externo { border-left: 3px solid #0e7490; }
 
-/* ------------------------------------------------------------------ */
-/* 4. PASTAS                                                          */
-/* ------------------------------------------------------------------ */
-.cx-pastas {
-    display: flex; gap: 2px; flex-wrap: wrap;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: var(--space-3);
-}
-.cx-pasta {
-    border: 0; background: none; font: inherit; cursor: pointer;
-    padding: 10px 14px; color: var(--text-secondary); font-weight: 600; font-size: 0.9rem;
-    border-bottom: 2px solid transparent;
-    display: inline-flex; align-items: center; gap: 7px;
-}
-.cx-pasta .material-symbols-rounded { font-size: 18px; }
-.cx-pasta__n {
-    font-size: 0.74rem; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill);
-    background: var(--surface-muted); color: var(--text-secondary); border: 1px solid var(--border);
-    font-variant-numeric: tabular-nums;
-}
-.cx-pasta[aria-selected="true"] { color: var(--primary-dark); border-bottom-color: var(--primary); }
-.cx-pasta[aria-selected="true"] .cx-pasta__n { background: var(--primary-soft); color: var(--primary-dark); border-color: #b9d6ef; }
-
-/* ------------------------------------------------------------------ */
-/* 4b. FILTROS AVANÇADOS: cliente, período (só nos painéis que pedem)  */
-/* ------------------------------------------------------------------ */
-.cx-filtros {
-    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
-    padding: var(--space-3);
-    border: 1px solid var(--border); border-radius: var(--radius);
-    background: var(--surface);
-    margin-bottom: var(--space-3);
-}
-.cx-filtro { display: flex; flex-direction: column; gap: 4px; }
-.cx-filtro label {
-    font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
-}
-.cx-filtro input, .cx-filtro select {
-    height: 38px; padding: 0 10px; font: inherit;
-    border: 1px solid var(--border); border-radius: var(--radius-sm);
-    background: var(--surface); color: var(--text); min-width: 160px;
-}
-.cx-filtro input:focus, .cx-filtro select:focus {
-    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft);
-}
-.cx-filtro--acao { margin-left: auto; }
-.cx-limpar {
-    height: 38px; padding: 0 14px; font: inherit; font-weight: 600; cursor: pointer;
-    border: 1px solid var(--border); border-radius: var(--radius-sm);
-    background: var(--surface); color: var(--text);
-}
-.cx-limpar:hover:not(:disabled) { background: var(--surface-muted); border-color: #c3ccd8; }
-.cx-limpar:disabled { opacity: 0.5; cursor: default; }
-.cx-filtro input:focus-visible, .cx-filtro select:focus-visible,
-.cx-limpar:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
-
-/* 5. BARRA: busca, ordem, densidade, formato                         */
+/* 5. BARRA: busca, filtros, ordem, densidade, formato                */
 /* ------------------------------------------------------------------ */
 .cx-barra {
     display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
@@ -242,7 +186,7 @@
 .cx-btn:hover { background: var(--surface-muted); border-color: #c3ccd8; }
 .cx-btn .material-symbols-rounded { font-size: 18px; }
 .cx-btn--p { padding: 5px 10px; font-size: 0.82rem; }
-.cx-btn:focus-visible, .cx-pasta:focus-visible, .cx-linha:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
+.cx-btn:focus-visible, .cx-linha:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
 
 .cx-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .cx-seg button {
@@ -526,7 +470,7 @@
 .pv-btn-sec:focus-visible { outline: 3px solid #9ec6ea; outline-offset: 2px; }
 .pv-cab .cx-modulos { margin: 0; }
 
-.pv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pv-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
 @media (max-width: 900px) { .pv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pv-kpi {
     position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; min-width: 0;
@@ -541,14 +485,21 @@
 .pv-kpi__apoio { font-size: .82rem; color: var(--text-secondary); }
 .pv-kpi--warn .pv-kpi__val { color: #8a5a05; }
 .pv-kpi--err .pv-kpi__val { color: #a4262c; }
+.pv-kpi--info .pv-kpi__val { color: #0e7490; }
 .pv-kpi__marca { position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; }
 .pv-kpi--warn .pv-kpi__marca { background: var(--warning); }
 .pv-kpi--err .pv-kpi__marca { background: var(--danger); }
+.pv-kpi--info .pv-kpi__marca { background: #0e7490; }
+
+/* O selo de contagem do botão Filtros (fora do escopo .av, por isso não usa
+   .selo de v2.css, que depende de estar dentro de .av .btn). */
+.cx-filtro-selo {
+    min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px;
+    display: inline-grid; place-items: center; font-size: .72rem; font-weight: 700;
+    background: var(--primary); color: #fff;
+}
 
 .pv-cartao { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.cx--proto .cx-pastas { padding: 10px 16px 0; margin: 0; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
-.cx--proto .cx-pasta { padding: 10px 12px; margin-bottom: -1px; white-space: nowrap; font-size: .95rem; color: #334155; }
-.cx--proto .cx-pasta__n { border: 0; background: #eef2f6; color: #334155; }
 .pv-ferr { padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #eef2f6; }
 .pv-busca { position: relative; flex: 1 1 260px; max-width: 420px; }
 .pv-busca .material-symbols-rounded { position: absolute; left: 10px; top: 9px; font-size: 20px; color: var(--text-secondary); }
@@ -570,7 +521,12 @@
 .pv-sema__s .material-symbols-rounded { font-size: 16px; }
 .pv-sema__s--ok { background: var(--success-soft); color: var(--success); }
 .pv-sema__s--warn { background: var(--warning-soft); color: #8a5a05; }
-.pv-sema__s--err { background: var(--danger); color: #fff; }
+/* Prazo estourado: pisca para chamar a atenção antes de a pessoa precisar
+   abrir o cadastro para descobrir. Para quando o navegador pede menos
+   movimento na tela. */
+.pv-sema__s--err { background: var(--danger); color: #fff; animation: pv-piscar 1.4s ease-in-out infinite; }
+@keyframes pv-piscar { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .pv-sema__s--err { animation: none; } }
 .pv-sema__s--neu { background: #f1f5f9; color: var(--text-secondary); border: 1px dashed #cbd5e1; }
 .pv-de, .pv-txt { display: grid; min-width: 0; }
 .pv-de b { font-weight: 600; font-size: .94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
@@ -609,7 +565,6 @@
 .pv-todas { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; color: var(--text-secondary); cursor: pointer; margin-left: auto; }
 .pv-prio { display: block; line-height: 1; margin-top: 2px; }
 .pv-ac { gap: 6px; align-items: center; }
-.cx--proto .cx-filtros { padding: 12px 16px; margin: 0; border-bottom: 1px solid #eef2f6; }
 @media (max-width: 860px) {
     .pv-l--sel { grid-template-columns: 22px auto minmax(0, 1fr) auto; grid-template-areas: "sel sema de ac" "txt txt txt txt" "cli cli cli cli" "sit sit sit dt"; }
     .pv-sel { grid-area: sel; }

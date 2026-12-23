@@ -15,12 +15,12 @@
     <link rel="stylesheet" href="/css/lateral.css?v=20261218n">
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/atendimento.css">
-    <link rel="stylesheet" href="/css/caixa.css?v=20261218s">
+    <link rel="stylesheet" href="/css/caixa.css?v=20261222a">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
     <!-- Janela de detalhe no desenho do protótipo (peças em public/v2, escopadas em .av). -->
     <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
-    <link rel="stylesheet" href="/v2/detalhe.css?v=20261222a">
+    <link rel="stylesheet" href="/v2/detalhe.css?v=20261223a">
 </head>
 <body class="has-header pele-v2">
 
@@ -104,7 +104,8 @@
                 </div>
             </div>
 
-            <!-- A caixa: pastas, busca, ordem, densidade e a lista em cartões. -->
+            <!-- A caixa: cartões de recorte, busca, Filtros, ordem, densidade
+                 e a lista em cartões. -->
             <div id="cx-raiz"></div>
 
         </section>
@@ -135,14 +136,14 @@
     <script src="/js/app.js"></script>
     <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
-    <script src="/js/caixa.js?v=20261223a"></script>
+    <script src="/js/caixa.js?v=20261222a"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
     <script src="/v2/icones.js?v=20261218g"></script>
     <script src="/v2/base.js?v=20261218g"></script>
     <script src="/v2/fichas.js?v=20261219d"></script>
-    <script src="/v2/janela-solicitacao.js?v=20261222b"></script>
+    <script src="/v2/janela-solicitacao.js?v=20261223a"></script>
     <script>
         /**
          * É o resultado do RDO?
@@ -583,9 +584,9 @@
 
 
         /**
-         * A CAIXA: quem desenha a lista, as pastas, os indicadores e os
-         * controles é public/js/caixa.js — o MESMO módulo do painel genérico
-         * dos módulos, para as duas telas não divergirem de novo.
+         * A CAIXA: quem desenha a lista, os cartões de recorte, os Filtros e
+         * os controles é public/js/caixa.js — o MESMO módulo do painel
+         * genérico dos módulos, para as duas telas não divergirem de novo.
          *
          * Esta tela continua dona de tudo que decide: abrir, excluir, o modal,
          * o RDO, a exportação. O módulo só devolve HTML.

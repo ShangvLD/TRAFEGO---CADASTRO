@@ -18,12 +18,12 @@
     <link rel="stylesheet" href="/css/acompanhamento.css">
     <link rel="stylesheet" href="/css/cadastro.css">
     <link rel="stylesheet" href="/css/teste-pratico.css">
-    <link rel="stylesheet" href="/css/caixa.css?v=20261218s">
+    <link rel="stylesheet" href="/css/caixa.css?v=20261222a">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
     <!-- Janela de detalhe no desenho do protótipo (peças em public/v2, escopadas em .av). -->
     <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
-    <link rel="stylesheet" href="/v2/detalhe.css?v=20261222a">
+    <link rel="stylesheet" href="/v2/detalhe.css?v=20261223a">
 </head>
 <body class="has-header pele-v2">
 
@@ -91,9 +91,9 @@
             </div>
 
             <!-- A caixa: a MESMA lista e o MESMO modelo de filtro do painel do
-                 terceiro (pastas, busca, buscas salvas, recortes), mais os
-                 filtros de cliente e período que a barra antiga tinha. Uma só
-                 forma de filtrar, não duas. -->
+                 terceiro (cartões de recorte, busca e a gaveta de Filtros,
+                 com cliente e período entre as suas seções). Uma só forma de
+                 filtrar, não duas. -->
             <div id="cx-raiz"></div>
 
         </section>
@@ -123,14 +123,14 @@
     <script src="/js/app.js"></script>
     <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
-    <script src="/js/caixa.js?v=20261223a"></script>
+    <script src="/js/caixa.js?v=20261222a"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
     <script src="/v2/icones.js?v=20261218g"></script>
     <script src="/v2/base.js?v=20261218g"></script>
     <script src="/v2/fichas.js?v=20261219d"></script>
-    <script src="/v2/janela-solicitacao.js?v=20261222b"></script>
+    <script src="/v2/janela-solicitacao.js?v=20261223a"></script>
     <script src="/js/teste-pratico.js"></script>
     <script>
         /* ==================================================================
@@ -266,15 +266,15 @@
         /*
          * Ordenação, busca e filtros vivem agora em public/js/caixa.js — o
          * mesmo modelo do painel do terceiro. Esta tela tinha uma SEGUNDA barra
-         * de filtros (busca, cliente, status, atendimento, período) que brigava
-         * com as pastas e os recortes da caixa; ela foi aposentada. O que ela
-         * fazia continua existindo, numa forma só:
+         * de filtros (busca, cliente, status, atendimento, período); ela foi
+         * aposentada. O que ela fazia continua existindo, numa forma só:
          *
-         *   busca ........... a busca da caixa (procura mais campos)
-         *   status .......... as pastas e os recortes (Concluídas, etc.)
-         *   atendimento ..... as pastas "Ninguém assumiu" e "Comigo"
-         *   cliente ......... filtro de cliente da caixa (cfg.filtros)
-         *   período ......... filtro de período da caixa (cfg.filtros)
+         *   busca ........... a busca da caixa (motorista, placa, proprietário...)
+         *   status .......... os cartões de recorte (Concluídas etc.) e a
+         *                      Situação na gaveta de Filtros
+         *   atendimento ..... os cartões "Ninguém assumiu" e "Comigo"
+         *   cliente ......... a seção Cliente na gaveta de Filtros
+         *   período ......... a seção Período na gaveta de Filtros
          */
 
         /**
@@ -292,10 +292,10 @@
             // contagemAnexos vem com a lista; id ausente é zero no portal.
             anexosDe: (s) => Number(contagemAnexos[s.id] || 0) + (Array.isArray(s.anexos) ? s.anexos.length : 0),
             escopo: SLUG,
-            // Cliente e período: o que a barra antiga filtrava e as pastas não
-            // cobrem. O filtro de cliente some sozinho no módulo sem clientes
-            // (candidato) — a própria caixa o esconde quando a lista não tem.
-            filtros: ['cliente', 'periodo'],
+            // Cliente e período agora são filtros da gaveta de Filtros (a
+            // caixa os detecta sozinha pelo que há na lista carregada — o
+            // módulo sem clientes, como o candidato, simplesmente não mostra
+            // a seção de Cliente).
             dados: () => ({
                 lista,
                 atendimentos: atendimentoPorId,
@@ -316,8 +316,8 @@
             semOrigem: true,
             anexoHtml: (s) => anexosResumo(s),
             // Caixa vazia de verdade. "Nada com esses filtros" é outra coisa, e
-            // a própria caixa já cuida dela (troque de pasta, tire o recorte,
-            // limpe a busca).
+            // a própria caixa já cuida dela (tire o recorte, limpe os
+            // Filtros ou a busca).
             vazioHtml: () => `<span class="material-symbols-rounded">database</span>
                    <h4 style="margin:8px 0 4px;color:var(--text)">Nenhuma solicitação ainda</h4>
                    <p style="margin:0">As solicitações enviadas por este formulário aparecem aqui.</p>`,
