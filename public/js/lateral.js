@@ -279,9 +279,21 @@
             '<button type="button" data-lx-sair><span class="material-symbols-rounded">logout</span> Sair</button>';
         document.body.appendChild(conta);
 
+        // Ancora a janela no BOTÃO da conta, não na borda da barra. Com a barra
+        // aberta ela sobe de dentro da coluna (fica colada ao usuário, não solta
+        // no meio do conteúdo); só recolhida é que aparece ao lado, como as
+        // dicas dos ícones — aí a coluna é estreita demais para contê-la.
         var r = alvo.getBoundingClientRect();
-        conta.style.left = (raiz.getBoundingClientRect().right + 10) + 'px';
-        conta.style.top = Math.max(8, Math.min(r.bottom - conta.offsetHeight, window.innerHeight - conta.offsetHeight - 8)) + 'px';
+        var raizR = raiz.getBoundingClientRect();
+        var aberta = raizR.width > 120;
+        if (aberta) {
+            conta.style.left = (raizR.left + 12) + 'px';
+            conta.style.width = (raizR.width - 24) + 'px';
+            conta.style.top = Math.max(8, r.top - conta.offsetHeight - 8) + 'px';
+        } else {
+            conta.style.left = (raizR.right + 10) + 'px';
+            conta.style.top = Math.max(8, Math.min(r.bottom - conta.offsetHeight, window.innerHeight - conta.offsetHeight - 8)) + 'px';
+        }
 
         conta.addEventListener('click', function (e) {
             e.stopPropagation();
