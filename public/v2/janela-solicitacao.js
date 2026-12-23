@@ -169,6 +169,16 @@
       // estado foi derivado pelo sistema, a ação que o causou teve autor, e
       // essa é justamente a pergunta que o histórico existe para responder.
       const quem = ev.quem ? 'por ' + esc(ev.quem) : 'pelo sistema';
+
+      // ANOTAÇÃO, não transição: `de` igual a `para` é o que o P5 grava quando
+      // o usuário confirma uma duplicidade ou recusa uma renovação. A
+      // solicitação não mudou de estado; alguém registrou uma decisão. Desenhar
+      // "Enviada → Enviada" seria mentir sobre o que aconteceu.
+      if (ev.de && ev.de === ev.para) {
+        return `<li class="ac-hist__nota"><b>${esc(ev.motivo || 'Anotação')}</b>
+          <span class="mudo">${esc(quando(ev.em))} · ${quem}</span></li>`;
+      }
+
       const de = ev.de ? `${esc(rotuloEstado(ev.de))} → ` : '';
       return `<li><b>${de}${esc(rotuloEstado(ev.para))}</b>
         <span class="mudo">${esc(quando(ev.em))} · ${quem}${ev.motivo ? ' · ' + esc(ev.motivo) : ''}</span></li>`;

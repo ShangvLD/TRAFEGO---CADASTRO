@@ -85,6 +85,10 @@
 .av .ac-hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .av .ac-hist li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--c-border); }
 .av .ac-hist li:last-child { border-bottom: 0; }
+/* Anotação (P5): decisão registrada, não mudança de estado. Recuada e sem o
+   peso de uma transição, para a leitura do caminho não confundir as duas. */
+.av .ac-hist__nota { padding-left: 10px; border-left: 2px solid var(--c-border); }
+.av .ac-hist__nota b { font-weight: 500; }
 
 /* ---- Pesquisa RDO (a parte que se responde dentro da janela) ------------- */
 .av .rdo-v2 { flex-direction: column; gap: 8px; }

@@ -190,7 +190,7 @@ function montarAssuntoLegado(operacoes) {
  *
  * Tudo numa transação: se qualquer passo falhar, nada é gravado.
  */
-async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = null, existente = null, proveniencia = null } = {}) {
+async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = null, existente = null, proveniencia = null, memoriaDecisoes = null } = {}) {
   const assunto = montarAssuntoLegado(dados.operacoes);
   const detalhes = pesquisa && pesquisa.renovacao
     ? montarDetalhesRenovacao(dados, pesquisa, existente, campos)
@@ -335,6 +335,20 @@ async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = 
 
     return { id: solicitacaoId, condutor_id: condutorId, proprietario_id: proprietarioId };
   });
+
+  // ---- P5.4/P5.5: o que o usuário decidiu diante dos avisos --------------
+  // Duas linhas no histórico, nada mais. Tolerante à proposta 011 ausente.
+  if (memoriaDecisoes) {
+    await require('./memoria/anotacoes').registrar(
+      {
+        modulo: 'terceiro',
+        solicitacaoId: criado.id,
+        estado: 'enviada',
+        quem: solicitante && solicitante.nome,
+      },
+      memoriaDecisoes
+    );
+  }
 
   // ---- P5.3: de onde veio cada valor ------------------------------------
   // Fora da transação e tolerante de propósito: a proposta 040 pode ainda não
@@ -653,6 +667,9 @@ async function validarECriar(entrada, solicitante) {
     // usuário, é a marca de como a resposta foi obtida. Se vier ausente ou
     // adulterada, o pior caso é o cadastro ficar marcado como digitado.
     proveniencia: entrada && entrada.proveniencia,
+    // Mesma natureza da proveniência: não é resposta a pergunta do
+    // formulário, é o registro de uma decisão tomada diante de um aviso.
+    memoriaDecisoes: entrada && entrada.memoriaDecisoes,
   });
   return { ok: true, ...criado, tipoPesquisa: recorte.tipo, alvo: recorte.alvo };
 }
