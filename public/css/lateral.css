@@ -311,6 +311,22 @@
     margin: 10px -12px;
     background: var(--border);
 }
+/* Os itens de administração, agora dentro da janela de perfil. */
+.lx-conta__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+.lx-conta__item + .lx-conta__item { margin-top: 2px; }
+.lx-conta__item:hover { background: var(--primary-soft); color: var(--primary-dark); }
+.lx-conta__item[aria-current="page"] { background: var(--primary-soft); color: var(--primary-dark); }
+.lx-conta__item .material-symbols-rounded { font-size: 20px; }
 .lx-conta button {
     width: 100%;
     display: flex;

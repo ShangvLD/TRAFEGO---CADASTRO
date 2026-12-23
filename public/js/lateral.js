@@ -77,11 +77,10 @@
             // Os painéis: decidir o cadastro que os outros mandaram.
             cabe: function (i) { return i.href.indexOf('/painel') === 0; },
         },
-        {
-            nome: 'Administração',
-            // Tudo o que sobrou do menu da conta: usuários, formulário, blacklist.
-            cabe: function () { return true; },
-        },
+        // Administração NÃO é uma seção da coluna: o que sobra do menu da conta
+        // (usuários, formulário, memória, blacklist) vai para a janela de perfil,
+        // no pé da barra. Ver agrupar() (devolve esses itens em `admin`) e
+        // abrirConta() (desenha-os no popover).
     ];
 
     function agrupar(menu, menuConta) {
@@ -145,7 +144,9 @@
             sobra = resto;
             if (meus.length) grupos.push({ nome: secao.nome, itens: meus });
         }
-        return grupos;
+        // O que não coube em nenhuma seção é administração: vai para a janela
+        // de perfil, não para a coluna.
+        return { grupos: grupos, admin: sobra };
     }
 
     /* ----------------------------------------------------------------------
@@ -164,7 +165,8 @@
     }
 
     function desenhar(dados) {
-        var grupos = agrupar(dados.menu, dados.menuConta);
+        var agrupado = agrupar(dados.menu, dados.menuConta);
+        var grupos = agrupado.grupos;
         var u = dados.usuario || {};
 
         // Marca como no protótipo: o "J" num quadrado e o nome do sistema.
@@ -191,7 +193,10 @@
             '</div>';
 
         raiz.innerHTML = html;
-        raiz.dadosConta = { nome: u.nome, email: u.email, papel: dados.papelRotulo || u.papel };
+        raiz.dadosConta = {
+            nome: u.nome, email: u.email, papel: dados.papelRotulo || u.papel,
+            admin: agrupado.admin,
+        };
     }
 
     /* ----------------------------------------------------------------------
@@ -259,9 +264,11 @@
     /* ----------------------------------------------------------------------
        MENU DA CONTA
 
-       Só identidade e sair. Os itens de administração estão na seção, que é
-       onde a pessoa vai procurá-los — e repetir os dois lugares seria mostrar
-       o mesmo item como se fossem dois.
+       Identidade, os itens de administração (usuários, formulário, memória,
+       blacklist) e sair. A administração mora aqui, e não como uma seção da
+       coluna: é tarefa de poucos e esvaziava a barra de todo mundo com um
+       bloco que a maioria nunca usa. Quem não tem nenhum desses itens
+       (servidor não liberou) só vê identidade e sair.
 
        O SAIR não é reimplementado aqui: ele aciona o botão do cabeçalho, que
        continua sendo quem fala com /api/logout no app.js. Duas versões da
@@ -270,12 +277,20 @@
     function abrirConta(alvo) {
         if (conta) { fecharConta(); return; }
         var d = raiz.dadosConta || {};
+        var admin = d.admin || [];
+        var adminHtml = admin.map(function (i) {
+            return '<a class="lx-conta__item"' + (ehAtual(i.href) ? ' aria-current="page"' : '') +
+                ' href="' + esc(i.href) + '">' +
+                '<span class="material-symbols-rounded">' + esc(i.icone || 'chevron_right') + '</span>' +
+                esc(i.rotulo) + '</a>';
+        }).join('');
         conta = document.createElement('div');
         conta.className = 'lx-conta';
         conta.innerHTML = '<strong>' + esc(d.nome || '—') + '</strong>' +
             '<small>' + esc(d.email || '—') + '</small>' +
             (d.papel ? '<span class="lx-conta__papel">' + esc(d.papel) + '</span>' : '') +
             '<div class="lx-conta__sep"></div>' +
+            (adminHtml ? adminHtml + '<div class="lx-conta__sep"></div>' : '') +
             '<button type="button" data-lx-sair><span class="material-symbols-rounded">logout</span> Sair</button>';
         document.body.appendChild(conta);
 
