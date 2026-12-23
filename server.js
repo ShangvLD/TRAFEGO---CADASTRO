@@ -534,6 +534,13 @@ app.use('/api/memoria', exigirLogin, rotasMemoria());
 // Definição: docs/portal-cadastro/CARGA-PESQUISA-BRK.md
 app.use('/api/carga-pesquisa', rotasCargaPesquisa({ segredoConfere }));
 
+// API DE LEITURA /api/v1 para o Painel JOMED. SEM exigirLogin: quem chama é o
+// coletor do Painel (server-side), autenticado por chave Bearer própria
+// (api_cadastro.api_clientes). DESLIGADA por padrão: montarSeAtiva só registra a
+// rota quando API_V1_ATIVA === 'true', e aí exige CPF_HASH_SEGREDO no boot. Spec:
+// docs/integracoes/API-V1-SPEC.md.
+require('./src/api-v1').montarSeAtiva(app);
+
 // A tela: "Pesquisa motorista" (desenho do protótipo, pg-pesquisa-motorista.js).
 // Mesma regra de acesso da rota de dados acima: admin, ou quem acompanha algum
 // painel. Quem não pode é mandado para a própria página inicial, como na
