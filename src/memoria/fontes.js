@@ -420,6 +420,52 @@ function criar(opcoes) {
     };
   }
 
+  /* -------------------------------------------------------------------------
+     Confirmação de cadastro por CPF (P5.9)
+
+     A formalização no Datapar deixou de ser marcada à mão: o robô de motorista
+     sobe `motoristas_wr` e, se o CPF já existe lá, é porque já foi cadastrado no
+     Rodopar. Então o portal confirma pelo CPF e mostra o ID do motorista ao
+     lado do nome. O ID é `wr_id` — a primeira coluna "ID" do grid Datapar, que
+     existe para todos. Sem casamento, devolve achado=false e a tela não mostra
+     nada: ausência de prova não é prova de ausência, só "ainda não casou".
+
+     Exato por CPF, nunca varredura. Tolerante à tabela ausente, como todo o
+     pacote: no banco local a tabela não existe e o recurso fica quieto.
+     ----------------------------------------------------------------------- */
+  async function cadastroPorCpf(cpf) {
+    const digitos = apenasDigitos(cpf);
+    if (digitos.length !== 11) {
+      return { fonte: 'espelho', achado: false, motivo: 'cpf_invalido' };
+    }
+    if (!(await tabelaExiste(TABELAS.motorista))) {
+      return { fonte: 'ausente', achado: false, motivo: 'fonte_ausente' };
+    }
+
+    const linha = await db
+      .prepare(
+        `SELECT wr_id, nome, situacao, registrado, visto_em
+           FROM ${TABELAS.motorista}
+          WHERE cpf = ? AND wr_id IS NOT NULL
+          ORDER BY visto_em DESC NULLS LAST
+          LIMIT 1`
+      )
+      .get(digitos);
+
+    if (!linha) return { fonte: 'espelho', achado: false, motivo: 'nao_encontrado' };
+
+    return {
+      fonte: 'espelho',
+      achado: true,
+      // O ID que vai ao lado do nome. String para a tela não se preocupar com
+      // tipo; a origem é inteiro.
+      wrId: linha.wr_id != null ? String(linha.wr_id) : null,
+      situacao: linha.situacao || null,
+      registrado: linha.registrado || null,
+      vistoEm: linha.visto_em || null,
+    };
+  }
+
   async function buscar(tipo, termo, opcoes) {
     if (tipo === 'motorista') return buscarMotorista(termo, opcoes);
     if (tipo === 'veiculo') return buscarVeiculo(termo, opcoes);
@@ -437,6 +483,7 @@ function criar(opcoes) {
     buscarVeiculo,
     veiculoPorPlaca,
     proprietarioPorNome,
+    cadastroPorCpf,
     esquecer,
   };
 }

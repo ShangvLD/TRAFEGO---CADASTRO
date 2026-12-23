@@ -400,45 +400,38 @@
 
         /** Título e subtítulo da janela, como no protótipo: "#id · condutor". */
         /**
-         * Formalização no Datapar (P1.6).
+         * Cadastro no Datapar — casado AUTOMATICAMENTE pelo CPF (P5.9).
          *
-         * O cadastro só está CONCLUÍDO quando existe no Datapar, que é a base
-         * mestre. Enquanto não há conector, quem marca é o cadastrador, com o
-         * id que o Datapar devolveu — é a prova, por isso é obrigatório.
-         * Reprovada não aparece com campo: não tem segmento de cadastro.
+         * Deixou de ser marcação à mão. O robô de motorista sobe `motoristas_wr`;
+         * se o CPF já está lá, o cadastro foi feito no Rodopar, e o portal mostra
+         * o ID do motorista (a primeira coluna "ID" do grid Datapar = `wr_id`).
+         * Sem casamento, NÃO mostra nada: ausência de prova não é prova de
+         * ausência. Reprovada também não mostra — não tem segmento de cadastro.
+         * O ID vai junto também no título da janela (ver cabecalhoJanela).
          */
-        function blocoDatapar(s) {
-            const tit = J.secao('fact_check', 'Formalização no Datapar');
-
-            if (s.status === 'reprovado') {
-                return tit + `<p class="mudo">${ic('block')} Cadastro reprovado: não vai para o Datapar.</p>`;
-            }
-
-            if (s.datapar_situacao === 'no_datapar') {
-                const quando = s.formalizado_em ? formatarData(s.formalizado_em) : '';
-                const porLote = s.datapar_origem === 'lote-WR';
-                return tit + `<div class="alerta alerta--ok">${ic('check_circle')}<span>
-                        <strong>Formalizada no Datapar</strong>
-                        ${[s.datapar_id ? 'ID ' + esc(s.datapar_id) : '', quando ? esc(quando) : ''].filter(Boolean).join(' · ')}
-                        ${porLote ? '<br><small>Marcada em lote pelo casamento com a base WR (sem ID do Datapar). Confirme o ID quando abrir o cadastro.</small>' : ''}
-                    </span></div>
-                    <div class="rdo-v2__acoes">
-                        <button type="button" class="btn btn--pequeno datapar-desfazer">${ic('undo')}Desfazer marcação</button>
-                    </div>`;
-            }
-
-            return tit + `<div class="rdo-v2__form dp-form">
-                    <label>ID do cadastro no Datapar
-                        <input type="text" id="datapar-id" maxlength="60" autocomplete="off"
-                               placeholder="o código que o Datapar devolveu"></label>
-                    <div><button type="button" class="btn btn--ok" id="datapar-salvar">${ic('check')}Marcar como formalizada</button></div>
-                    <p class="rdo-v2__msg mudo">${ic('info')} Só marque depois de o cadastro existir no Datapar. Sem o ID não dá para conferir depois.</p>
-                </div>`;
+        function blocoCadastroDatapar(s) {
+            if (s.status === 'reprovado') return '';
+            const c = cadastroDoModal[s.id];
+            // undefined = ainda buscando; false/sem casamento = não mostra nada.
+            if (!c || !c.achado || !c.wrId) return '';
+            const extra = [c.situacao ? esc(c.situacao) : '', c.vistoEm ? 'visto em ' + formatarData(c.vistoEm) : '']
+                .filter(Boolean).join(' · ');
+            return J.secao('fact_check', 'Cadastro no Datapar') +
+                `<div class="alerta alerta--ok">${ic('check_circle')}<span>
+                        <strong>Cadastrado no Datapar</strong> · ID ${esc(c.wrId)}
+                        ${extra ? '<br><small>' + extra + '</small>' : ''}
+                        <br><small>Casado automaticamente pelo CPF na base do WR. O robô atualiza quando o Datapar muda.</small>
+                    </span></div>`;
         }
 
         function cabecalhoJanela(s) {
+            // O ID do Datapar vai colado ao nome quando o CPF já casou com a base
+            // do WR — é a primeira coisa que o Tráfego quer saber. Sem casamento
+            // (ou ainda buscando), não acrescenta nada.
+            const c = cadastroDoModal[s.id];
+            const idDatapar = c && c.achado && c.wrId ? '  ·  cadastro #' + c.wrId : '';
             document.getElementById('modal-titulo').textContent =
-                '#' + s.id + ' · ' + (s.condutor || s.solicitante_nome || 'Cadastro');
+                '#' + s.id + ' · ' + (s.condutor || s.solicitante_nome || 'Cadastro') + idDatapar;
             document.getElementById('modal-sub').textContent = ['Terceiro', formatarData(s.criado_em),
                 s.solicitante_email ? 'enviada por ' + s.solicitante_email : ''].filter(Boolean).join(' · ');
         }
@@ -461,7 +454,7 @@
                 J.cadastro({ detalhes: s.detalhes, docsPortal: doPortal, anexosForms: s.anexos }),
                 blocoRdo(s),
                 J.secao('verified_user', 'Decisão por cliente') + decisaoPorCliente(s),
-                blocoDatapar(s),
+                blocoCadastroDatapar(s),
                 J.tempo({
                     paraAssumirMin: t.paraAssumirMin,
                     esperandoMin: !s.assumido_em && !fim ? t.decorridoMin : null,
@@ -506,6 +499,7 @@
 
             carregarDocumentos(s);
             carregarEventos(s);
+            carregarCadastro(s);
         }
 
         /**
@@ -526,6 +520,33 @@
         }
 
         /**
+         * Casa o CPF deste cadastro com a base do WR (P5.9). Se achou, guarda o
+         * ID e redesenha o cabeçalho e o corpo para o ID aparecer ao lado do
+         * nome. CPF vai no CORPO do POST, nunca na URL. Fonte ausente (banco
+         * local, tabela que o robô ainda não criou) devolve achado=false e a
+         * tela segue sem mostrar nada — exatamente o comportamento desejado.
+         */
+        async function carregarCadastro(s) {
+            if (cadastroDoModal[s.id] !== undefined) return; // já buscado
+            if (!s.cpf) { cadastroDoModal[s.id] = false; return; }
+            try {
+                const r = await fetch('/api/memoria/cadastro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cpf: s.cpf }),
+                });
+                const j = await r.json().catch(() => null);
+                cadastroDoModal[s.id] = j && j.achado ? j : false;
+            } catch (e) {
+                cadastroDoModal[s.id] = false;
+            }
+            if (idAtual === s.id && cadastroDoModal[s.id]) {
+                cabecalhoJanela(s);
+                redesenharDetalhe(s);
+            }
+        }
+
+        /**
          * Documentos enviados pelo portal, buscados ao abrir o modal.
          *
          * Não vêm na listagem: as URLs são assinadas e expiram, então gerá-las
@@ -533,6 +554,10 @@
          * cadastro de cada vez.
          */
         const docsDoModal = {}; // id da solicitação -> array (undefined = carregando)
+
+        // id da solicitação -> { achado, wrId, situacao, vistoEm } ou false (buscou, sem casamento).
+        // undefined = ainda buscando. Casamento do CPF com a base do WR (P5.9).
+        const cadastroDoModal = {};
 
         const buscaEmCurso = {}; // evita duas buscas do mesmo cadastro (prefetch + abertura)
 
@@ -880,48 +905,9 @@
         modalBody.addEventListener('click', async (e) => {
             if (idAtual == null) return;
 
-            // ---- Formalização no Datapar: marcar ----
-            const btnDp = e.target.closest('#datapar-salvar');
-            if (btnDp) {
-                const campo = document.getElementById('datapar-id');
-                const valor = (campo && campo.value || '').trim();
-                if (!valor) { alert('Informe o ID do cadastro no Datapar.'); if (campo) campo.focus(); return; }
-                btnDp.disabled = true;
-                try {
-                    const r = await fetch('/api/solicitacoes/' + idAtual + '/datapar', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ datapar_id: valor }),
-                    });
-                    const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida do servidor.' }));
-                    if (!j.ok) throw new Error(j.erro || 'Não foi possível marcar.');
-                    delete eventosPorId[idAtual];
-                    await carregar();
-                    return reabrir(idAtual);
-                } catch (err) {
-                    alert(err.message);
-                    btnDp.disabled = false;
-                }
-                return;
-            }
-
-            // ---- Formalização no Datapar: desfazer ----
-            const btnDpUndo = e.target.closest('.datapar-desfazer');
-            if (btnDpUndo) {
-                if (!confirm('Desfazer a marcação de formalizada no Datapar?')) return;
-                btnDpUndo.disabled = true;
-                try {
-                    const r = await fetch('/api/solicitacoes/' + idAtual + '/datapar', { method: 'DELETE' });
-                    const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida do servidor.' }));
-                    if (!j.ok) throw new Error(j.erro || 'Não foi possível desfazer.');
-                    await carregar();
-                    return reabrir(idAtual);
-                } catch (err) {
-                    alert(err.message);
-                    btnDpUndo.disabled = false;
-                }
-                return;
-            }
+            // A formalização no Datapar não se marca mais à mão: o portal casa
+            // o CPF com a base do WR e mostra o ID sozinho (ver carregarCadastro
+            // e blocoCadastroDatapar). Sem botão aqui, de propósito.
 
             // ---- Tirar o arquivo escolhido ----
             if (e.target.closest('#rdo-remover')) {
