@@ -355,6 +355,7 @@
     if (!c) return;
 
     oferecerRenovacao(form, idCampo, r, identificacao);
+    if (chave && chave.cpf) mostrarSituacao(form, chave.cpf, r);
 
     var antigo = c.querySelector('.mem-dup');
     if (antigo) antigo.remove();
@@ -491,6 +492,108 @@
   }
 
   /* =======================================================================
+     5. O que já se sabe do condutor: GRs e Datapar
+
+     Com o CPF preenchido, o espaço livre embaixo do nome passa a mostrar
+     duas coisas que hoje obrigam a abrir outro sistema:
+
+       - A SITUAÇÃO NAS GERENCIADORAS. Só a BrasilRisk tem integração. As
+         outras aparecem NOMEADAS como "sem integração" — calar sobre elas
+         faria o quadro ser lido como "nada pendente em lugar nenhum".
+         A situação e o rótulo vêm do servidor (src/memoria/resumo.js), que
+         usa o mesmo classificador da tela Pesquisa GR.
+
+       - O CÓDIGO DO MOTORISTA NO DATAPAR, quando o CPF já casa com o espelho
+         do WR. Sem casamento não escreve "não cadastrado": escreve que o
+         espelho não achou. Ausência de prova não é prova de ausência — a
+         mesma regra do detalhe em views/responsavel.html.
+
+     É informação, não trava: nada aqui impede preencher nem enviar.
+     ===================================================================== */
+  var TOM_CLASSE = { ok: 'ok', erro: 'err', atencao: 'warn', andamento: 'info', neutro: 'neu' };
+
+  function caixaSituacao(form) {
+    var c = campo(form, CAMPOS.condutorNome);
+    if (!c) return null;
+    var caixa = c.querySelector('.mem-sit');
+    if (!caixa) {
+      caixa = document.createElement('div');
+      caixa.className = 'mem-sit';
+      c.appendChild(caixa);
+    }
+    return caixa;
+  }
+
+  /** Uma linha de gerenciadora: nome, chip da situação e o prazo, quando há. */
+  function linhaGr(g) {
+    var s = g.situacao || {};
+    var tom = TOM_CLASSE[s.tom] || 'neu';
+    var prazo = '';
+    if (g.validade && (s.id === 'valida' || s.id === 'vence_em_breve' || s.id === 'vencida')) {
+      prazo = (s.id === 'vencida' ? 'venceu em ' : 'até ') + dataBr(g.validade) +
+        (g.diasRestantes == null ? '' : ' (' + g.diasRestantes + ' dias)');
+    }
+    return (
+      '<div class="mem-sit__linha">' +
+        '<span class="mem-sit__gr">' + esc(g.nome) + '</span>' +
+        '<span class="mem-sit__chip mem-sit__chip--' + tom + '" title="' + esc(s.ajuda || '') + '">' +
+          esc(s.rotulo || 'Sem consulta') + '</span>' +
+        (prazo ? '<span class="mem-sit__prazo">' + esc(prazo) + '</span>' : '') +
+      '</div>'
+    );
+  }
+
+  /** O bloco do Datapar. `c` é a resposta de /api/memoria/cadastro, ou null. */
+  function linhaDatapar(c) {
+    if (c === null) return '<div class="mem-sit__linha mem-sit__linha--datapar"><span class="mem-sit__gr">Datapar</span>' +
+      '<span class="mudo">consultando…</span></div>';
+    if (!c.achado || !c.wrId) {
+      var motivo = c.motivo === 'fonte_ausente'
+        ? 'o espelho do Datapar não está disponível aqui'
+        : 'este CPF não está no espelho do Datapar';
+      return '<div class="mem-sit__linha mem-sit__linha--datapar">' +
+        '<span class="mem-sit__gr">Datapar</span>' +
+        '<span class="mudo">Sem código — ' + esc(motivo) + '.</span></div>';
+    }
+    var extra = [c.situacao || '', c.vistoEm ? 'visto em ' + dataBr(c.vistoEm) : '']
+      .filter(Boolean).join(' · ');
+    return '<div class="mem-sit__linha mem-sit__linha--datapar">' +
+      '<span class="mem-sit__gr">Datapar</span>' +
+      '<span class="mem-sit__codigo">cadastro #' + esc(c.wrId) + '</span>' +
+      (extra ? '<span class="mem-sit__prazo">' + esc(extra) + '</span>' : '') +
+      '</div>';
+  }
+
+  function desenharSituacao(form, gr, cadastro) {
+    var caixa = caixaSituacao(form);
+    if (!caixa || !gr) return;
+    caixa.innerHTML =
+      '<p class="mem-sit__titulo">O que já se sabe deste CPF</p>' +
+      (gr.comIntegracao || []).map(linhaGr).join('') +
+      (gr.semIntegracao && gr.semIntegracao.length
+        ? '<p class="mem-sit__sem">' + esc(gr.semIntegracao.join(', ')) +
+          ': sem integração — não dá para consultar por aqui.</p>'
+        : '') +
+      linhaDatapar(cadastro);
+  }
+
+  function limparSituacao(form) {
+    var c = campo(form, CAMPOS.condutorNome);
+    var caixa = c && c.querySelector('.mem-sit');
+    if (caixa) caixa.remove();
+  }
+
+  /** Desenha com o que já veio do histórico e completa com o Datapar depois. */
+  async function mostrarSituacao(form, cpf, r) {
+    if (!r || !r.ok || !r.gr) { limparSituacao(form); return; }
+    desenharSituacao(form, r.gr, null);
+    var c = await pedir('cadastro', { cpf: cpf });
+    // Se a chamada falhou, `pedir` devolve null: trata como "não achou", que é
+    // o que a tela pode afirmar sem mentir.
+    desenharSituacao(form, r.gr, c || { achado: false });
+  }
+
+  /* =======================================================================
      Frescor: de quando são os dados
      ===================================================================== */
   async function mostrarFrescor(form) {
@@ -532,6 +635,10 @@
         if (d.length === 11) {
           avisarDuplicidade(form, CAMPOS.condutorCpf, { cpf: d },
             { campo: 'renovacao_cpf', valor: formatarCpf(d) });
+        } else {
+          // CPF incompleto ou apagado: o quadro some. Deixar na tela o que
+          // foi apurado para OUTRO CPF é pior do que não mostrar nada.
+          limparSituacao(form);
         }
       });
     }
@@ -572,7 +679,7 @@
     marcas = { condutor: null, proprietario: null, cavalo: null, carreta: null };
     decisoes = { duplicidade: null, renovacao: null };
     if (!form) return;
-    Array.prototype.forEach.call(form.querySelectorAll('.mem-tarja, .mem-dup, .mem-frescor, .mem-renov'), function (e) {
+    Array.prototype.forEach.call(form.querySelectorAll('.mem-tarja, .mem-dup, .mem-frescor, .mem-renov, .mem-sit'), function (e) {
       e.remove();
     });
   }
