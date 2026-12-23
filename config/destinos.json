@@ -1,0 +1,54 @@
+{
+  "_leia": [
+    "Quais destinos se aplicam a cada cadastro, e em que modo cada um roda.",
+    "É CONFIGURAÇÃO, não código: mudar aqui não exige migração nem deploy de regra.",
+    "modo: desligado | assistido | automatico_com_aprovacao | automatico.",
+    "O padrão de TODOS nasce em 'assistido' por decisão: nesta rodada nada chama",
+    "rede. 'assistido' = o conector monta a ficha na ordem da tela do destino e",
+    "uma pessoa digita e marca o que fez. Subir de modo é decisão do Victor.",
+    "obrigatorio: a solicitação só conclui com este destino fechado."
+  ],
+  "versao": 1,
+  "destinos": {
+    "datapar": {
+      "rotulo": "Datapar / Rodopar",
+      "modo": "assistido",
+      "obrigatorio": true,
+      "mapa": "config/mapas/datapar.json",
+      "aplica_se": {
+        "tipo": ["condutor", "cavalo", "carreta", "conjunto"],
+        "vinculo": ["frota", "agregado", "terceiro", "candidato"]
+      },
+      "nota": "Único destino obrigatório: é onde o cadastro passa a existir. Sem ele, nada vai para gerenciadora."
+    },
+    "brk": {
+      "rotulo": "BRK / BRSYSTEM",
+      "modo": "assistido",
+      "obrigatorio": false,
+      "mapa": "config/mapas/brk.json",
+      "aplica_se": {
+        "tipo": ["condutor", "conjunto", "cavalo"],
+        "vinculo": ["frota", "agregado"],
+        "clientes": ["AMAZON"]
+      },
+      "nota": "IT-014: embarcador Amazon; validade 1 ano frota e 6 meses agregado. Terceiro/autônomo NUNCA — por isso 'terceiro' não está em vinculo."
+    },
+    "opentech": {
+      "rotulo": "OpenTech / SIL Clipas Net",
+      "modo": "desligado",
+      "obrigatorio": false,
+      "mapa": "config/mapas/opentech.json",
+      "aplica_se": {
+        "tipo": ["condutor", "conjunto", "cavalo"],
+        "vinculo": ["frota", "agregado"],
+        "clientes": ["SHOPEE"]
+      },
+      "nota": "DESLIGADO por decisão do Victor (22/12): fica de lado por enquanto. O mapa existe só para o contrato não nascer torto; nenhum código o executa."
+    }
+  },
+  "_a_confirmar_com_o_trafego": [
+    "O mapa cliente/operação -> gerenciadora não está em lugar nenhum do banco (DIAGNOSTICO §3.3).",
+    "O que está em 'clientes' aqui é o que as ITs dizem (IT-014 Amazon, IT-015 Shopee) e PRECISA ser confirmado.",
+    "Faltam: Apisul (L'Oréal, IT-018), Angellira (Reckitt IT-019, Samsung OTNET IT-023)."
+  ]
+}

@@ -704,7 +704,14 @@ window.Caixa = (function () {
             const q = (sel) => raiz.querySelectorAll(sel);
 
             q('[data-cx-pasta]').forEach((b) => b.addEventListener('click', () => { st.pasta = b.dataset.cxPasta; desenhar(); }));
-            q('[data-cx-rec]').forEach((b) => b.addEventListener('click', () => {
+            // Os KPIs são desenhados em cfg.topo, FORA da raiz da lista — por isso
+            // o clique do recorte precisa ser ligado nos dois lugares, senão os
+            // cards do topo ficam sem interação. desenhar() recria o topo, então
+            // ligar() (chamado ao fim de desenhar) reata os ouvintes a cada render.
+            const recBtns = cfg.topo
+                ? [...q('[data-cx-rec]'), ...cfg.topo.querySelectorAll('[data-cx-rec]')]
+                : [...q('[data-cx-rec]')];
+            recBtns.forEach((b) => b.addEventListener('click', () => {
                 st.recorte = st.recorte === b.dataset.cxRec ? null : b.dataset.cxRec; desenhar();
             }));
             q('[data-cx-ord]').forEach((b) => b.addEventListener('click', () => ordenarPor(b.dataset.cxOrd)));

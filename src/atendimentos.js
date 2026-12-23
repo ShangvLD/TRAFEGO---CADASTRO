@@ -194,6 +194,23 @@ async function excluirDaSolicitacao(modulo, solicitacaoId) {
   return r.changes;
 }
 
+/**
+ * Encerra TODOS os atendimentos abertos de uma solicitação, de uma vez.
+ * Chamado quando o cadastro chega a um desfecho (decisão/finalização): a linha
+ * fica, só ganha `saiu_em`. É o que impede o atendimento de ficar "aberto para
+ * sempre" (hoje 100% das linhas têm saiu_em nulo). Idempotente: rodar de novo
+ * não muda nada, porque o WHERE exige `saiu_em IS NULL`. Retorna quantos fechou.
+ */
+async function encerrarDaSolicitacao(modulo, solicitacaoId) {
+  const r = await db
+    .prepare(
+      `UPDATE atendimentos SET saiu_em = ${db.AGORA_SQL}, atualizado_em = ${db.AGORA_SQL}
+        WHERE modulo = ? AND solicitacao_id = ? AND saiu_em IS NULL`
+    )
+    .run(modulo, solicitacaoId);
+  return r.changes;
+}
+
 module.exports = {
   listar,
   resumo,
@@ -203,4 +220,5 @@ module.exports = {
   sair,
   historico,
   excluirDaSolicitacao,
+  encerrarDaSolicitacao,
 };

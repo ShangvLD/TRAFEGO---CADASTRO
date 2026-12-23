@@ -311,6 +311,35 @@ const varios = v.validarCadastro(
 conferir('vários erros são reportados juntos', Object.keys(varios.erros).length >= 3, JSON.stringify(varios.erros));
 
 // --------------------------------------------------------------------------
+console.log('\n=== RENAVAM, chassi e RNTRC (campos que o Datapar exige) ===');
+// RENAVAM válido gerado na hora: nenhum número de veículo real entra em teste.
+const renavamDe = (dez) => {
+  const pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let soma = 0;
+  for (let i = 0; i < 10; i += 1) soma += Number(dez[i]) * pesos[i];
+  const r = (soma * 10) % 11;
+  return dez + String(r === 10 || r === 11 ? 0 : r);
+};
+const renavamBom = renavamDe('1234567890');
+conferir('RENAVAM válido passa', v.validarRenavam(renavamBom).ok);
+conferir('RENAVAM com dígito errado é recusado', !v.validarRenavam('12345678901').ok);
+conferir('RENAVAM de 9 dígitos é completado com zeros', v.validarRenavam(renavamBom.slice(2)).ok === v.renavamValido(renavamBom.slice(2)));
+conferir('RENAVAM todo igual é recusado', !v.validarRenavam('11111111111').ok);
+conferir('RENAVAM vazio e opcional passa como nulo', v.validarRenavam('').ok && v.validarRenavam('').valor === null);
+conferir('RENAVAM vazio e obrigatório é recusado', !v.validarRenavam('', { obrigatorio: true }).ok);
+
+conferir('chassi válido passa', v.validarChassi('9BWZZZ377VT004251').ok);
+conferir('chassi com O é recusado', !v.validarChassi('9BWZZZ377VT00425O').ok);
+conferir('chassi com I é recusado', !v.validarChassi('9BWZZZ377VT00425I').ok);
+conferir('chassi curto é recusado', !v.validarChassi('9BWZZZ377VT0042').ok);
+conferir('chassi é normalizado para maiúsculas', v.validarChassi('9bwzzz377vt004251').valor === '9BWZZZ377VT004251');
+
+conferir('RNTRC de 8 dígitos passa', v.validarAntt('12345678').ok);
+conferir('RNTRC curto é recusado', !v.validarAntt('1234').ok);
+conferir('RNTRC só de zeros é recusado', !v.validarAntt('00000000').ok);
+conferir('RNTRC aceita pontuação e devolve só dígitos', v.validarAntt('123.456-78').valor === '12345678');
+
+// --------------------------------------------------------------------------
 console.log('\n----------------------------------------');
 console.log(`  ✓ passaram: ${passou}`);
 console.log(`  ✗ falharam: ${falhou}`);

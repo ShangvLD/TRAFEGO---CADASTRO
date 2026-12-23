@@ -181,6 +181,12 @@ function criarCamada(tabelaBruta, slugDoModulo, { temRdo = false } = {}) {
       .prepare(`UPDATE ${tabela} SET rdo_em = revisado_em WHERE id = ?`)
       .run(id);
 
+    // Reprovar no RDO encerra o cadastro: nao ha mais o que atender. Fecha os
+    // atendimentos abertos para a linha nao ficar aberta para sempre.
+    if (aprovado === false && slugDoModulo) {
+      await require('./atendimentos').encerrarDaSolicitacao(slugDoModulo, id);
+    }
+
     return { ok: true, solicitacao: await buscarPorId(id) };
   }
 
@@ -254,6 +260,14 @@ function criarCamada(tabelaBruta, slugDoModulo, { temRdo = false } = {}) {
       .run(status, observacao || null, revisadoPor || null, id);
 
     if (info.changes === 0) return null;
+
+    // Desfecho (aprovado/reprovado): encerra os atendimentos abertos. Voltar a
+    // "pendente" NAO reabre atendimento: quem for atender entra de novo, e o
+    // historico guarda as duas passagens.
+    if (slugDoModulo && (status === 'aprovado' || status === 'reprovado')) {
+      await require('./atendimentos').encerrarDaSolicitacao(slugDoModulo, id);
+    }
+
     return buscarPorId(id);
   }
 

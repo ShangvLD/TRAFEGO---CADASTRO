@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
     <!-- Janela de detalhe no desenho do protótipo (peças em public/v2, escopadas em .av). -->
     <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
-    <link rel="stylesheet" href="/v2/detalhe.css?v=20261219d">
+    <link rel="stylesheet" href="/v2/detalhe.css?v=20261222a">
 </head>
 <body class="has-header pele-v2">
 
@@ -135,14 +135,14 @@
     <script src="/js/app.js"></script>
     <script src="/js/lateral.js?v=20261218u"></script>
     <script src="/js/novos.js"></script>
-    <script src="/js/caixa.js?v=20261218t"></script>
+    <script src="/js/caixa.js?v=20261223a"></script>
     <script src="/js/zip.js"></script>
     <script src="/js/exportar.js"></script>
     <script src="/js/atendimento.js"></script>
     <script src="/v2/icones.js?v=20261218g"></script>
     <script src="/v2/base.js?v=20261218g"></script>
     <script src="/v2/fichas.js?v=20261219d"></script>
-    <script src="/v2/janela-solicitacao.js?v=20261218t"></script>
+    <script src="/v2/janela-solicitacao.js?v=20261222b"></script>
     <script>
         /**
          * É o resultado do RDO?
@@ -171,6 +171,7 @@
         let idAtual = null;  // id da solicitação aberta no modal
         let contagemAnexos = {}; // quantos anexos cada solicitação tem
         let atendimentoPorId = {}; // quem está cuidando de cada cadastro
+        const eventosPorId = {};   // caminho do cadastro (P2.B), buscado ao abrir
         let meuId = null;          // para saber se sou eu quem está no atendimento
         let podeVerRdo = false;    // a pesquisa RDO é restrita a admin
         let porPrioridade = false; // botão de ordenação; padrão é ordem de chegada
@@ -397,6 +398,43 @@
         }
 
         /** Título e subtítulo da janela, como no protótipo: "#id · condutor". */
+        /**
+         * Formalização no Datapar (P1.6).
+         *
+         * O cadastro só está CONCLUÍDO quando existe no Datapar, que é a base
+         * mestre. Enquanto não há conector, quem marca é o cadastrador, com o
+         * id que o Datapar devolveu — é a prova, por isso é obrigatório.
+         * Reprovada não aparece com campo: não tem segmento de cadastro.
+         */
+        function blocoDatapar(s) {
+            const tit = J.secao('fact_check', 'Formalização no Datapar');
+
+            if (s.status === 'reprovado') {
+                return tit + `<p class="mudo">${ic('block')} Cadastro reprovado: não vai para o Datapar.</p>`;
+            }
+
+            if (s.datapar_situacao === 'no_datapar') {
+                const quando = s.formalizado_em ? formatarData(s.formalizado_em) : '';
+                const porLote = s.datapar_origem === 'lote-WR';
+                return tit + `<div class="alerta alerta--ok">${ic('check_circle')}<span>
+                        <strong>Formalizada no Datapar</strong>
+                        ${[s.datapar_id ? 'ID ' + esc(s.datapar_id) : '', quando ? esc(quando) : ''].filter(Boolean).join(' · ')}
+                        ${porLote ? '<br><small>Marcada em lote pelo casamento com a base WR (sem ID do Datapar). Confirme o ID quando abrir o cadastro.</small>' : ''}
+                    </span></div>
+                    <div class="rdo-v2__acoes">
+                        <button type="button" class="btn btn--pequeno datapar-desfazer">${ic('undo')}Desfazer marcação</button>
+                    </div>`;
+            }
+
+            return tit + `<div class="rdo-v2__form dp-form">
+                    <label>ID do cadastro no Datapar
+                        <input type="text" id="datapar-id" maxlength="60" autocomplete="off"
+                               placeholder="o código que o Datapar devolveu"></label>
+                    <div><button type="button" class="btn btn--ok" id="datapar-salvar">${ic('check')}Marcar como formalizada</button></div>
+                    <p class="rdo-v2__msg mudo">${ic('info')} Só marque depois de o cadastro existir no Datapar. Sem o ID não dá para conferir depois.</p>
+                </div>`;
+        }
+
         function cabecalhoJanela(s) {
             document.getElementById('modal-titulo').textContent =
                 '#' + s.id + ' · ' + (s.condutor || s.solicitante_nome || 'Cadastro');
@@ -422,6 +460,7 @@
                 J.cadastro({ detalhes: s.detalhes, docsPortal: doPortal, anexosForms: s.anexos }),
                 blocoRdo(s),
                 J.secao('verified_user', 'Decisão por cliente') + decisaoPorCliente(s),
+                blocoDatapar(s),
                 J.tempo({
                     paraAssumirMin: t.paraAssumirMin,
                     esperandoMin: !s.assumido_em && !fim ? t.decorridoMin : null,
@@ -431,6 +470,7 @@
                     finalizado: fim,
                 }),
                 J.documentos({ docsPortal: doPortal, anexosForms: s.anexos }),
+                J.cicloDeVida(eventosPorId[s.id]),
             ].join('');
         }
 
@@ -464,6 +504,24 @@
             }
 
             carregarDocumentos(s);
+            carregarEventos(s);
+        }
+
+        /**
+         * Caminho do cadastro (P2.B). Vem junto do resumo de atendimento, numa
+         * requisição só. Lista vazia é o normal em cadastro antigo: ele é
+         * anterior ao histórico existir, e não há o que mostrar.
+         */
+        async function carregarEventos(s) {
+            if (eventosPorId[s.id]) return;
+            try {
+                const r = await fetch('/api/modulos/terceiro/solicitacoes/' + s.id + '/atendimento');
+                const j = await r.json();
+                eventosPorId[s.id] = (j && j.eventos) || [];
+            } catch (e) {
+                eventosPorId[s.id] = [];
+            }
+            if (idAtual === s.id && eventosPorId[s.id].length) redesenharDetalhe(s);
         }
 
         /**
@@ -820,6 +878,49 @@
         // Botões de decisão POR CLIENTE e da pesquisa RDO.
         modalBody.addEventListener('click', async (e) => {
             if (idAtual == null) return;
+
+            // ---- Formalização no Datapar: marcar ----
+            const btnDp = e.target.closest('#datapar-salvar');
+            if (btnDp) {
+                const campo = document.getElementById('datapar-id');
+                const valor = (campo && campo.value || '').trim();
+                if (!valor) { alert('Informe o ID do cadastro no Datapar.'); if (campo) campo.focus(); return; }
+                btnDp.disabled = true;
+                try {
+                    const r = await fetch('/api/solicitacoes/' + idAtual + '/datapar', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ datapar_id: valor }),
+                    });
+                    const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida do servidor.' }));
+                    if (!j.ok) throw new Error(j.erro || 'Não foi possível marcar.');
+                    delete eventosPorId[idAtual];
+                    await carregar();
+                    return reabrir(idAtual);
+                } catch (err) {
+                    alert(err.message);
+                    btnDp.disabled = false;
+                }
+                return;
+            }
+
+            // ---- Formalização no Datapar: desfazer ----
+            const btnDpUndo = e.target.closest('.datapar-desfazer');
+            if (btnDpUndo) {
+                if (!confirm('Desfazer a marcação de formalizada no Datapar?')) return;
+                btnDpUndo.disabled = true;
+                try {
+                    const r = await fetch('/api/solicitacoes/' + idAtual + '/datapar', { method: 'DELETE' });
+                    const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida do servidor.' }));
+                    if (!j.ok) throw new Error(j.erro || 'Não foi possível desfazer.');
+                    await carregar();
+                    return reabrir(idAtual);
+                } catch (err) {
+                    alert(err.message);
+                    btnDpUndo.disabled = false;
+                }
+                return;
+            }
 
             // ---- Tirar o arquivo escolhido ----
             if (e.target.closest('#rdo-remover')) {

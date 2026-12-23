@@ -1,0 +1,164 @@
+/* ============================================================================
+   P5 — Memória de cadastro: sugestões, tarjas e aviso de duplicidade
+
+   Tudo com prefixo `mem-` e preso ao campo a que se refere. Nenhuma regra
+   aqui alcança elemento que já existia: o formulário sem este arquivo
+   continua exatamente igual.
+
+   As cores saem das variáveis do portal quando existem, com um valor de
+   reserva ao lado — esta folha é carregada em telas que nem sempre têm a
+   pele v2 completa.
+   ========================================================================== */
+
+.mem-frescor {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: var(--c-texto-fraco, #6b7280);
+}
+
+/* --- tarja abaixo de um campo ------------------------------------------- */
+.mem-tarja {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.mem-tarja--ok {
+  color: #14532d;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.mem-tarja--aviso {
+  color: #713f12;
+  background: #fefce8;
+  border-color: #fde68a;
+}
+
+.mem-tarja--alerta {
+  color: #7f1d1d;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.mem-ponto {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+.mem-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: 4px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- lista de sugestões -------------------------------------------------- */
+.campo {
+  position: relative; /* âncora da lista; o campo já é bloco no formulário */
+}
+
+.mem-sugestoes {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--c-fundo, #fff);
+  border: 1px solid var(--c-borda, #d1d5db);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+}
+
+.mem-sugestoes li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mem-sugestoes li:hover,
+.mem-sugestoes li:focus {
+  background: var(--c-realce, #f3f4f6);
+  outline: none;
+}
+
+.mem-sugestoes li:focus-visible {
+  outline: 2px solid var(--c-foco, #2563eb);
+  outline-offset: -2px;
+}
+
+.mem-sugestoes strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mem-sugestoes span {
+  font-size: 11px;
+  color: var(--c-texto-fraco, #6b7280);
+}
+
+/* --- aviso de duplicidade ------------------------------------------------ */
+.mem-dup {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  font-size: 12px;
+  color: #713f12;
+}
+
+.mem-dup__titulo {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.mem-dup ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+.mem-dup a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.mem-dup__pesquisa {
+  margin: 6px 0;
+}
+
+.mem-dup__confirma {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mem-sugestoes {
+    box-shadow: none;
+  }
+}

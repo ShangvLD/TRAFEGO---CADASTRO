@@ -35,11 +35,13 @@ const { menuPara, menuDaConta } = require('./src/menu');
 const campos = require('./src/campos');
 const documentos = require('./src/documentos');
 const atendimentos = require('./src/atendimentos');
+const estados = require('./src/estados');
 const limiteLogin = require('./src/limite-login');
 const fluxo = require('./src/fluxo');
 const testePratico = require('./src/teste-pratico');
 const blacklist = require('./src/blacklist');
 const { criarRotas: rotasPesquisaBrk } = require('./src/rotas-pesquisa-brk');
+const { criarRotas: rotasMemoria } = require('./src/rotas-memoria');
 const {
   exigirLogin,
   exigirAdmin,
@@ -513,6 +515,17 @@ app.post(
 // de acesso (quem analisa cadastro) está em src/rotas-pesquisa-brk.js.
 // --------------------------------------------------------------------------
 app.use('/api/pesquisa-brk', exigirLogin, rotasPesquisaBrk());
+
+// --------------------------------------------------------------------------
+// MEMÓRIA DE CADASTRO (P5)
+//
+// Sugestão vinda dos espelhos do WR/Datapar, aviso de duplicidade e histórico.
+// O portal só LÊ dessas tabelas, que são escritas pelos robôs da VM e podem
+// não existir: sem elas as rotas respondem "fonte indisponível" e o formulário
+// segue em digitação livre. Nenhuma regra de permissão nova — ver
+// src/rotas-memoria.js.
+// --------------------------------------------------------------------------
+app.use('/api/memoria', exigirLogin, rotasMemoria());
 
 // A tela: "Pesquisa motorista" (desenho do protótipo, pg-pesquisa-motorista.js).
 // Mesma regra de acesso da rota de dados acima: admin, ou quem acompanha algum
@@ -1249,6 +1262,9 @@ for (const m of MODULOS) {
         // O front usa para decidir se mostra o modal ou abre direto.
         minhaParticipacao: (await atendimentos.minhaParticipacao(m.slug, id, u.id)) || null,
         historico: await atendimentos.historico(m.slug, id),
+        // Histórico do CICLO DE VIDA (quem moveu o cadastro, quando e por quê).
+        // Lista vazia enquanto a proposta 011 não estiver aplicada.
+        eventos: m.slug === 'terceiro' ? await estados.historico(m.slug, id) : [],
       });
     })
   );
@@ -1271,6 +1287,11 @@ for (const m of MODULOS) {
         // precisa pedir de propósito — não acontece por clique distraído.
         forcar: papeis.ehAdmin(u.papel) && (req.body || {}).forcar === true,
       });
+      // Assumir é o que move "enviada" para "em análise". O estado é registro,
+      // não fluxo: se falhar, o atendimento continua valendo.
+      if (r.ok && m.slug === 'terceiro') {
+        await solicitacoes.porEmDia(id, { quem: u.nome, motivo: 'atendimento assumido' });
+      }
       res.status(r.ok ? 200 : 409).json(r);
     })
   );
@@ -1351,6 +1372,9 @@ for (const m of MODULOS) {
         contentType,
         tamanho,
         dono,
+        // Quem pediu a URL fica na intenção de upload: se o envio não fechar,
+        // a conciliação sabe de quem era o anexo sem ter de adivinhar.
+        criadoPor: (req.session && req.session.usuario && req.session.usuario.id) || null,
       });
       if (!r.ok) return res.status(400).json({ ok: false, erro: r.erro });
 
@@ -2273,6 +2297,44 @@ app.post(
   })
 );
 
+// ---- Formalização no Datapar (P1.6) ----
+// "Concluída" = formalizada no Datapar. Hoje quem marca é o cadastrador, com o
+// id que o Datapar devolveu; quando o conector existir, ele chama o mesmo
+// caminho. Exige painel de terceiro: é ato de cadastrador, não do solicitante.
+app.post(
+  '/api/solicitacoes/:id/datapar',
+  exigirLogin,
+  exigirPainel('terceiro'),
+  wrap(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ ok: false, erro: 'Id inválido.' });
+
+    const r = await solicitacoes.registrarFormalizacao(id, {
+      dataparId: (req.body || {}).datapar_id,
+      por: req.session.usuario.nome,
+    });
+    if (!r) return res.status(404).json({ ok: false, erro: 'Solicitação não encontrada.' });
+    if (r.erro) return res.status(409).json({ ok: false, erro: r.erro });
+    res.json({ ok: true, solicitacao: r });
+  })
+);
+
+// Desfaz a marcação (id digitado errado).
+app.delete(
+  '/api/solicitacoes/:id/datapar',
+  exigirLogin,
+  exigirPainel('terceiro'),
+  wrap(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ ok: false, erro: 'Id inválido.' });
+
+    const r = await solicitacoes.desfazerFormalizacao(id, { por: req.session.usuario.nome });
+    if (!r) return res.status(404).json({ ok: false, erro: 'Solicitação não encontrada.' });
+    if (r.erro) return res.status(409).json({ ok: false, erro: r.erro });
+    res.json({ ok: true, solicitacao: r });
+  })
+);
+
 // Aplica a mesma decisão a TODOS os clientes (Aprovar todos / Reprovar todos).
 app.post(
   '/api/solicitacoes/:id/decisao-todos',
@@ -2437,11 +2499,12 @@ app.post(
       // Forms carrega dado de pessoa (nome, CPF, link de anexo), e devolvê-lo
       // ao chamador o entrega a quem disparou a requisição. No log ele fica
       // onde já se olha quando o fluxo do Power Automate quebra.
+      // NÃO logar o corpo cru: ele carrega dado pessoal (nome, CPF, link de
+      // anexo). Só metadados sem conteúdo bastam para diagnosticar o fluxo.
       console.warn('[webhook] campos obrigatórios ausentes:', {
         tipo_corpo: typeof req.body,
         chaves_recebidas: b && typeof b === 'object' ? Object.keys(b) : null,
         raw_tamanho: req.rawBody ? req.rawBody.length : 0,
-        raw_amostra: (req.rawBody || '').slice(0, 400),
         content_type: req.get('content-type') || null,
       });
 

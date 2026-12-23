@@ -1,0 +1,28 @@
+{
+  "_leia": [
+    "Mapa da OpenTech / SIL Clipas Net. Fonte: IT-013 e IT-015 (Shopee).",
+    "DESLIGADO por decisão do Victor (22/12): a OpenTech fica de lado por enquanto.",
+    "Este arquivo existe só para o contrato de conector nascer com mais de um",
+    "destino e não endurecer no formato do Datapar. NENHUM código o executa:",
+    "config/destinos.json marca o destino como 'desligado'."
+  ],
+  "destino": "opentech",
+  "versao": "0",
+  "cadastros": {
+    "motorista": [
+      { "campo": "CPF",   "origem": "condutor.cpf",  "exige": true },
+      { "campo": "Nome",  "origem": "condutor.nome", "exige": true },
+      { "campo": "Foto segurando a CNH", "origem": "", "falta": true,
+        "de_onde": "anexo da solicitação — IT-015 exige, o portal já coleta como documento" },
+      { "campo": "Operação", "valor": "LINE HAUL", "a_confirmar": true },
+      { "campo": "Unidade",  "valor": "SOC_SP_GUARULHOS", "a_confirmar": true }
+    ],
+    "veiculo": [
+      { "campo": "Placa", "origem": "veiculo.placa", "exige": true }
+    ]
+  },
+  "_a_confirmar_com_o_trafego": [
+    "Campos obrigatórios da tela da OpenTech e da Opentech Azul.",
+    "IT-015 liga a Shopee à pesquisa OpenTech: confirmar se é sempre."
+  ]
+}

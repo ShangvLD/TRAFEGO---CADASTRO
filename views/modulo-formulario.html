@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/css/cadastro.css">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
+    <link rel="stylesheet" href="/v2/memoria-cadastro.css?v=20261222a">
 </head>
 <body class="has-header pele-v2">
 
@@ -116,6 +117,9 @@
     <script src="/js/validacao.js"></script>
     <script src="/js/upload.js?v=20261219d"></script>
     <script src="/v2/progresso-form.js?v=20261218h" defer></script>
+    <!-- P5 — mesma memoria do formulario de terceiro. Ela so se pendura
+         nos campos que o modulo realmente tiver. -->
+    <script src="/v2/memoria-cadastro.js?v=20261222a"></script>
     <script>
         const V = window.Validacao;
         const SLUG = window.location.pathname.split('/').filter(Boolean)[1] || '';
@@ -223,6 +227,11 @@
             elSecoes.innerHTML = partes.join('');
             ligarEventos();
             desenharDocumentos();
+
+            if (window.MemoriaCadastro) {
+                window.MemoriaCadastro.limpar(form);
+                window.MemoriaCadastro.ligar(form);
+            }
         }
 
         /** Documentos aplicáveis: filtra pelas operações marcadas e pela condição. */
@@ -279,6 +288,10 @@
                 }
             }
             d.operacoes = [...form.querySelectorAll('input[name=operacoes]:checked')].map((c) => c.value);
+            if (window.MemoriaCadastro) {
+                const pv = window.MemoriaCadastro.proveniencia();
+                if (pv) d.proveniencia = pv;
+            }
             return d;
         }
 
@@ -467,6 +480,14 @@
         form.addEventListener('submit', async (ev) => {
             ev.preventDefault();
             limparTodosOsErros();
+
+            if (window.MemoriaCadastro && window.MemoriaCadastro.duplicidadePendente(form)) {
+                avisoErrosTxt.textContent = 'Ja existe solicitacao em andamento para este cadastro. Confirme no aviso para seguir.';
+                avisoErros.classList.add('visivel');
+                const dup = form.querySelector('.mem-dup');
+                if (dup) dup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
 
             const erros = validarTudo();
             if (Object.keys(erros).length) {
