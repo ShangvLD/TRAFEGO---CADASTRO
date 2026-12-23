@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
     <!-- Janela de detalhe no desenho do protótipo (peças em public/v2, escopadas em .av). -->
     <link rel="stylesheet" href="/v2/v2.css?v=20261218g">
-    <link rel="stylesheet" href="/v2/detalhe.css?v=20261219d">
+    <link rel="stylesheet" href="/v2/detalhe.css?v=20261223a">
 </head>
 <body class="has-header pele-v2">
 
@@ -143,7 +143,7 @@
     <script src="/v2/icones.js?v=20261218g"></script>
     <script src="/v2/base.js?v=20261218g"></script>
     <script src="/v2/fichas.js?v=20261219d"></script>
-    <script src="/v2/janela-solicitacao.js?v=20261218t"></script>
+    <script src="/v2/janela-solicitacao.js?v=20261223a"></script>
     <script>
         /**
          * É o resultado do RDO?
@@ -172,6 +172,7 @@
         let idAtual = null;  // id da solicitação aberta no modal
         let contagemAnexos = {}; // quantos anexos cada solicitação tem
         let atendimentoPorId = {}; // quem está cuidando de cada cadastro
+        const eventosPorId = {};   // caminho do cadastro (P2.B), buscado ao abrir
         let meuId = null;          // para saber se sou eu quem está no atendimento
         let podeVerRdo = false;    // a pesquisa RDO é restrita a admin
         let porPrioridade = false; // botão de ordenação; padrão é ordem de chegada
@@ -398,9 +399,39 @@
         }
 
         /** Título e subtítulo da janela, como no protótipo: "#id · condutor". */
+        /**
+         * Cadastro no Datapar — casado AUTOMATICAMENTE pelo CPF (P5.9).
+         *
+         * Deixou de ser marcação à mão. O robô de motorista sobe `motoristas_wr`;
+         * se o CPF já está lá, o cadastro foi feito no Rodopar, e o portal mostra
+         * o ID do motorista (a primeira coluna "ID" do grid Datapar = `wr_id`).
+         * Sem casamento, NÃO mostra nada: ausência de prova não é prova de
+         * ausência. Reprovada também não mostra — não tem segmento de cadastro.
+         * O ID vai junto também no título da janela (ver cabecalhoJanela).
+         */
+        function blocoCadastroDatapar(s) {
+            if (s.status === 'reprovado') return '';
+            const c = cadastroDoModal[s.id];
+            // undefined = ainda buscando; false/sem casamento = não mostra nada.
+            if (!c || !c.achado || !c.wrId) return '';
+            const extra = [c.situacao ? esc(c.situacao) : '', c.vistoEm ? 'visto em ' + formatarData(c.vistoEm) : '']
+                .filter(Boolean).join(' · ');
+            return J.secao('fact_check', 'Cadastro no Datapar') +
+                `<div class="alerta alerta--ok">${ic('check_circle')}<span>
+                        <strong>Cadastrado no Datapar</strong> · ID ${esc(c.wrId)}
+                        ${extra ? '<br><small>' + extra + '</small>' : ''}
+                        <br><small>Casado automaticamente pelo CPF na base do WR. O robô atualiza quando o Datapar muda.</small>
+                    </span></div>`;
+        }
+
         function cabecalhoJanela(s) {
+            // O ID do Datapar vai colado ao nome quando o CPF já casou com a base
+            // do WR — é a primeira coisa que o Tráfego quer saber. Sem casamento
+            // (ou ainda buscando), não acrescenta nada.
+            const c = cadastroDoModal[s.id];
+            const idDatapar = c && c.achado && c.wrId ? '  ·  cadastro #' + c.wrId : '';
             document.getElementById('modal-titulo').textContent =
-                '#' + s.id + ' · ' + (s.condutor || s.solicitante_nome || 'Cadastro');
+                '#' + s.id + ' · ' + (s.condutor || s.solicitante_nome || 'Cadastro') + idDatapar;
             document.getElementById('modal-sub').textContent = ['Terceiro', formatarData(s.criado_em),
                 s.solicitante_email ? 'enviada por ' + s.solicitante_email : ''].filter(Boolean).join(' · ');
         }
@@ -423,6 +454,7 @@
                 J.cadastro({ detalhes: s.detalhes, docsPortal: doPortal, anexosForms: s.anexos }),
                 blocoRdo(s),
                 J.secao('verified_user', 'Decisão por cliente') + decisaoPorCliente(s),
+                blocoCadastroDatapar(s),
                 J.tempo({
                     paraAssumirMin: t.paraAssumirMin,
                     esperandoMin: !s.assumido_em && !fim ? t.decorridoMin : null,
@@ -432,6 +464,7 @@
                     finalizado: fim,
                 }),
                 J.documentos({ docsPortal: doPortal, anexosForms: s.anexos }),
+                J.cicloDeVida(eventosPorId[s.id]),
             ].join('');
         }
 
@@ -465,6 +498,52 @@
             }
 
             carregarDocumentos(s);
+            carregarEventos(s);
+            carregarCadastro(s);
+        }
+
+        /**
+         * Caminho do cadastro (P2.B). Vem junto do resumo de atendimento, numa
+         * requisição só. Lista vazia é o normal em cadastro antigo: ele é
+         * anterior ao histórico existir, e não há o que mostrar.
+         */
+        async function carregarEventos(s) {
+            if (eventosPorId[s.id]) return;
+            try {
+                const r = await fetch('/api/modulos/terceiro/solicitacoes/' + s.id + '/atendimento');
+                const j = await r.json();
+                eventosPorId[s.id] = (j && j.eventos) || [];
+            } catch (e) {
+                eventosPorId[s.id] = [];
+            }
+            if (idAtual === s.id && eventosPorId[s.id].length) redesenharDetalhe(s);
+        }
+
+        /**
+         * Casa o CPF deste cadastro com a base do WR (P5.9). Se achou, guarda o
+         * ID e redesenha o cabeçalho e o corpo para o ID aparecer ao lado do
+         * nome. CPF vai no CORPO do POST, nunca na URL. Fonte ausente (banco
+         * local, tabela que o robô ainda não criou) devolve achado=false e a
+         * tela segue sem mostrar nada — exatamente o comportamento desejado.
+         */
+        async function carregarCadastro(s) {
+            if (cadastroDoModal[s.id] !== undefined) return; // já buscado
+            if (!s.cpf) { cadastroDoModal[s.id] = false; return; }
+            try {
+                const r = await fetch('/api/memoria/cadastro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cpf: s.cpf }),
+                });
+                const j = await r.json().catch(() => null);
+                cadastroDoModal[s.id] = j && j.achado ? j : false;
+            } catch (e) {
+                cadastroDoModal[s.id] = false;
+            }
+            if (idAtual === s.id && cadastroDoModal[s.id]) {
+                cabecalhoJanela(s);
+                redesenharDetalhe(s);
+            }
         }
 
         /**
@@ -475,6 +554,10 @@
          * cadastro de cada vez.
          */
         const docsDoModal = {}; // id da solicitação -> array (undefined = carregando)
+
+        // id da solicitação -> { achado, wrId, situacao, vistoEm } ou false (buscou, sem casamento).
+        // undefined = ainda buscando. Casamento do CPF com a base do WR (P5.9).
+        const cadastroDoModal = {};
 
         const buscaEmCurso = {}; // evita duas buscas do mesmo cadastro (prefetch + abertura)
 
@@ -821,6 +904,10 @@
         // Botões de decisão POR CLIENTE e da pesquisa RDO.
         modalBody.addEventListener('click', async (e) => {
             if (idAtual == null) return;
+
+            // A formalização no Datapar não se marca mais à mão: o portal casa
+            // o CPF com a base do WR e mostra o ID sozinho (ver carregarCadastro
+            // e blocoCadastroDatapar). Sem botão aqui, de propósito.
 
             // ---- Tirar o arquivo escolhido ----
             if (e.target.closest('#rdo-remover')) {

@@ -85,6 +85,10 @@
 .av .ac-hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .av .ac-hist li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--c-border); }
 .av .ac-hist li:last-child { border-bottom: 0; }
+/* Anotação (P5): decisão registrada, não mudança de estado. Recuada e sem o
+   peso de uma transição, para a leitura do caminho não confundir as duas. */
+.av .ac-hist__nota { padding-left: 10px; border-left: 2px solid var(--c-border); }
+.av .ac-hist__nota b { font-weight: 500; }
 
 /* ---- Pesquisa RDO (a parte que se responde dentro da janela) ------------- */
 .av .rdo-v2 { flex-direction: column; gap: 8px; }
@@ -155,3 +159,13 @@
 /* Miniatura da foto (formulário nativo): se o link expirar, fica a legenda. */
 .av .foto-cnh.ac-foto { cursor: pointer; }
 .av .foto-cnh--falhou { min-height: 40px; }
+
+/* Formalização no Datapar (P1.6): rótulo em cima, campo ocupando a linha.
+   Sem isto o input fica colado ao rótulo e espremido, diferente do resto
+   dos formulários da janela. */
+.av .dp-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.av .dp-form input[type="text"] {
+  width: 100%; max-width: 320px; padding: 8px 10px; font: inherit; font-weight: 400;
+  border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface); color: var(--c-text);
+}
+.av .dp-form input[type="text"]:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 1px; }

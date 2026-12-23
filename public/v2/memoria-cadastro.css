@@ -1,0 +1,216 @@
+/* ============================================================================
+   P5 — Memória de cadastro: sugestões, tarjas e aviso de duplicidade
+
+   Tudo com prefixo `mem-` e preso ao campo a que se refere. Nenhuma regra
+   aqui alcança elemento que já existia: o formulário sem este arquivo
+   continua exatamente igual.
+
+   As cores saem das variáveis do portal quando existem, com um valor de
+   reserva ao lado — esta folha é carregada em telas que nem sempre têm a
+   pele v2 completa.
+   ========================================================================== */
+
+.mem-frescor {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: var(--c-muted, #586679);
+}
+
+/* --- tarja abaixo de um campo ------------------------------------------- */
+.mem-tarja {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.mem-tarja--ok {
+  color: var(--c-ok-tx, #1e6b44);
+  background: var(--c-ok-bg, #e6f4ec);
+  border-color: var(--c-ok, #2e9b5f);
+}
+
+.mem-tarja--aviso {
+  color: var(--c-warn-tx, #8a5005);
+  background: var(--c-warn-bg, #fdf1de);
+  border-color: var(--c-warn, #d97b1f);
+}
+
+.mem-tarja--alerta {
+  color: var(--c-err-tx, #b42318);
+  background: var(--c-err-bg, #fdecea);
+  border-color: var(--c-err, #c8372d);
+}
+
+.mem-ponto {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+.mem-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: 4px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- lista de sugestões -------------------------------------------------- */
+.campo {
+  position: relative; /* âncora da lista; o campo já é bloco no formulário */
+}
+
+.mem-sugestoes {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border2, #cfd7e2);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+}
+
+.mem-sugestoes li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mem-sugestoes li:hover,
+.mem-sugestoes li:focus {
+  background: var(--c-surface2, #f6f8fb);
+  outline: none;
+}
+
+.mem-sugestoes li:focus-visible {
+  outline: 2px solid var(--c-primary, #005a9e);
+  outline-offset: -2px;
+}
+
+.mem-sugestoes strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mem-sugestoes span {
+  font-size: 11px;
+  color: var(--c-muted, #586679);
+}
+
+/* --- aviso de duplicidade ------------------------------------------------ */
+.mem-dup {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--c-warn-bg, #fdf1de);
+  border: 1px solid var(--c-warn, #d97b1f);
+  font-size: 12px;
+  color: var(--c-warn-tx, #8a5005);
+}
+
+.mem-dup__titulo {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.mem-dup ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+.mem-dup a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.mem-dup__pesquisa {
+  margin: 6px 0;
+}
+
+.mem-dup__confirma {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* --- 4. Oferta de renovacao ---------------------------------------------
+   Convite, nao alarme: borda da cor de acao, nao da cor de aviso. A caixa
+   amarela de duplicidade significa "confira"; esta aqui significa "ha um
+   caminho mais curto". Confundir as duas cansa quem preenche. */
+.mem-renov {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-primary, #005a9e);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: var(--c-primary-soft, #e3eefa);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mem-renov__titulo {
+  margin: 0 0 8px;
+}
+
+/* `.mudo` existe no v2.css, que as telas de formulário não carregam. */
+.mem-renov .mudo {
+  color: var(--c-muted, #586679);
+  white-space: nowrap;
+}
+
+.mem-renov__acoes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mem-renov__motivo {
+  margin-top: 10px;
+}
+
+.mem-renov__motivo label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.mem-renov__motivo textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-border2, #cfd7e2);
+  border-radius: 4px;
+  font: inherit;
+  resize: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mem-sugestoes {
+    box-shadow: none;
+  }
+}

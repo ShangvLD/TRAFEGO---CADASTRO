@@ -310,3 +310,19 @@ body.pele-v2 {
 /* O condutor abre a largura toda, com a foto ao lado — é por onde se começa a ler. */
 .pele-v2 .detalhe-campos .campo-condutor { grid-column: 1 / -1; }
 .pele-v2 .detalhe-grid { gap: 10px 14px; }
+
+/* ---- [5.5] Modal "Conferir e enviar" ------------------------------------ */
+.pele-v2 .modal-header .modal-sub { margin: 4px 0 0; font-size: .88rem; color: var(--text-secondary); }
+.pele-v2 .conf-corpo { max-height: min(62vh, 560px); overflow: auto; }
+.pele-v2 .conf-tit { margin: 14px 0 6px; font-size: .82rem; font-weight: 700; letter-spacing: .02em;
+  text-transform: uppercase; color: var(--text-secondary); }
+.pele-v2 .conf-corpo > .conf-tit:first-child { margin-top: 2px; }
+.pele-v2 dl.conf { display: grid; grid-template-columns: minmax(150px, 40%) 1fr; gap: 4px 14px; margin: 0; }
+.pele-v2 dl.conf dt { color: var(--text-secondary); font-size: .9rem; }
+.pele-v2 dl.conf dd { margin: 0; font-weight: 600; font-size: .92rem; word-break: break-word; }
+.pele-v2 dl.conf dd.mudo { font-weight: 400; color: var(--text-secondary); font-style: italic; }
+
+/* ---- [5.6] Confirmação: próximos passos --------------------------------- */
+.pele-v2 .enviado-passos { text-align: left; max-width: 520px; margin: 16px auto 0; padding-left: 22px;
+  display: flex; flex-direction: column; gap: 6px; color: #3a4a60; font-size: .95rem; }
+.pele-v2 .enviado-passos li { line-height: 1.4; }

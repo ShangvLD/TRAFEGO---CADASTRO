@@ -28,6 +28,39 @@ const {
 } = require('./validacao');
 const pesquisasCfg = require('./pesquisas');
 const blacklist = require('./blacklist');
+const canonico = require('./canonico');
+
+/* ---------------------------------------------------------------------------
+   schema_version (P2.A) — tolerante à proposta 010 não aplicada.
+
+   A coluna `solicitacoes.schema_version` só existe depois da proposta
+   `010_schema_version.sql`, que não está em produção. Enquanto ela não existe,
+   o cadastro grava exatamente como antes; quando existe, a linha nasce
+   carimbada com `canonico.VERSAO` — o número que o `canonico.deLinha` usa para
+   saber, daqui a um ano, em que versão do formulário a resposta foi preenchida.
+   Sem o carimbo explícito, novos cadastros ficariam presos ao DEFAULT do banco,
+   que não acompanha a subida de versão do módulo.
+
+   A checagem roda uma vez e fica em cache: o esquema não muda em tempo de
+   execução, e consultar o information_schema a cada cadastro seria desperdício.
+   --------------------------------------------------------------------------- */
+let _temSchemaVersion;
+async function solicitacoesTemSchemaVersion() {
+  if (_temSchemaVersion === undefined) {
+    try {
+      const r = await db
+        .prepare(
+          "SELECT 1 AS t FROM information_schema.columns " +
+            "WHERE table_name = 'solicitacoes' AND column_name = 'schema_version'"
+        )
+        .get();
+      _temSchemaVersion = !!r;
+    } catch (e) {
+      _temSchemaVersion = false;
+    }
+  }
+  return _temSchemaVersion;
+}
 
 const rotuloPrioridade = (id) => (acharPrioridade(id) || {}).rotulo;
 
@@ -157,7 +190,7 @@ function montarAssuntoLegado(operacoes) {
  *
  * Tudo numa transação: se qualquer passo falhar, nada é gravado.
  */
-async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = null, existente = null } = {}) {
+async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = null, existente = null, proveniencia = null, memoriaDecisoes = null } = {}) {
   const assunto = montarAssuntoLegado(dados.operacoes);
   const detalhes = pesquisa && pesquisa.renovacao
     ? montarDetalhesRenovacao(dados, pesquisa, existente, campos)
@@ -169,7 +202,10 @@ async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = 
   const placaCavalo = (existente && existente.placaCavalo) || dados.placa_cavalo || null;
   const placaCarreta = (existente && existente.placaCarreta) || dados.placa_carreta || null;
 
-  return db.transacao(async (q) => {
+  // Fora da transação: a checagem é leitura de catálogo e fica em cache.
+  const temSchemaVersion = await solicitacoesTemSchemaVersion();
+
+  const criado = await db.transacao(async (q) => {
     // ---- Condutor: upsert por CPF ----------------------------------------
     // O mesmo condutor pode ser cadastrado mais de uma vez (recadastro, troca
     // de operação). Atualizamos os dados dele e reaproveitamos o registro, em
@@ -254,21 +290,28 @@ async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = 
     }
 
     // ---- Solicitação (formato legado, que o painel lê) --------------------
+    // schema_version só entra quando a coluna existe (proposta 010); sem ela, o
+    // INSERT é idêntico ao de antes. Ver solicitacoesTemSchemaVersion.
+    const colSchema = temSchemaVersion ? ', schema_version' : '';
+    const valSchema = temSchemaVersion ? ', ?' : '';
+    const paramsSolic = [
+      solicitante.nome,
+      solicitante.email,
+      assunto,
+      detalhes,
+      dados.prioridade || null,
+      pesquisa ? pesquisa.tipo : null,
+      pesquisa ? pesquisa.alvo || null : null,
+    ];
+    if (temSchemaVersion) paramsSolic.push(canonico.VERSAO);
+
     const s = await q(
       `INSERT INTO solicitacoes
          (solicitante_nome, solicitante_email, assunto, detalhes, origem, prioridade,
-          tipo_pesquisa, alvo_renovacao)
-       VALUES (?, ?, ?, ?, 'portal', ?, ?, ?)
+          tipo_pesquisa, alvo_renovacao${colSchema})
+       VALUES (?, ?, ?, ?, 'portal', ?, ?, ?${valSchema})
        RETURNING id`,
-      [
-        solicitante.nome,
-        solicitante.email,
-        assunto,
-        detalhes,
-        dados.prioridade || null,
-        pesquisa ? pesquisa.tipo : null,
-        pesquisa ? pesquisa.alvo || null : null,
-      ]
+      paramsSolic
     );
     const solicitacaoId = s.rows[0].id;
 
@@ -292,6 +335,36 @@ async function criar(dados, solicitante, { extras = [], campos = [], pesquisa = 
 
     return { id: solicitacaoId, condutor_id: condutorId, proprietario_id: proprietarioId };
   });
+
+  // ---- P5.4/P5.5: o que o usuário decidiu diante dos avisos --------------
+  // Duas linhas no histórico, nada mais. Tolerante à proposta 011 ausente.
+  if (memoriaDecisoes) {
+    await require('./memoria/anotacoes').registrar(
+      {
+        modulo: 'terceiro',
+        solicitacaoId: criado.id,
+        estado: 'enviada',
+        quem: solicitante && solicitante.nome,
+      },
+      memoriaDecisoes
+    );
+  }
+
+  // ---- P5.3: de onde veio cada valor ------------------------------------
+  // Fora da transação e tolerante de propósito: a proposta 040 pode ainda não
+  // ter sido aplicada, e proveniência que falta não pode custar um cadastro.
+  if (proveniencia) {
+    await require('./memoria/proveniencia').marcar(
+      {
+        condutorId: criado.condutor_id,
+        proprietarioId: criado.proprietario_id,
+        placas: { cavalo: placaCavalo, carreta: placaCarreta },
+      },
+      proveniencia
+    );
+  }
+
+  return criado;
 }
 
 /* ---------------------------------------------------------------------------
@@ -341,7 +414,26 @@ function montarDetalhesRenovacao(d, pesquisa, existente, campos = []) {
  * Os documentos ficam presos a uma SOLICITAÇÃO, não ao condutor ou à placa —
  * então o caminho é pelas solicitações anteriores daquele mesmo item.
  */
+/** A fonte do P5, criada sob demanda. Fica numa função para o teste poder
+    injetar outra, e para `src/memoria/fontes.js` (que exige banco) não ser
+    carregado por quem só usa o resto deste módulo. */
+let memoriaPadrao;
+function criarMemoriaPadrao() {
+  if (memoriaPadrao === undefined) {
+    try {
+      memoriaPadrao = require('./memoria/fontes').criar();
+    } catch (err) {
+      memoriaPadrao = null; // sem memória, o comportamento é o de antes
+    }
+  }
+  return memoriaPadrao;
+}
+
 async function anexosJaEnviados(alvo, chave) {
+  // Item que só existe no espelho não tem solicitação anterior no portal e,
+  // portanto, não tem anexo nenhum: todos entram como faltando, que é a
+  // verdade.
+  if (chave === null || chave === undefined) return new Map();
   const onde = {
     motorista: 'sc.condutor_id = ?',
     veiculo: 'sc.placa_cavalo = ?',
@@ -373,39 +465,83 @@ async function anexosJaEnviados(alvo, chave) {
  *   não é prova de que está válido, e a renovação existe justamente para o
  *   cliente reavaliar o que venceu.
  */
-async function acharParaRenovar(alvo, valor, { documentosDoModulo = [], hoje = null } = {}) {
+async function acharParaRenovar(alvo, valor, { documentosDoModulo = [], hoje = null, memoria = null } = {}) {
   const bruto = String(valor || '').trim();
   if (!bruto) return { ok: false, erro: 'Informe o que deseja renovar.' };
 
   let existente = null;
   let resumo = [];
   let chave = null;
+  let origem = 'cadastro';
+
+  /* P5.5 — A SEGUNDA PORTA.
+     As tabelas locais `condutores` e `veiculos` têm 2 e 5 linhas: quase tudo
+     que o Tráfego cadastra passou pelo Forms e nunca virou linha aqui. Era por
+     isso que nenhuma renovação havia sido detectada em 828 solicitações — não
+     por falta de renovação, mas porque a pergunta era feita à tabela errada.
+     Quando o cadastro local não conhece o item, perguntamos ao espelho do
+     Datapar. O item passa a ser renovável sem precisar existir aqui antes. */
+  const espelho = memoria || criarMemoriaPadrao();
 
   if (alvo === 'motorista') {
     const cpf = apenasDigitos(bruto);
     const c = await db
       .prepare('SELECT id, cpf, nome, telefone, cnh_numero, cnh_categoria, cnh_validade FROM condutores WHERE cpf = ?')
       .get(cpf);
-    if (!c) return { ok: false, erro: 'naoAchou' };
 
-    existente = { condutorId: c.id };
-    chave = c.id;
-    resumo = [
-      ['Condutor', c.nome],
-      ['CPF', formatarCpf(c.cpf)],
-      ['Contato MOT', c.telefone ? formatarTelefone(c.telefone) : ''],
-      ['CNH', c.cnh_numero || ''],
-      ['Categoria CNH', c.cnh_categoria || ''],
-      ['Validade CNH', c.cnh_validade ? formatarDataBr(c.cnh_validade) : ''],
-    ].filter(([, v]) => v);
+    if (c) {
+      existente = { condutorId: c.id };
+      chave = c.id;
+      resumo = [
+        ['Condutor', c.nome],
+        ['CPF', formatarCpf(c.cpf)],
+        ['Contato MOT', c.telefone ? formatarTelefone(c.telefone) : ''],
+        ['CNH', c.cnh_numero || ''],
+        ['Categoria CNH', c.cnh_categoria || ''],
+        ['Validade CNH', c.cnh_validade ? formatarDataBr(c.cnh_validade) : ''],
+      ].filter(([, v]) => v);
+    } else {
+      const doEspelho = espelho ? await espelho.buscarMotorista(cpf) : { itens: [] };
+      const achado = (doEspelho.itens || []).find((m) => apenasDigitos(m.cpf) === cpf);
+      if (!achado) return { ok: false, erro: 'naoAchou' };
+
+      // Sem `condutorId`: o condutor ainda não existe no portal e será criado
+      // na gravação, como em qualquer cadastro novo. O que o espelho dá é a
+      // certeza de que a pessoa JÁ é cadastrada no Datapar — que é o que
+      // distingue renovação de cadastro novo.
+      origem = 'espelho';
+      existente = { cpf };
+      chave = null;
+      resumo = [
+        ['Condutor', achado.nome || ''],
+        ['CPF', formatarCpf(cpf)],
+        ['Vínculo', achado.tipo || ''],
+        ['Situação no Datapar', achado.situacao || ''],
+      ].filter(([, v]) => v);
+    }
   } else {
     const placa = normalizarPlaca(bruto);
     const v = await db.prepare('SELECT id, placa, tipo FROM veiculos WHERE placa = ?').get(placa);
-    if (!v) return { ok: false, erro: 'naoAchou' };
 
-    existente = alvo === 'carreta' ? { placaCarreta: v.placa } : { placaCavalo: v.placa };
-    chave = v.placa;
-    resumo = [[alvo === 'carreta' ? 'Placa Carreta' : 'Placa Cavalo', formatarPlaca(v.placa)]];
+    if (v) {
+      existente = alvo === 'carreta' ? { placaCarreta: v.placa } : { placaCavalo: v.placa };
+      chave = v.placa;
+      resumo = [[alvo === 'carreta' ? 'Placa Carreta' : 'Placa Cavalo', formatarPlaca(v.placa)]];
+    } else {
+      const doEspelho = espelho ? await espelho.veiculoPorPlaca(placa) : { achado: false };
+      if (!doEspelho.achado) return { ok: false, erro: 'naoAchou' };
+
+      const ve = doEspelho.veiculo;
+      origem = 'espelho';
+      existente = alvo === 'carreta' ? { placaCarreta: ve.placa } : { placaCavalo: ve.placa };
+      chave = ve.placa;
+      resumo = [
+        [alvo === 'carreta' ? 'Placa Carreta' : 'Placa Cavalo', formatarPlaca(ve.placa)],
+        ['Veículo', ve.marcaModelo || ''],
+        ['Proprietário', (ve.proprietario && ve.proprietario.nome) || ve.proprietarioNome || ''],
+        ['Situação no Datapar', ve.situacao || ''],
+      ].filter(([, val]) => val);
+    }
   }
 
   const jaEnviados = await anexosJaEnviados(alvo, chave);
@@ -430,6 +566,10 @@ async function acharParaRenovar(alvo, valor, { documentosDoModulo = [], hoje = n
 
   return {
     ok: true,
+    // `origem` diz se o item foi reconhecido pelo cadastro do portal ou pelo
+    // espelho do Datapar. A tela usa isso para explicar de onde veio o que ela
+    // está mostrando, em vez de o usuário descobrir sozinho.
+    origem,
     existente: { ...existente, resumo },
     resumo,
     anexos,
@@ -523,6 +663,13 @@ async function validarECriar(entrada, solicitante) {
     campos,
     pesquisa: { tipo: recorte.tipo, alvo: recorte.alvo, renovacao: recorte.renovacao },
     existente,
+    // Vem do formulário, fora da validação dos campos: não é resposta do
+    // usuário, é a marca de como a resposta foi obtida. Se vier ausente ou
+    // adulterada, o pior caso é o cadastro ficar marcado como digitado.
+    proveniencia: entrada && entrada.proveniencia,
+    // Mesma natureza da proveniência: não é resposta a pergunta do
+    // formulário, é o registro de uma decisão tomada diante de um aviso.
+    memoriaDecisoes: entrada && entrada.memoriaDecisoes,
   });
   return { ok: true, ...criado, tipoPesquisa: recorte.tipo, alvo: recorte.alvo };
 }
@@ -588,4 +735,9 @@ module.exports = {
   // expostos para teste
   montarDetalhesLegado,
   montarAssuntoLegado,
+  // Zera o cache da checagem de coluna. Só para teste poder exercitar os dois
+  // caminhos (antes e depois da proposta 010) no mesmo processo.
+  __resetSchemaVersionCache() {
+    _temSchemaVersion = undefined;
+  },
 };

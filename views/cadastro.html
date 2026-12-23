@@ -16,7 +16,8 @@
     <link rel="stylesheet" href="/css/paginas.css">
     <link rel="stylesheet" href="/css/cadastro.css">
     <!-- Visual do protótipo aprovado sobre esta página (só aparência). -->
-    <link rel="stylesheet" href="/v2/pele.css?v=20261218r">
+    <link rel="stylesheet" href="/v2/pele.css?v=20261222c">
+    <link rel="stylesheet" href="/v2/memoria-cadastro.css?v=20261223a">
 </head>
 <body class="has-header pele-v2">
 
@@ -157,6 +158,10 @@
                 <p>A solicitação foi registrada e já está disponível para o time responsável.</p>
                 <p class="protocolo" id="protocolo">#—</p>
 
+                <!-- [5.6] Próximos passos: preenchidos no envio, com os clientes
+                     que foram marcados. -->
+                <ol class="enviado-passos" id="enviado-passos"></ol>
+
                 <!-- Documentos: só depois do envio, porque o arquivo precisa
                      de uma solicitação já criada para se prender a ela. -->
                 <div id="area-upload" class="area-upload" hidden>
@@ -181,6 +186,9 @@
     <script src="/js/validacao.js"></script>
     <script src="/js/upload.js?v=20261219d"></script>
     <script src="/v2/progresso-form.js?v=20261218h" defer></script>
+    <!-- P5 — sugestao do Datapar, placa que puxa o proprietario e aviso de
+         duplicidade. Sem ele o formulario funciona igual ao de antes. -->
+    <script src="/v2/memoria-cadastro.js?v=20261223a"></script>
     <script>
         const V = window.Validacao;
 
@@ -574,6 +582,13 @@
             divOperacoes = document.getElementById('operacoes');
             desenharOperacoes();
             ligarCampos();
+
+            // P5: as sugestoes se penduram nos campos DEPOIS de eles existirem.
+            // A tela nao depende disto: sem o modulo, nada acontece.
+            if (window.MemoriaCadastro) {
+                window.MemoriaCadastro.limpar(form);
+                window.MemoriaCadastro.ligar(form);
+            }
         }
 
         function desenharOperacoes() {
@@ -684,6 +699,19 @@
             // POST direto contornaria o recorte.
             d.tipoPesquisa = TIPO;
             d.alvoRenovacao = ALVO;
+
+            // P5: NAO e resposta do usuario, e a marca de COMO cada valor foi
+            // obtido (escolhido da lista do Datapar ou digitado). O servidor
+            // grava isso a parte e nunca recusa um cadastro por causa disso.
+            if (window.MemoriaCadastro) {
+                const pv = window.MemoriaCadastro.proveniencia();
+                if (pv) d.proveniencia = pv;
+                // E as decisoes tomadas diante do que a memoria mostrou
+                // (duplicidade conferida, renovacao recusada com motivo).
+                // Viram anotacao no historico da solicitacao.
+                const dec = window.MemoriaCadastro.decisoes && window.MemoriaCadastro.decisoes();
+                if (dec) d.memoriaDecisoes = dec;
+            }
 
             const ident = CONFIG.pesquisa && CONFIG.pesquisa.identificacao;
             if (ident) {
@@ -918,6 +946,16 @@
             ev.preventDefault();
             limparTodosOsErros();
 
+            // P5: duplicidade AVISA e pede confirmacao; nao bloqueia sozinha.
+            // Marcada a caixa, o envio segue normalmente.
+            if (window.MemoriaCadastro && window.MemoriaCadastro.duplicidadePendente(form)) {
+                avisoErrosTxt.textContent = 'Ja existe solicitacao em andamento para este cadastro. Confirme no aviso para seguir.';
+                avisoErros.classList.add('visivel');
+                const dup = form.querySelector('.mem-dup');
+                if (dup) dup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+
             // A renovação precisa do cadastro identificado antes de tudo — sem
             // ele não há o que renovar, e o servidor recusaria de qualquer jeito.
             if (ehRenovacao()) {
@@ -954,8 +992,96 @@
                 return;
             }
 
+            // [5.5] Conferir antes de enviar: o resumo do que vai ser mandado,
+            // porque depois do envio mudar um dado exige pedir correção a quem
+            // analisa. O POST só acontece quando a pessoa confirma no modal.
+            abrirConfirmacao(entrada);
+        });
+
+        // ------------------------------------------------------------------
+        // [5.5] Modal "Conferir e enviar"
+        //
+        // Reaproveita as classes de janela do protótipo (.modal-overlay / .modal
+        // / .modal-header|body|footer), já estilizadas em pele.css. O resumo sai
+        // dos MESMOS campos configurados e das operações marcadas — nada escrito
+        // à mão aqui, então uma pergunta nova do admin aparece sozinha.
+        // ------------------------------------------------------------------
+        function fecharConfirmacao() {
+            const ov = document.getElementById('conf-overlay');
+            if (ov) ov.remove();
+            document.removeEventListener('keydown', aoTeclarNaConfirmacao);
+        }
+        function aoTeclarNaConfirmacao(ev) {
+            if (ev.key === 'Escape') fecharConfirmacao();
+        }
+
+        /** O valor como a pessoa o vê na tela (já mascarado), por campo. */
+        function valorExibido(campo) {
+            const el = document.getElementById(campo.id);
+            if (!el) return '';
+            if (campo.id === 'prioridade' || campo.tipo === 'selecao') {
+                const op = el.options && el.options[el.selectedIndex];
+                return el.value ? (op ? op.text : el.value) : '';
+            }
+            return el.value || '';
+        }
+
+        function abrirConfirmacao(entrada) {
+            fecharConfirmacao();
+
+            // Blocos por seção, só com o que tem valor; vazio aparece apagado
+            // (igual ao protótipo), para a conferência mostrar o que ficou de fora.
+            const blocos = CONFIG.secoes.map((s) => {
+                const linhas = (s.campos || [])
+                    .filter((c) => c.tipo !== 'anexo')
+                    .map((c) => {
+                        const v = valorExibido(c);
+                        return '<dt>' + esc(c.rotulo) + '</dt>' +
+                            '<dd class="' + (v ? '' : 'mudo') + '">' + (v ? esc(v) : '— não preenchido') + '</dd>';
+                    }).join('');
+                if (!linhas) return '';
+                return '<h4 class="conf-tit">' + esc(s.secao || '') + '</h4><dl class="conf">' + linhas + '</dl>';
+            }).join('');
+
+            const ops = (entrada.operacoes || []);
+            const blocoOps = '<h4 class="conf-tit">Operações</h4><dl class="conf"><dt>Clientes</dt>' +
+                '<dd class="' + (ops.length ? '' : 'mudo') + '">' + (ops.length ? esc(ops.join(', ')) : '— nenhuma marcada') + '</dd></dl>';
+
+            const overlay = document.createElement('div');
+            overlay.id = 'conf-overlay';
+            overlay.className = 'modal-overlay';
+            overlay.innerHTML =
+                '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="conf-titulo">' +
+                    '<div class="modal-header">' +
+                        '<h3 id="conf-titulo">Confira antes de enviar</h3>' +
+                        '<p class="modal-sub">Depois do envio, mudar um dado exige pedir correção a quem analisa.</p>' +
+                    '</div>' +
+                    '<div class="modal-body conf-corpo">' + blocos + blocoOps + '</div>' +
+                    '<div class="modal-footer">' +
+                        '<button type="button" class="btn btn--secundario" id="conf-voltar">Voltar e corrigir</button>' +
+                        '<button type="button" class="btn btn--primario" id="conf-enviar">' +
+                            '<span class="material-symbols-rounded">send</span> Enviar solicitação</button>' +
+                    '</div>' +
+                '</div>';
+            document.body.appendChild(overlay);
+
+            overlay.addEventListener('click', (ev) => { if (ev.target === overlay) fecharConfirmacao(); });
+            document.getElementById('conf-voltar').addEventListener('click', fecharConfirmacao);
+            document.getElementById('conf-enviar').addEventListener('click', () => enviarCadastro(entrada));
+            document.addEventListener('keydown', aoTeclarNaConfirmacao);
+            document.getElementById('conf-enviar').focus();
+        }
+
+        // ------------------------------------------------------------------
+        // Envio de fato (depois da confirmação)
+        // ------------------------------------------------------------------
+        async function enviarCadastro(entrada) {
+            const btnConf = document.getElementById('conf-enviar');
+            if (btnConf) {
+                btnConf.disabled = true;
+                btnConf.innerHTML = '<span class="material-symbols-rounded">hourglass_top</span> Enviando...';
+            }
             btnEnviar.disabled = true;
-            btnEnviar.innerHTML = '<span class="material-symbols-rounded">hourglass_top</span> Enviando...';
 
             try {
                 const resp = await fetch('/api/cadastros', {
@@ -967,10 +1093,13 @@
 
                 if (!resp.ok || !json.ok) {
                     // O servidor revalida: se ele recusar, mostramos campo a campo.
+                    fecharConfirmacao();
                     if (json.erros) {
                         for (const campo of Object.keys(json.erros)) marcarErro(campo, json.erros[campo]);
                         avisoErrosTxt.textContent = 'O servidor recusou alguns campos.';
                         avisoErros.classList.add('visivel');
+                        const primeiro = form.querySelector('.campo.com-erro');
+                        if (primeiro) primeiro.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     } else {
                         avisoErrosTxt.textContent = json.erro || 'Não foi possível enviar. Tente de novo.';
                         avisoErros.classList.add('visivel');
@@ -978,23 +1107,47 @@
                     return;
                 }
 
-                document.getElementById('protocolo').textContent = '#' + json.id;
-                prepararUpload(json.id, entrada);
-                form.style.display = 'none';
-                painelEnviado.classList.add('visivel');
-                painelEnviado.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                fecharConfirmacao();
+                mostrarConfirmacao(json.id, entrada);
             } catch (e) {
+                fecharConfirmacao();
                 avisoErrosTxt.textContent = 'Falha de conexão. Verifique a internet e tente de novo.';
                 avisoErros.classList.add('visivel');
             } finally {
                 btnEnviar.disabled = false;
                 btnEnviar.innerHTML = '<span class="material-symbols-rounded">send</span> Enviar cadastro';
             }
-        });
+        }
+
+        // ------------------------------------------------------------------
+        // [5.6] Confirmação: número da solicitação + próximos passos
+        // ------------------------------------------------------------------
+        function mostrarConfirmacao(id, entrada) {
+            document.getElementById('protocolo').textContent = '#' + id;
+
+            const clientes = (entrada.operacoes || []);
+            const passos = document.getElementById('enviado-passos');
+            if (passos) {
+                const porCliente = clientes.length
+                    ? 'Cada cliente aprova ou reprova separadamente' +
+                      (clientes.length ? ' — ' + esc(clientes.join(', ')) + '.' : '.')
+                    : 'Cada cliente aprova ou reprova separadamente.';
+                passos.innerHTML =
+                    '<li><b>Agora</b> — alguém da equipe assume o cadastro.</li>' +
+                    '<li><b>Depois</b> — é feita a pesquisa interna (RDO).</li>' +
+                    '<li><b>Por fim</b> — ' + porCliente + '</li>';
+            }
+
+            prepararUpload(id, entrada);
+            form.style.display = 'none';
+            painelEnviado.classList.add('visivel');
+            painelEnviado.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
 
         function limparFormulario() {
             form.reset();
             limparTodosOsErros();
+            if (window.MemoriaCadastro) window.MemoriaCadastro.limpar(form);
             desenharDocumentos();
             atualizarPis(); // o reset devolve o documento vazio: o PIS some junto
         }

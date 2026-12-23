@@ -17,12 +17,61 @@ const armazenamento = require('./storage');
 const tiposDocumento = require('./tipos-documento');
 
 /**
+ * Grava a intenção de upload (tabela upload_pendente, proposta 005).
+ *
+ * NUNCA derruba o envio: a rede de segurança falhar é melhor do que o anexo
+ * não subir. Se a proposta 005 ainda não foi aplicada, a tabela não existe e
+ * a função simplesmente desiste, avisando uma única vez no log.
+ */
+let avisouSemPendente = false;
+async function marcarPendente({ caminho, modulo, solicitacaoId, tipo, contentType, tamanho, provedor, bucket, criadoPor }) {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO upload_pendente
+           (caminho, modulo, solicitacao_id, tipo, content_type, tamanho, provedor, bucket, criado_por)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (caminho) DO UPDATE SET
+           tipo = excluded.tipo, content_type = excluded.content_type,
+           tamanho = excluded.tamanho, criado_em = now()`
+      )
+      .run(
+        caminho,
+        modulo,
+        solicitacaoId == null ? null : Number(solicitacaoId),
+        tipo || null,
+        contentType || null,
+        tamanho || null,
+        provedor || null,
+        bucket || null,
+        criadoPor == null ? null : Number(criadoPor)
+      );
+    return true;
+  } catch (e) {
+    if (!avisouSemPendente) {
+      avisouSemPendente = true;
+      console.warn('[documentos] upload_pendente indisponível (proposta 005 não aplicada?):', e.code || e.message);
+    }
+    return false;
+  }
+}
+
+/** Apaga a intenção: o documento entrou de verdade. Também nunca derruba nada. */
+async function limparPendente(caminho) {
+  try {
+    await db.prepare('DELETE FROM upload_pendente WHERE caminho = ?').run(caminho);
+  } catch (e) {
+    /* mesma razão de marcarPendente: a rede de segurança não pode quebrar o fluxo */
+  }
+}
+
+/**
  * Prepara o envio de um arquivo: decide o caminho e devolve a URL assinada
  * para o navegador enviar DIRETO ao storage, sem passar pelo servidor.
  *
  * @param dono { nome, cpf }  usados na pasta: JOAO_DA_SILVA_12345678900
  */
-async function prepararEnvio({ modulo, solicitacaoId, tipo, nomeArquivo, contentType, tamanho, dono }) {
+async function prepararEnvio({ modulo, solicitacaoId, tipo, nomeArquivo, contentType, tamanho, dono, criadoPor }) {
   const valido = armazenamento.validarArquivo({ nome: nomeArquivo, contentType, tamanho, tipo });
   if (!valido.ok) return { ok: false, erro: valido.erro };
 
@@ -62,6 +111,22 @@ async function prepararEnvio({ modulo, solicitacaoId, tipo, nomeArquivo, content
 
   const caminho = armazenamento.caminhoDoArquivo(pasta, codigo, nomeArquivo, jaTem);
   const { url, metodo, cabecalhos } = await prov.urlDeUpload(caminho, contentType);
+
+  // Intenção registrada ANTES de o navegador enviar o arquivo. É o que
+  // transforma um órfão mudo ("tem objeto no bucket, de onde veio?") em um
+  // upload que não fechou, com metadados suficientes para a conciliação
+  // adotá-lo. A linha é apagada por registrar() quando o documento entra.
+  await marcarPendente({
+    caminho,
+    modulo,
+    solicitacaoId,
+    tipo: codigo,
+    contentType,
+    tamanho,
+    provedor: prov.nome,
+    bucket: prov.bucket || null,
+    criadoPor: criadoPor,
+  });
 
   return {
     ok: true,
@@ -182,6 +247,9 @@ async function registrar({
       veiculoId == null ? null : Number(veiculoId)
     );
 
+  // O documento existe: a intenção cumpriu o papel e sai da fila de pendentes.
+  await limparPendente(caminho);
+
   return { ok: true, id: r.lastInsertRowid };
 }
 
@@ -255,7 +323,7 @@ function motivoIndisponivel(d) {
  * @param rotaDeDownload  (doc) => caminho da rota do servidor, usada quando o
  *                        provedor não tem URL pública (pasta em disco)
  */
-async function comUrls(lista, { segundos = 1800, rotaDeDownload } = {}) {
+async function comUrls(lista, { segundos = 600, rotaDeDownload } = {}) {
   const docs = lista || [];
   if (!docs.length) return [];
 
@@ -412,6 +480,8 @@ async function idsComTipo(modulo, tipo) {
 
 module.exports = {
   prepararEnvio,
+  marcarPendente,
+  limparPendente,
   buscarPorId,
   armazenamentoDe,
   comUrls,

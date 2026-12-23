@@ -1,0 +1,30 @@
+{
+  "_leia": [
+    "Mapa da BRK / BRSYSTEM. Fonte: IT-014 + o que o src/pesquisa-brk.js já usa.",
+    "A IT descreve o CAMINHO, quase nunca a lista de campos: o que está marcado",
+    "'a_confirmar' é leitura minha da tela, não regra escrita. Não invento campo",
+    "obrigatório — campo que não sei se existe fica fora do mapa, não entra como",
+    "palpite."
+  ],
+  "destino": "brk",
+  "versao": "1",
+  "cadastros": {
+    "motorista": [
+      { "campo": "CPF",             "origem": "condutor.cpf",           "exige": true, "nota": "Só dígitos — o SOAP recusa com pontuação." },
+      { "campo": "Nome",            "origem": "condutor.nome",          "exige": true },
+      { "campo": "CNH",             "origem": "condutor.cnh_numero",    "a_confirmar": true },
+      { "campo": "Categoria CNH",   "origem": "condutor.cnh_categoria", "a_confirmar": true },
+      { "campo": "Embarcador",      "valor": "AMAZON" },
+      { "campo": "Validade da pesquisa", "valor": "por_vinculo", "tabela": { "frota": "12 meses", "agregado": "6 meses" },
+        "nota": "IT-014. Terceiro/autônomo NUNCA entra na BRK." }
+    ],
+    "veiculo": [
+      { "campo": "Placa",   "origem": "veiculo.placa", "exige": true },
+      { "campo": "Tipo",    "origem": "veiculo.papel", "a_confirmar": true }
+    ]
+  },
+  "_a_confirmar_com_o_trafego": [
+    "Lista de campos com asterisco da tela da BRK.",
+    "Se a BRK responde motorista e veículo separados, e com quais estados além de aprovado/reprovado/em análise."
+  ]
+}

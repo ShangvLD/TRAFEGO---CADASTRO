@@ -142,6 +142,50 @@
         <span class="mudo">${h.papel === 'responsavel' ? 'Responsável' : 'Colaborador'}${h.entrou_em ? ' · entrou ' + esc(quando(h.entrou_em)) : ''}${h.saiu_em ? ' · saiu ' + esc(quando(h.saiu_em)) : ''}</span></li>`).join('')}</ul>`;
   }
 
+  /**
+   * Ciclo de vida: o caminho que o cadastro percorreu (P2.B).
+   *
+   * Mostra do mais novo para o mais antigo, dizendo quem moveu e por quê.
+   * "sistema" é quando o próprio dado moveu (uma decisão, o RDO, a
+   * formalização); "humano" é quando alguém mandou. Sem eventos, não desenha
+   * nada — cadastro antigo não tem histórico, e inventar linha seria mentira.
+   */
+  const ESTADO_ROTULO = {
+    enviada: 'Enviada',
+    em_analise: 'Em análise',
+    pendencia_documento: 'Pendência de documento',
+    aprovada_para_cadastro: 'Aprovada para cadastro',
+    em_cadastro: 'Em cadastro',
+    formalizada_no_datapar: 'Formalizada no Datapar',
+    rejeitada: 'Rejeitada',
+    cancelada: 'Cancelada',
+  };
+  const rotuloEstado = (id) => ESTADO_ROTULO[id] || String(id || '');
+
+  function cicloDeVida(eventos) {
+    if (!eventos || !eventos.length) return '';
+    const linhas = eventos.map((ev) => {
+      // Quem aparece sempre que o evento guardou um nome: mesmo quando o
+      // estado foi derivado pelo sistema, a ação que o causou teve autor, e
+      // essa é justamente a pergunta que o histórico existe para responder.
+      const quem = ev.quem ? 'por ' + esc(ev.quem) : 'pelo sistema';
+
+      // ANOTAÇÃO, não transição: `de` igual a `para` é o que o P5 grava quando
+      // o usuário confirma uma duplicidade ou recusa uma renovação. A
+      // solicitação não mudou de estado; alguém registrou uma decisão. Desenhar
+      // "Enviada → Enviada" seria mentir sobre o que aconteceu.
+      if (ev.de && ev.de === ev.para) {
+        return `<li class="ac-hist__nota"><b>${esc(ev.motivo || 'Anotação')}</b>
+          <span class="mudo">${esc(quando(ev.em))} · ${quem}</span></li>`;
+      }
+
+      const de = ev.de ? `${esc(rotuloEstado(ev.de))} → ` : '';
+      return `<li><b>${de}${esc(rotuloEstado(ev.para))}</b>
+        <span class="mudo">${esc(quando(ev.em))} · ${quem}${ev.motivo ? ' · ' + esc(ev.motivo) : ''}</span></li>`;
+    });
+    return secao('sync', 'Caminho deste cadastro') + `<ul class="ac-hist">${linhas.join('')}</ul>`;
+  }
+
   /** Minutos entre um carimbo do banco e agora (ou outro carimbo). null se faltar. */
   function minutosDesde(de, ate) {
     const conv = (v) => (v ? (window.comoData ? window.comoData(v) : new Date(v)) : null);
@@ -151,5 +195,5 @@
     return Math.max(0, Math.round((b - a) / 60000));
   }
 
-  window.JanelaSolicitacao = { secao, topo, atendimento, preAnalise, cadastro, documentos, tempo, historico, minutosDesde, chipsClientes };
+  window.JanelaSolicitacao = { secao, topo, atendimento, preAnalise, cadastro, documentos, tempo, historico, cicloDeVida, rotuloEstado, minutosDesde, chipsClientes };
 })();

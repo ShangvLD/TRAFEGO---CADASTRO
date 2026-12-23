@@ -216,6 +216,77 @@ function formatarPlaca(placa) {
 }
 
 // --------------------------------------------------------------------------
+// RENAVAM, chassi e ANTT/RNTRC — exigidos pelo Datapar e pelas gerenciadoras
+//
+// Nenhum dos três é coletado hoje (ver AUDITORIA-FORMULARIO-NATIVO, 2.4); eles
+// virão do CRLV e do documento da ANTT. A validação entra antes do campo para
+// que, quando o campo existir, o portal já recuse erro de digitação — que aqui
+// custa caro: RENAVAM errado trava o cadastro la na frente, e chassi errado
+// identifica OUTRO veículo.
+// --------------------------------------------------------------------------
+
+/**
+  * RENAVAM: 11 dígitos, o último é verificador (módulo 11, pesos 3,2,9,8,…,2).
+ * Documento antigo tem 9 dígitos; completa-se com zeros à esquerda, como o
+ * próprio Detran faz.
+ */
+function renavamValido(valor) {
+  const d = apenasDigitos(valor).padStart(11, '0');
+  if (d.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(d)) return false; // 00000000000, 11111111111...
+
+  const pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let soma = 0;
+  for (let i = 0; i < 10; i += 1) soma += Number(d[i]) * pesos[i];
+  const resto = (soma * 10) % 11;
+  const dv = resto === 10 || resto === 11 ? 0 : resto;
+  return dv === Number(d[10]);
+}
+
+function validarRenavam(valor, { obrigatorio = false } = {}) {
+  if (vazio(valor)) return obrigatorio ? erro('Informe o RENAVAM.') : ok(null);
+  const d = apenasDigitos(valor);
+  if (d.length < 9 || d.length > 11) return erro('O RENAVAM deve ter 9 a 11 dígitos.');
+  if (!renavamValido(d)) return erro('RENAVAM inválido (o dígito verificador não confere).');
+  return ok(d.padStart(11, '0'));
+}
+
+/**
+ * Chassi (VIN): 17 caracteres, sem as letras I, O e Q — que existem justamente
+ * para não se confundirem com 1 e 0. Não exige dígito verificador: no Brasil o
+ * 9º caractere do VIN só é verificador em veículo de fabricação americana, e
+ * recusar os demais barraria cadastro legítimo.
+ */
+const CHASSI = /^[A-HJ-NPR-Z0-9]{17}$/;
+
+function normalizarChassi(valor) {
+  return String(valor == null ? '' : valor).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function validarChassi(valor, { obrigatorio = false } = {}) {
+  if (vazio(valor)) return obrigatorio ? erro('Informe o chassi.') : ok(null);
+  const c = normalizarChassi(valor);
+  if (c.length !== 17) return erro('O chassi deve ter 17 caracteres.');
+  if (/[IOQ]/.test(c)) return erro('Chassi inválido: ele não usa as letras I, O nem Q (confira se não são 1 ou 0).');
+  if (!CHASSI.test(c)) return erro('Chassi inválido: use só letras e números.');
+  if (/^(.)\1{16}$/.test(c)) return erro('Chassi inválido.');
+  return ok(c);
+}
+
+/**
+ * RNTRC (registro na ANTT): 8 dígitos, sem dígito verificador publicado. Só
+ * formato e tamanho — fingir uma conta que a ANTT não divulga recusaria
+ * registro válido.
+ */
+function validarAntt(valor, { obrigatorio = false, rotulo = 'O RNTRC' } = {}) {
+  if (vazio(valor)) return obrigatorio ? erro(`${rotulo} é obrigatório.`) : ok(null);
+  const d = apenasDigitos(valor);
+  if (d.length !== 8) return erro(`${rotulo} deve ter 8 dígitos.`);
+  if (/^0+$/.test(d)) return erro(`${rotulo} é inválido.`);
+  return ok(d);
+}
+
+// --------------------------------------------------------------------------
 // E-mail
 // --------------------------------------------------------------------------
 
@@ -827,6 +898,11 @@ module.exports = {
   placaValida,
   validarPlaca,
   formatarPlaca,
+  renavamValido,
+  validarRenavam,
+  normalizarChassi,
+  validarChassi,
+  validarAntt,
   // contato
   validarEmail,
   validarTelefone,

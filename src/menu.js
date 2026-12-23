@@ -87,6 +87,10 @@ function menuDaConta(usuario) {
   if (usuario && papeis.ehAdmin(usuario.papel)) {
     itens.push({ href: '/admin/usuarios', rotulo: 'Usuários', icone: 'group' });
     itens.push({ href: '/admin/formulario', rotulo: 'Configurar formulário', icone: 'tune' });
+    // P5.8: as medidas da memória de cadastro. Entra aqui, e não na navegação
+    // principal, pelo mesmo motivo dos Relatórios — é leitura de vez em
+    // quando, não trabalho do dia.
+    itens.push({ href: '/admin/memoria', rotulo: 'Memória de cadastro', icone: 'insights' });
   }
 
   // Relatórios fica no menu da CONTA, e não na navegação principal, porque é

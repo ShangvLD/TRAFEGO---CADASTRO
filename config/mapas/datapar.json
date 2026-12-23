@@ -1,0 +1,78 @@
+{
+  "_leia": [
+    "Mapa declarativo: de onde cada campo da tela do Datapar/Rodopar sai.",
+    "Fonte: IT-TRF-012 (vault) + DIAGNOSTICO.md §3.3.",
+    "",
+    "origem   caminho no modelo canônico (src/canonico.js). Vazio = não vem da origem.",
+    "valor    constante do sistema de destino. Regra do conector, NUNCA pergunta ao usuário.",
+    "exige    true = sem ele o cadastro não pode ser digitado.",
+    "falta    true = o Datapar pede e o portal AINDA NÃO TEM. É aqui que a lacuna",
+    "         aparece na ficha, em vez de o cadastrador descobrir na hora.",
+    "de_onde  onde o dado está hoje, para quem precisar buscar à mão.",
+    "",
+    "A ordem das linhas é a ordem da TELA do destino. Ficha fora de ordem faz a",
+    "pessoa caçar campo, e caçar campo é onde o erro de digitação nasce."
+  ],
+  "destino": "datapar",
+  "versao": "1",
+  "cadastros": {
+    "motorista": [
+      { "campo": "Nome",              "origem": "condutor.nome",          "exige": true },
+      { "campo": "CPF",               "origem": "condutor.cpf",           "exige": true },
+      { "campo": "CNH",               "origem": "condutor.cnh_numero",    "exige": true },
+      { "campo": "Categoria CNH",     "origem": "condutor.cnh_categoria", "exige": true },
+      { "campo": "Validade da CNH",   "origem": "condutor.cnh_validade",  "exige": true },
+      { "campo": "Primeira habilitação", "origem": "",   "falta": true, "de_onde": "CNH anexada — hoje alguém lê e digita" },
+      { "campo": "Emissão da CNH",       "origem": "",   "falta": true, "de_onde": "CNH anexada" },
+      { "campo": "Telefone",          "origem": "condutor.telefone" },
+      { "campo": "PIS",               "origem": "condutor.pis", "nota": "Só quando o motorista é o proprietário. Proibido com CNPJ." },
+      { "campo": "Classificação",     "valor": "por_vinculo", "tabela": { "agregado": "15", "candidato": "12" },
+        "nota": "IT-TRF-012. Terceiro e frota ficam fora desta tabela: a confirmar com o Tráfego." },
+      { "campo": "Centro de gasto",   "valor": "por_vinculo", "tabela": { "frota": "1", "agregado": "2", "terceiro": "2", "candidato": "2" } },
+      { "campo": "Proprietário",      "origem": "proprietario.nome", "nota": "Vem do espelho pela placa (P5). Regra ouvida: com duas ANTT, usar a do cavalo." },
+      { "campo": "Registrado",        "valor": "N" },
+      { "campo": "Admissão",          "origem": "" , "falta": true, "de_onde": "RH — fora do portal" },
+      { "campo": "CAD nº (ID ML)",    "origem": "", "falta": true, "de_onde": "ID da operação Mercado Livre — o portal não pergunta" },
+      { "campo": "Observação (ID Shopee)", "origem": "", "falta": true, "de_onde": "ID da operação Shopee — o portal não pergunta" }
+    ],
+    "veiculo": [
+      { "campo": "Filial",            "valor": "1" },
+      { "campo": "Índice",            "valor": "1" },
+      { "campo": "CC",                "valor": "1" },
+      { "campo": "Placa",             "origem": "veiculo.placa", "exige": true },
+      { "campo": "RENAVAM",           "origem": "veiculo.renavam", "exige": true,
+        "falta_se_vazio": true, "de_onde": "CRLV anexado, ou espelho de veículos (P5)" },
+      { "campo": "Chassi",            "origem": "veiculo.chassi", "de_onde": "CRLV anexado, ou espelho de veículos (P5)" },
+      { "campo": "Classificação",     "origem": "", "falta": true, "de_onde": "CRLV" },
+      { "campo": "Frota",             "origem": "", "falta": true, "de_onde": "CRLV" },
+      { "campo": "Município",         "origem": "", "falta": true, "de_onde": "CRLV, ou espelho de veículos (P5)" },
+      { "campo": "Tipo de carga",     "valor": "Diversos" },
+      { "campo": "Tara",              "origem": "", "falta": true, "de_onde": "CRLV, ou espelho de veículos (P5)" },
+      { "campo": "Lotação",           "origem": "", "falta": true, "de_onde": "CRLV, ou espelho de veículos (P5)" },
+      { "campo": "Tipo por eixos",    "origem": "", "falta": true, "de_onde": "CRLV, ou espelho de veículos (P5)" },
+      { "campo": "Combustível",       "origem": "", "falta": true, "de_onde": "CRLV" },
+      { "campo": "Litros",            "origem": "", "falta": true, "de_onde": "CRLV" },
+      { "campo": "Pneus",             "origem": "", "falta": true, "de_onde": "CRLV" },
+      { "campo": "Categoria pedágio", "valor": "Comercial" },
+      { "campo": "Tipo de rastreador","origem": "veiculo.rastreador" },
+      { "campo": "ID do rastreador 1","origem": "veiculo.rastreador_id" },
+      { "campo": "Rastreador ativo",  "valor": "S" },
+      { "campo": "Registro ANTT",     "origem": "veiculo.antt", "falta_se_vazio": true, "de_onde": "documento da ANTT anexado" },
+      { "campo": "Veículo próprio",   "valor": "por_vinculo", "tabela": { "frota": "S", "agregado": "N", "terceiro": "N", "candidato": "N" } },
+      { "campo": "Proprietário",      "origem": "proprietario.nome", "exige": true, "nota": "Pelo vínculo ANTT." },
+      { "campo": "Vínculo",           "valor": "por_vinculo", "tabela": { "frota": "FROTA", "agregado": "AGREGADO", "terceiro": "TERCEIRO/SPOT", "candidato": "TERCEIRO/SPOT" },
+        "nota": "IT-TRF-012: sem CNPJ JOMED -> TERCEIRO/SPOT." }
+    ],
+    "parceiro": [
+      { "campo": "Nome / razão social", "origem": "proprietario.nome", "exige": true },
+      { "campo": "CPF / CNPJ",          "origem": "proprietario.documento", "exige": true },
+      { "campo": "Situação fiscal",     "valor": "09" },
+      { "campo": "Gerenciadora de risco", "valor": "50653" },
+      { "campo": "Banco",               "valor": "237" }
+    ]
+  },
+  "_fora_do_portal": [
+    "Consulta RNTRC e os relatórios 1457 e 207 (IT-TRF-012) continuam fora do portal.",
+    "A regra ouvida 'proprietário = 93' não foi achada no vault (o vault tem 90, IT-032): não entrou neste mapa."
+  ]
+}

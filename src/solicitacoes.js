@@ -5,6 +5,7 @@
    o Microsoft Forms (Fase 4) não existe, os dados vêm do seed de exemplo.
    ========================================================================== */
 
+const crypto = require('crypto');
 const db = require('./db');
 const fluxo = require('./fluxo');
 const pesquisas = require('./pesquisas');
@@ -347,6 +348,25 @@ async function buscarPorOrigemId(origem_id) {
   return db.prepare('SELECT * FROM solicitacoes WHERE origem_id = ?').get(origem_id);
 }
 
+/** Busca por chave de deduplicação determinística (rede de segurança do webhook). */
+async function buscarPorChaveDedup(chave) {
+  if (!chave) return null;
+  return db.prepare('SELECT * FROM solicitacoes WHERE chave_dedup = ?').get(chave);
+}
+
+/**
+ * Chave idempotente determinística para quando o Power Automate NÃO envia
+ * origem_id (hoje: 100% dos casos). Mesma resposta reenviada no mesmo dia gera a
+ * mesma chave; o índice único parcial (proposta 001) barra a segunda gravação.
+ * Normaliza para tolerar variações triviais de espaçamento e caixa.
+ */
+function chaveDedup({ solicitante_email, assunto, detalhes }) {
+  const norm = (v) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase();
+  const dia = new Date().toISOString().slice(0, 10); // UTC, igual ao DEFAULT do banco
+  const base = [norm(solicitante_email), norm(assunto), norm(detalhes), dia].join('|');
+  return crypto.createHash('sha256').update(base).digest('hex');
+}
+
 /**
  * Registra a decisão do responsável (aprovado/reprovado).
  * Retorna a solicitação atualizada, ou null se o id não existir.
@@ -361,34 +381,166 @@ async function registrarDecisao(id, { status, observacao, revisadoPor }) {
     .run(status, observacao || null, revisadoPor || null, id);
 
   if (info.changes === 0) return null;
+
+  // Desfecho: encerra os atendimentos abertos desta solicitacao. Este e o
+  // caminho antigo (status direto, sem decisao por cliente); o caminho novo
+  // fecha em salvarDecisoes. Voltar a "pendente" nao reabre atendimento.
+  if (status === 'aprovado' || status === 'reprovado') {
+    await require('./atendimentos').encerrarDaSolicitacao('terceiro', id);
+  }
+  await ajustarSituacaoDatapar(id, status);
+  await porEmDia(id, { quem: revisadoPor, motivo: 'decisão registrada' });
+
+  return buscarPorId(id);
+}
+
+/* --------------------------------------------------------------------------
+   Estado do ciclo de vida (P2.B)
+
+   Uma função só, chamada no fim de cada ação que muda alguma coisa. Ela relê o
+   cadastro, pergunta ao src/estados.js qual estado os DADOS dizem, e grava o
+   evento quando mudou. É o único ponto de entrada: assim não nasce um segundo
+   lugar decidindo o estado, que foi o defeito apontado na auditoria.
+   -------------------------------------------------------------------------- */
+async function porEmDia(id, { quem, motivo } = {}) {
+  try {
+    const s = await buscarPorId(id);
+    if (!s) return null;
+    return await require('./estados').sincronizar('terceiro', id, s, {
+      situacao: s.situacao,
+      emAtendimento: !!s.assumido_em,
+      quem,
+      motivo,
+    });
+  } catch (e) {
+    // Estado e histórico são registro, não fluxo: se falharem, o cadastro
+    // continua andando. O erro aparece no log, sem dado pessoal.
+    console.warn('[estados] não foi possível sincronizar a solicitação', id, e.code || e.message);
+    return null;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Formalização no Datapar (P1.6)
+
+   "Concluída" passou a significar "formalizada no Datapar". Enquanto não há
+   conector, quem marca é o cadastrador, com o id que o Datapar devolveu. Três
+   grupos, nunca dois (ver proposta 003):
+     no_datapar     cadastro existe lá
+     nao_no_datapar elegível, ainda não formalizada
+     nao_aplicavel  reprovada — não tem segmento de cadastro, nunca formaliza
+
+   As funções toleram a proposta 003 NÃO estar aplicada: nesse caso a coluna
+   não existe (42703) e devolvem um erro explicando, em vez de derrubar a rota.
+   -------------------------------------------------------------------------- */
+
+/** Erro de coluna ausente = proposta 003 ainda não aplicada neste banco. */
+function semProposta003(e) {
+  return e && (e.code === '42703' || /datapar_situacao|datapar_id/.test(String(e.message || '')));
+}
+const AVISO_003 =
+  'Marcação do Datapar indisponível neste ambiente: a proposta 003 ainda não foi aplicada ao banco.';
+
+/**
+ * Mantém o grupo do Datapar coerente com o status.
+ *
+ * Reprovado não tem segmento de cadastro: vai para 'nao_aplicavel'. Sair do
+ * reprovado devolve para 'nao_no_datapar' — mas NUNCA mexe em quem já está
+ * 'no_datapar', senão desfazer uma reprovação apagaria uma formalização real.
+ */
+async function ajustarSituacaoDatapar(id, status) {
+  try {
+    await db
+      .prepare(
+        `UPDATE solicitacoes
+            SET datapar_situacao = CASE WHEN ? = 'reprovado' THEN 'nao_aplicavel' ELSE 'nao_no_datapar' END
+          WHERE id = ? AND COALESCE(datapar_situacao, '') <> 'no_datapar'`
+      )
+      .run(status, id);
+  } catch (e) {
+    if (!semProposta003(e)) throw e;
+  }
+}
+
+/**
+ * Marca a solicitação como formalizada no Datapar.
+ * @param dataparId  o código que o Datapar devolveu (obrigatório: é a prova).
+ */
+async function registrarFormalizacao(id, { dataparId, por }) {
+  const codigo = String(dataparId == null ? '' : dataparId).trim();
+  if (!codigo) return { erro: 'Informe o ID do cadastro no Datapar.' };
+  if (codigo.length > 60) return { erro: 'ID do Datapar longo demais (máximo 60 caracteres).' };
+
+  const atual = await buscarPorId(id);
+  if (!atual) return null;
+  // Reprovada não formaliza: não existe cadastro a criar no Datapar.
+  if (atual.status === 'reprovado') {
+    return { erro: 'Cadastro reprovado não é formalizado no Datapar.' };
+  }
+
+  try {
+    const info = await db
+      .prepare(
+        `UPDATE solicitacoes
+            SET datapar_id = ?, datapar_situacao = 'no_datapar', datapar_origem = 'manual',
+                formalizado_em = ${db.AGORA_SQL}, revisado_por = COALESCE(?, revisado_por)
+          WHERE id = ?`
+      )
+      .run(codigo, por || null, id);
+    if (info.changes === 0) return null;
+  } catch (e) {
+    if (semProposta003(e)) return { erro: AVISO_003 };
+    throw e;
+  }
+  await porEmDia(id, { quem: por, motivo: 'formalizada no Datapar' });
+  return buscarPorId(id);
+}
+
+/** Desfaz a marcação (id digitado errado acontece). Volta para "ainda não". */
+async function desfazerFormalizacao(id, { por } = {}) {
+  const atual = await buscarPorId(id);
+  if (!atual) return null;
+  try {
+    const info = await db
+      .prepare(
+        `UPDATE solicitacoes
+            SET datapar_id = NULL, formalizado_em = NULL, datapar_origem = NULL,
+                datapar_situacao = CASE WHEN status = 'reprovado' THEN 'nao_aplicavel' ELSE 'nao_no_datapar' END,
+                revisado_por = COALESCE(?, revisado_por)
+          WHERE id = ?`
+      )
+      .run(por || null, id);
+    if (info.changes === 0) return null;
+  } catch (e) {
+    if (semProposta003(e)) return { erro: AVISO_003 };
+    throw e;
+  }
+  await porEmDia(id, { quem: por, motivo: 'marcação do Datapar desfeita' });
   return buscarPorId(id);
 }
 
 /** Cria uma nova solicitação (usado pelo seed, pelo webhook do Forms e por testes). */
-async function criar({ solicitante_nome, solicitante_email, assunto, detalhes, anexo, anexos, origem, origem_id }) {
+async function criar({ solicitante_nome, solicitante_email, assunto, detalhes, anexo, anexos, origem, origem_id, chave_dedup }) {
   // Aceita "anexos" (lista/array) e/ou "anexo" (texto/link/JSON), e normaliza.
   const lista = normalizarAnexos(anexos != null ? anexos : anexo);
   const anexosJson = lista.length ? JSON.stringify(lista) : null;
   // Mantém a coluna antiga "anexo" preenchida com o 1º documento (compat).
   const anexoLegado = lista.length ? lista[0].url || lista[0].nome : anexo || null;
 
+  // A coluna chave_dedup só entra no INSERT quando o chamador a fornece (webhook).
+  // Assim seed/testes seguem funcionando em bancos onde a proposta 001 ainda não
+  // foi aplicada (coluna ausente). Depende de 001 só quando de fato usada.
+  const colunas = ['solicitante_nome', 'solicitante_email', 'assunto', 'detalhes', 'anexo', 'anexos', 'origem', 'origem_id'];
+  const valores = [solicitante_nome, solicitante_email, assunto, detalhes || null, anexoLegado, anexosJson, origem || null, origem_id || null];
+  if (chave_dedup !== undefined) {
+    colunas.push('chave_dedup');
+    valores.push(chave_dedup || null);
+  }
+  const marcadores = colunas.map(() => '?').join(', ');
+
   const info = await db
-    .prepare(
-      `INSERT INTO solicitacoes
-         (solicitante_nome, solicitante_email, assunto, detalhes, anexo, anexos, origem, origem_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       RETURNING id`
-    )
-    .run(
-      solicitante_nome,
-      solicitante_email,
-      assunto,
-      detalhes || null,
-      anexoLegado,
-      anexosJson,
-      origem || null,
-      origem_id || null
-    );
+    .prepare(`INSERT INTO solicitacoes (${colunas.join(', ')}) VALUES (${marcadores}) RETURNING id`)
+    .run(...valores);
   return buscarPorId(info.lastInsertRowid);
 }
 
@@ -402,13 +554,29 @@ async function criar({ solicitante_nome, solicitante_email, assunto, detalhes, a
 async function registrarDoForms(dados) {
   const origem_id = dados.origem_id || null;
 
+  // 1) Preferência: dedup pelo id da resposta do Forms, se o fluxo o enviar.
   if (origem_id) {
     const existente = await buscarPorOrigemId(origem_id);
     if (existente) return { solicitacao: hidratar(existente), duplicada: true };
   }
 
-  const solicitacao = await criar({ ...dados, origem: 'forms', origem_id });
-  return { solicitacao, duplicada: false };
+  // 2) Rede de segurança: sem origem_id, dedup por chave determinística.
+  const chave = chaveDedup(dados);
+  const jaExiste = await buscarPorChaveDedup(chave);
+  if (jaExiste) return { solicitacao: hidratar(jaExiste), duplicada: true };
+
+  try {
+    const solicitacao = await criar({ ...dados, origem: 'forms', origem_id, chave_dedup: chave });
+    return { solicitacao, duplicada: false };
+  } catch (e) {
+    // Corrida: dois reenvios quase simultâneos passam pelo SELECT acima e o
+    // índice único barra o segundo (violação 23505). Trata como duplicada.
+    if (e && e.code === '23505') {
+      const existente = await buscarPorChaveDedup(chave);
+      if (existente) return { solicitacao: hidratar(existente), duplicada: true };
+    }
+    throw e;
+  }
 }
 
 /**
@@ -539,6 +707,12 @@ async function registrarRdo(id, { aprovado, observacao, por, temComprovante }) {
       id
     );
 
+  // RDO reprovado encerra o cadastro: fecha os atendimentos abertos.
+  if (situacao.finalizado) {
+    await require('./atendimentos').encerrarDaSolicitacao('terceiro', id);
+  }
+  await porEmDia(id, { quem: por, motivo: aprovado ? 'RDO aprovado' : 'reprovado no RDO' });
+
   return { ok: true, solicitacao: await buscarPorId(id) };
 }
 
@@ -660,6 +834,14 @@ async function salvarDecisoes(id, clientes, decisoes, revisadoPor, agora) {
         WHERE id = ?`
     )
     .run(JSON.stringify(decisoes), statusLegado, revisadoPor || null, agora, terminou, agora, id);
+
+  // Desfecho: quando o cadastro fecha (todos os clientes decididos), encerra os
+  // atendimentos abertos — senão a linha fica "aberta para sempre". Idempotente.
+  if (terminou) {
+    await require('./atendimentos').encerrarDaSolicitacao('terceiro', id);
+    await ajustarSituacaoDatapar(id, statusLegado);
+  }
+  await porEmDia(id, { quem: revisadoPor, motivo: 'decisão por cliente' });
   return buscarPorId(id);
 }
 
@@ -713,6 +895,9 @@ async function registrarDecisaoTodos(id, { status, observacao, revisadoPor }) {
 }
 
 module.exports = {
+  porEmDia,
+  registrarFormalizacao,
+  desfazerFormalizacao,
   listar,
   registrarRdo,
   desfazerRdo,
