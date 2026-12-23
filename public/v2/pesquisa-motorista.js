@@ -189,11 +189,20 @@
     { id: 'categoria', rotulo: 'Categoria da CNH', ajuda: 'Categoria da habilitação no WR.' },
     { id: 'registrado', rotulo: 'Registrado', ajuda: 'Se o WR marca o motorista como registrado.' },
     { id: 'municipio', rotulo: 'Município', largo: true, ajuda: 'Cidade do endereço do motorista no WR.' },
-    { id: 'classificacao', rotulo: 'Classificação', largo: true, ajuda: 'A classificação crua do WR, com o código.' },
+    { id: 'classificacao', rotulo: 'Classificação', largo: true, multi: true, ajuda: 'A classificação crua do WR, com o código. Marque quantas quiser.' },
   ];
-  const wrF = {};             // { uf: 'SP', ... } — só o que está filtrado
+  // Em quase todo campo só uma opção por vez faz sentido (o motorista só tem
+  // uma UF, uma categoria...). Classificação é a exceção: o time pediu para
+  // comparar grupos ("agregado" + "terceiro" ao mesmo tempo), por isso só ela
+  // guarda uma lista em vez de um valor só.
+  const wrF = {};             // { uf: 'SP', classificacao: ['15 - ...', '13 - ...'], ... } — só o que está filtrado
   const wrDe = (m, c) => (m.datapar && m.datapar[c] ? String(m.datapar[c]).trim() : '');
-  const casaWR = (m) => CAMPOS_WR.every((c) => !wrF[c.id] || wrDe(m, c.id) === wrF[c.id]);
+  const casaWR = (m) => CAMPOS_WR.every((c) => {
+    const f = wrF[c.id];
+    if (!f || (c.multi && !f.length)) return true;
+    const v = wrDe(m, c.id);
+    return c.multi ? f.includes(v) : v === f;
+  });
   /** Os valores que existem hoje num campo do WR, com quantos motoristas em cada. */
   function valoresWR(lista, c) {
     const conta = {};
@@ -402,7 +411,11 @@
     if (gerId !== 'todas') l.push({ k: 'ger', t: 'Gerenciadora: ' + G_POR_ID[gerId].nome });
     if (vinculo !== 'todos' && ehMotorista()) l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
     if (ehMotorista()) CAMPOS_WR.forEach((c) => {
-      if (wrF[c.id]) l.push({ k: 'wr:' + c.id, t: c.rotulo + ': ' + wrF[c.id] });
+      if (!wrF[c.id] || (c.multi && !wrF[c.id].length)) return;
+      const valor = c.multi
+        ? (wrF[c.id].length === 1 ? wrF[c.id][0] : wrF[c.id].length + ' selecionadas')
+        : wrF[c.id];
+      l.push({ k: 'wr:' + c.id, t: c.rotulo + ': ' + valor });
     });
     if (proprietarioF) l.push({ k: 'prop', t: 'Proprietário: ' + proprietarioF });
     if (filtro) l.push({ k: 'sit', t: rotuloDoFiltro() });
@@ -782,6 +795,22 @@
       const vals = valoresWR(cadastro, c.id);
       // Campo que o WR não preencheu em ninguém não vira caixa vazia na tela.
       if (!vals.length) return '';
+      // Classificação marca quantas o time quiser (um botão que abre a lista
+      // com checkbox); os outros campos continuam um select de valor único,
+      // que é o que faz sentido pra UF, categoria etc.
+      if (c.multi) {
+        const sel = new Set([].concat(wrF[c.id] || []));
+        const rot = !sel.size ? 'Todos' : sel.size === 1 ? [...sel][0] : sel.size + ' selecionadas';
+        return campoF(c.rotulo, `<div class="gf__multi" id="pf-wr-${c.id}">
+          <button type="button" class="gf__multi-bot" aria-haspopup="listbox" aria-expanded="false" aria-controls="pf-wr-${c.id}-ops">
+            <span data-rot>${esc(rot)}</span>${ic('expand_more')}
+          </button>
+          <ul class="gf__ops gf__ops--check" id="pf-wr-${c.id}-ops" role="listbox" aria-multiselectable="true" hidden>
+            ${vals.map((x) => `<li role="option"><label><input type="checkbox" value="${esc(x.v)}" ${sel.has(x.v) ? 'checked' : ''}>
+              <span>${esc(x.v)}</span><span class="n">${x.n}</span></label></li>`).join('')}
+          </ul>
+        </div>`, c.ajuda + ' Quem não está no WR não entra nesta conta.', c.largo);
+      }
       // O "Todos" vai sem número de propósito: estas contas são só de quem
       // está no WR, e um total maior ao lado delas pareceria erro.
       return campoF(c.rotulo, `<select id="pf-wr-${c.id}">
@@ -818,6 +847,16 @@
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
           trocarGerenciadora($('#pf-ger', g).value);
           CAMPOS_WR.forEach((c) => {
+            if (c.multi) {
+              const ops = $('#pf-wr-' + c.id + '-ops', g);
+              if (!ops) return;
+              const novo = [...ops.querySelectorAll('input:checked')].map((i) => i.value);
+              const velho = wrF[c.id] || [];
+              if (novo.length === velho.length && novo.every((v) => velho.includes(v))) return;
+              if (novo.length) wrF[c.id] = novo; else delete wrF[c.id];
+              filtro = null;
+              return;
+            }
             const campoWR = $('#pf-wr-' + c.id, g);
             if (!campoWR) return;
             const novo = campoWR.value;
@@ -834,6 +873,29 @@
           // de uma vez ("Frota + Pendência").
           if ($('#pf-sit', g)) filtro = $('#pf-sit', g).value || null;
           C.fecharCamada(); desenhar(el); voltar();
+        });
+
+        /* ---- Classificação (e qualquer outro campo do WR marcado "multi"):
+           botão que abre uma lista de checkbox, no lugar do select de valor
+           único. O rótulo do botão acompanha o que está marcado.           */
+        CAMPOS_WR.filter((c) => c.multi).forEach((c) => {
+          const wrap = $('#pf-wr-' + c.id, g);
+          if (!wrap) return;
+          const bot = $('.gf__multi-bot', wrap);
+          const ops = $('#pf-wr-' + c.id + '-ops', g);
+          const rot = $('[data-rot]', bot);
+          const fecharMulti = () => { ops.hidden = true; bot.setAttribute('aria-expanded', 'false'); };
+          bot.addEventListener('click', () => {
+            if (!ops.hidden) { fecharMulti(); return; }
+            ops.hidden = false; bot.setAttribute('aria-expanded', 'true');
+          });
+          ops.addEventListener('change', () => {
+            const marcados = [...ops.querySelectorAll('input:checked')];
+            rot.textContent = !marcados.length ? 'Todos'
+              : marcados.length === 1 ? marcados[0].value
+              : marcados.length + ' selecionadas';
+          });
+          g.addEventListener('click', (e) => { if (!e.target.closest('#pf-wr-' + c.id)) fecharMulti(); });
         });
 
         /* ---- Busca de proprietário: lista rolável que filtra ao digitar ----
