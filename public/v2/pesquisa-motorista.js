@@ -420,9 +420,10 @@
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const propDe = (m) => (m.proprietario ? m.proprietario.toLocaleUpperCase('pt-BR') : '');
   const casaProprietario = (m) => !proprietarioF || semAcento(m.proprietario).includes(semAcento(proprietarioF));
-  /** O recorte da tela (muda os cards E a lista): vínculo (só motorista) + proprietário. */
-  const noRecorte = (m) => (!ehMotorista() || ((vinculo === 'todos' || vinculoDe(m) === vinculo)
-    && casaWR(m))) && casaProprietario(m);
+  /** O recorte da tela (muda os cards E a lista): vínculo + proprietário (e os
+      campos do WR, só no motorista). O vínculo vale para motorista E veículo. */
+  const noRecorte = (m) => (vinculo === 'todos' || vinculoDe(m) === vinculo)
+    && (!ehMotorista() || casaWR(m)) && casaProprietario(m);
 
   /** Busca: nome ou CPF no motorista; placa, proprietário ou motorista no veículo. */
   function casaBusca(m, b, bDig) {
@@ -442,7 +443,7 @@
   function ativosPM() {
     const l = [];
     if (gerId !== 'todas') l.push({ k: 'ger', t: 'Gerenciadora: ' + G_POR_ID[gerId].nome });
-    if (vinculo !== 'todos' && ehMotorista()) l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
+    if (vinculo !== 'todos') l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
     if (ehMotorista()) CAMPOS_WR.forEach((c) => {
       if (!wrF[c.id] || (c.multi && !wrF[c.id].length)) return;
       const valor = c.multi
@@ -531,11 +532,6 @@
 
       ${mot && todas ? `<div class="alerta alerta--info">${ic('info')}<span>
         Só a <b>BrasilRisk</b> tem integração hoje. As colunas das outras gerenciadoras mostram "—" até a integração existir.</span></div>` : ''}
-
-      ${!mot ? `<div class="alerta alerta--info">${ic('info')}<span>
-        A lista traz a <strong>frota ativa do Datapar</strong> (${alvo === 'cavalo' ? 'cavalos' : 'carretas'}), cada placa com a
-        <strong>pesquisa da Opentech</strong> (situação e validade, por placa). O proprietário e os motoristas que vieram com
-        ${alvo === 'cavalo' ? 'o cavalo' : 'a carreta'} vêm das solicitações do Forms. As outras gerenciadoras mostram "—" até terem integração de placa.</span></div>` : ''}
 
       ${total ? '' : cadastro.length ? C.estado('filtro', 'Nenhum resultado com esses filtros',
         'Mude ou limpe os filtros (botão Filtros, no topo).') : mot ? C.estado('vazio', 'Nenhum motorista no cadastro',
@@ -817,7 +813,7 @@
       <header class="gf__cab">${ic(icone)}<h3>${esc(titulo)}</h3></header>
       <div class="gf__grade">${dentro}</div></section>`;
 
-    const ajudaSit = 'Cada motorista está em um dos quatro, e os quatro somam o total. '
+    const ajudaSit = 'Cada ' + A_POR_ID[alvo].um + ' está em um dos quatro, e os quatro somam o total. '
       + VEREDITOS.map((v) => v.rotulo + ': ' + v.ajuda).join(' ');
     const selGer = `<select id="pf-ger">
       <option value="todas" ${gerId === 'todas' ? 'selected' : ''}>Todas</option>
@@ -873,10 +869,12 @@
       sub: 'Vazio significa "todos". Os filtros mudam os cards e a lista.',
       corpo: `<div class="gf">
         ${secao('verified_user', 'Pesquisa',
-          campoF('Gerenciadora', selGer, '"Todas" mostra uma coluna por gerenciadora. Só a BrasilRisk tem integração hoje, e só para motorista.', true)
-          + (mot ? campoF('Situação', selSit, ajudaSit, true) : ''))}
+          campoF('Gerenciadora', selGer, '"Todas" mostra uma coluna por gerenciadora. A BrasilRisk cobre motorista; a Opentech, motorista (por CPF) e veículo (por placa).', true)
+          + campoF('Situação', selSit, ajudaSit, true))}
         ${mot ? secao('person', 'Motorista',
-          campoF('Vínculo', selVinc, 'Vem da classificação do motorista no Datapar (só os ativos).') + camposWR) : ''}
+          campoF('Vínculo', selVinc, 'Vem da classificação do motorista no Datapar (só os ativos).') + camposWR)
+          : secao('local_shipping', 'Veículo',
+          campoF('Vínculo', selVinc, 'Frota, agregado ou terceiro — do retorno da Opentech por placa, ou da classificação do veículo no Datapar.', true))}
         ${secao('business', 'Proprietário',
           campoF(mot ? 'Nome do proprietário' : 'Proprietário da placa', buscaProp, null, true))}
       </div>`,
