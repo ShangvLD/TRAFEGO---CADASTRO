@@ -73,17 +73,44 @@ responde (testado de fora e da máquina da Jomed). Alternativas:
 7. **A chave nunca sai.** Tirada de qualquer texto impresso ou devolvido, inclusive de
    mensagem de erro de rede.
 
-## O que falta para uma chamada real
+## Estado da validação (28/12/2026)
 
-- `OT_CHAVE_ACESSO` (a OpenTech informa)
-- `OT_CDCLI` e `OT_CDPAS`: códigos do cadastro da Jomed na OpenTech (perguntar)
-- O **login** ainda não está implementado no cliente: ele precisa liberar `sgrLogin` (usuario,
-  senha, dominio) e guardar a chave só na memória. Ou a OpenTech entrega uma chave pronta.
-- O número do **`cdpas`** (o nome do P.A.S. não serve; é um inteiro).
-- Saber se `INT/JOMED2` é o usuário inteiro ou `dominio=INT` + `usuario=JOMED2`.
-- Testar primeiro em **homologação**. Produção só com `OT_PERMITIR_PRODUCAO=true`.
+Com as credenciais de integração criadas pela OpenTech em **homologação**
+(chamado Vinicius Maia, 28/12), a integração foi validada de ponta a ponta:
+
+- **Login** (`sgrLogin`): **OK**. `HTTP 200`, `ReturnID=0`, `ReturnDescription=OK`,
+  chave de 36 caracteres (GUID) recebida. `sgrLogin` está implementado no cliente e
+  guarda a chave só na memória do processo.
+- **Consulta de checklist** (`sgrCheckListConsulta`): **OK**. `HTTP 200`, `ReturnID=0`.
+  O resultado vem num **`ReturnDataset`** (DataSet ADO.NET / diffgram), **não** no `ReturnKey`.
+  A linha `<CheckList>` traz `CodChecklist`, `NrPlaca`, `Situacao` (ex.: *Aprovado*),
+  `DataInclusao`, `DataInicio`, `DataConclusao` e `DataExpiracao` (a validade, formato
+  `dd/mm/aaaa hh:mm:ss`). O cliente foi corrigido para extrair esse bloco
+  (`extrairChecklist`); sem a linha `CheckList`, a placa não tem checklist. Placas reais
+  da frota em homologação: 1 de 5 tinha checkllist seedado (AAB0G38, Aprovado) — o resto
+  volta `OK` vazio, pois **homologação não tem o checklist real da frota**.
+- Credenciais confirmadas: `usuario=INT/JOMED2`, `senha=Abc@1234567`, **`dominio` vazio**
+  (o `INT/JOMED2` inteiro é o usuário, não `dominio=INT`+`usuario=JOMED2`).
+- Códigos: `OT_CDCLI=2024519` (código do cliente), **`OT_CDPAS=64976`** (o P.A.S.).
+- Travas (limite de ritmo) funcionando: 3ª consulta seguida é barrada pelo cliente.
+
+### ⚠️ Bloqueio aberto: Cloudflare intermitente
+
+O endereço fica atrás do **Cloudflare**, que aplica um **desafio de bot INTERMITENTE**:
+só ~1 em cada 4 chamadas passa (`HTTP 200`); as outras voltam `HTTP 403` com página do
+Cloudflare. Vale para o `fetch` nativo do Node (undici) **e** para o curl — é fingerprint
+de TLS/cliente, não resolve com header. Paliativo no cliente: `transporteReal` re-tenta a
+mesma chamada até `OT_CF_TENTATIVAS` vezes. **Não é base confiável para produção.**
+O certo é pedir à OpenTech que **isente o endpoint do desafio de bot / libere o IP do
+servidor da Jomed** para chamadas servidor-a-servidor. Até lá, a inclusão no portal fica
+em risco (uma função serverless pode não ter curl e pode falhar mais que no desktop).
+
+## Produção
+
+Só com `OT_AMBIENTE=producao` **e** `OT_PERMITIR_PRODUCAO=true`. Os 3 endereços de
+produção têm o mesmo Cloudflare — confirmar a isenção vale para produção também.
 
 ## Testes
 
-As travas foram testadas com transporte falso e `fetch` falso: 26 verificações, nenhuma chamada real.
-Até aqui **nenhuma chamada foi feita à OpenTech**, só o download do WSDL.
+As travas foram testadas com transporte falso e `fetch` falso: 26 verificações.
+A validação real acima foi feita **em homologação**, respeitando as travas.

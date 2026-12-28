@@ -163,6 +163,37 @@ function classificar(reg, agora = new Date(), diasAviso = DIAS_AVISO) {
 }
 
 /**
+ * Monta o registro público da OpenTech (tela Pesquisa GR) a partir de uma linha
+ * do cache pesquisa_opentech. Reaproveita classificar() dando-lhe um codigo_retorno
+ * sintetizado a partir da situação de texto, para a situação cair no mesmo balde
+ * da BRK (valida / vence_em_breve / vencida / sem_pesquisa / pendencia / sem_dado).
+ */
+function registroOpentech(row, agora = new Date()) {
+  if (!row) return null;
+  const apto = row.apto === true || row.apto === 1 || row.apto === 't' || row.apto === 'true'
+    ? true
+    : (row.apto === false || row.apto === 0 || row.apto === 'f' || row.apto === 'false' ? false : null);
+  const sit = String(row.situacao || '');
+  const codigo = /sem\s*pesquisa/i.test(sit) ? '1'
+    : (apto === true ? '5' : (apto === false ? '3' : null));
+  const c = classificar({ apto, data_validade: row.data_validade, codigo_retorno: codigo }, agora);
+  const s = SITUACAO[c.situacao];
+  return {
+    situacao: c.situacao,
+    situacao_rotulo: s.rotulo,
+    tom: s.tom,
+    vence_em_dias: c.venceEmDias,
+    apto,
+    situacao_servico: row.situacao || null, // o texto cru da OpenTech ("Validado", "SEM PESQUISA")
+    placa_consultada: row.placa_consultada || null,
+    data_pesquisa: row.data_pesquisa || null,
+    data_validade: row.data_validade || null,
+    consultado_em: row.consultado_em || null,
+    consultado_por: row.consultado_por || null,
+  };
+}
+
+/**
  * Vale ir à BRK de novo? Só quando o que temos pode ter MUDADO.
  *  - nunca consultado ........................ sim
  *  - apto, longe de vencer ................... NÃO (vale ~1 ano)
@@ -442,6 +473,16 @@ function repositorioSql() {
     /** Todas as respostas guardadas da BRK, para quem não está em condutores. */
     async pesquisasBrk() {
       return db.prepare('SELECT * FROM pesquisa_brk').all();
+    },
+    /** Respostas guardadas da OpenTech (validade da pesquisa de motorista, por CPF).
+        Tabela criada pela migration 005 / coletor da VM, não pelo src/db.js — sem
+        ela, lista vazia: a coluna OpenTech mostra "—" e a tela segue igual. */
+    async pesquisasOpentech() {
+      const t = await db.prepare(
+        "SELECT 1 AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'pesquisa_opentech'"
+      ).get();
+      if (!t) return [];
+      return db.prepare('SELECT * FROM pesquisa_opentech').all();
     },
     /** Motoristas que o robô do WR/Datapar sobe (tabela motoristas_wr, criada
         pelo robô, não pelo src/db.js). Sem a tabela, lista vazia: a tela segue
@@ -793,6 +834,16 @@ function criar(opts = {}) {
       semJoin.forEach((m) => { const p = cache.get(m.cpf); if (p && p.consultado_em) m.reg = p; });
     }
 
+    // OpenTech: cache da validade da pesquisa de motorista (por CPF), espelho da BRK.
+    // Segunda gerenciadora da tela Pesquisa GR. Sem a tabela/coletor, mapa vazio.
+    const opentechPorCpf = new Map();
+    if (repo.pesquisasOpentech) {
+      for (const p of await repo.pesquisasOpentech()) {
+        const cpf = apenasDigitos(p.cpf);
+        if (cpf.length === 11 && p.consultado_em) opentechPorCpf.set(cpf, p);
+      }
+    }
+
     /* Frescor do que está na tela. Sai do que já foi lido aqui em cima: NÃO
        custa uma consulta a mais ao banco, de propósito — a tela mostra "há
        tanto" sem ficar batendo na API. São duas datas diferentes e cada uma
@@ -819,6 +870,8 @@ function criar(opts = {}) {
       return Object.assign({ condutor_id: m.condutor_id, nome: m.nome, cpf: cpfFormatado(m.cpf),
         origens: [...new Set(m.origens)], // 'cadastro' | 'forms' | 'datapar'
         vinculo,
+        // OpenTech: 2ª gerenciadora da tela, cache por CPF (null = sem dado, mostra "—").
+        opentech: registroOpentech(opentechPorCpf.get(m.cpf), t),
         datapar: m.datapar, forms: m.forms,
         // Motorista de frota dirige veículo da casa: o proprietário é a própria
         // transportadora (decisão do Victor em 21/12/2026). Não é dado inventado,
