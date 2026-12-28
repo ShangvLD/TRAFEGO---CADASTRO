@@ -866,31 +866,16 @@ function criar(opts = {}) {
       if (m.reg && m.reg.consultado_em) pesquisaEm = maisNova(pesquisaEm, m.reg.consultado_em);
       if (m.datapar && m.datapar.visto_em) dataparEm = maisNova(dataparEm, m.datapar.visto_em);
     }
-    /* Janelinha "Últimas atualizações" (botão de frescor): as respostas mais
-       recentes guardadas de cada gerenciadora, para o time acompanhar sem abrir
-       motorista por motorista. Sai do que já foi lido aqui em cima — zero
-       consulta a mais ao banco. Uma linha por (motorista × gerenciadora). */
-    const recentes = [];
-    for (const m of porCpf.values()) {
-      const vinc = m.datapar ? vinculoDoDatapar(m.datapar.classificacao) : null;
-      if (m.reg && m.reg.consultado_em) {
-        const c = classificar(m.reg, t);
-        const s = SITUACAO[c.situacao];
-        recentes.push({ nome: m.nome || null, vinculo: vinc, gerenciadora: 'BrasilRisk',
-          situacao: c.situacao, situacao_rotulo: s.rotulo, tom: s.tom,
-          data_validade: m.reg.data_validade || null, consultado_em: emTexto(m.reg.consultado_em) });
-      }
-      const op = opentechPorCpf.get(m.cpf);
-      if (op && op.consultado_em) {
-        const r = registroOpentech(op, t);
-        recentes.push({ nome: m.nome || null, vinculo: vinc, gerenciadora: 'OpenTech',
-          situacao: r.situacao, situacao_rotulo: r.situacao_rotulo, tom: r.tom,
-          data_validade: op.data_validade || null, consultado_em: emTexto(op.consultado_em) });
-      }
+    /* Janelinha do botão de frescor: a ÚLTIMA atualização de cada GERENCIADORA
+       (não motorista a motorista). É o máximo global de consultado_em por
+       gerenciadora — sai do que já foi lido aqui, zero consulta a mais. */
+    let opentechEm = null;
+    for (const p of opentechPorCpf.values()) {
+      if (p.consultado_em) opentechEm = maisNova(opentechEm, p.consultado_em);
     }
-    recentes.sort((a, b) => (b.consultado_em || '').localeCompare(a.consultado_em || ''));
     const atualizacao = { pesquisa: pesquisaEm, datapar: dataparEm, agora: new Date().toISOString(), cadencia_min: cargaMin,
-      recentes: recentes.slice(0, 25), total_recentes: recentes.length };
+      // Última resposta guardada por gerenciadora, por id (o front mapeia para o nome).
+      ultimas: { brasilrisk: pesquisaEm, opentech: opentechEm } };
 
     const resumo = { total: porCpf.size };
     SITUACOES.forEach((s) => { resumo[s.id] = 0; });

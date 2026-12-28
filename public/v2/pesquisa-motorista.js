@@ -363,39 +363,31 @@
       + (n ? ' A carga roda de ' + n + ' em ' + n + ' minutos e atende primeiro os motoristas das solicitações novas, depois as pesquisas vencidas ou perto de vencer.'
            : ' A carga da BrasilRisk é rodada manualmente: ainda não há horário definido para a próxima.')
       + (ativa ? '' : ' Neste ambiente a consulta às gerenciadoras está desligada: a tela mostra a última consulta guardada de cada motorista.');
-    const qtd = (atualizacao.recentes && atualizacao.recentes.length) || 0;
     return `<button type="button" class="btn pb-frescor" id="pb-frescor" aria-haspopup="dialog"
-      title="${esc(ajuda)} — clique para ver as últimas atualizações de pesquisa">${ic('schedule')}<span class="pb-frescor-txt">${esc(texto)}</span>${qtd ? `<span class="selo num">${qtd}</span>` : ''}</button>`;
+      title="${esc(ajuda)} — clique para ver a última atualização de cada gerenciadora">${ic('schedule')}<span class="pb-frescor-txt">${esc(texto)}</span></button>`;
   }
-  /* Janelinha "Últimas atualizações": o time acompanha, numa olhada, as respostas
-     mais recentes guardadas de cada gerenciadora (vem no payload da lista, sem
-     chamada a mais). Reaproveita o chip de situação da própria tela. */
-  function linhaRecente(r) {
-    const quando = haQuantoTempo(r.consultado_em) || '—';
-    const val = r.data_validade ? (dataCurta(String(r.data_validade).slice(0, 10)) || '—') : '—';
-    const vinc = r.vinculo && V_POR_ID[r.vinculo] ? V_POR_ID[r.vinculo].rotulo : '';
-    return `<tr>
-      <td class="nw"><b>${esc(r.nome || 'Sem nome')}</b>${vinc ? `<span class="mudo"> · ${esc(vinc)}</span>` : ''}</td>
-      <td class="nw">${esc(r.gerenciadora)}</td>
-      <td class="nw">${SIT_POR_ID[r.situacao] ? chipSit(r.situacao) : esc(r.situacao_rotulo || '—')}</td>
-      <td class="nw">${esc(val)}</td>
-      <td class="nw mudo">${esc(quando)}</td>
-    </tr>`;
-  }
+  /* Janelinha do botão de frescor: a ÚLTIMA atualização de CADA GERENCIADORA
+     (quando ela respondeu por último), não motorista a motorista. Vem de
+     atualizacao.ultimas (máximo de consultado_em por gerenciadora), por id. */
   function abrirRecentes() {
-    const lista = (atualizacao && atualizacao.recentes) || [];
-    const total = (atualizacao && atualizacao.total_recentes) || 0;
-    const corpo = lista.length
-      ? `<div class="grade-caixa" style="min-height:0;max-height:60vh">
-           <table class="grade"><thead><tr>
-             <th><span>Motorista</span></th><th><span>Gerenciadora</span></th>
-             <th><span>Situação</span></th><th><span>Validade</span></th><th><span>Atualizado</span></th>
-           </tr></thead><tbody>${lista.map(linhaRecente).join('')}</tbody></table></div>
-         <p class="mudo" style="margin-top:8px">As ${lista.length} respostas mais recentes de ${total} guardadas. ${cadencia()
-           ? 'A carga roda de ' + cadencia() + ' em ' + cadencia() + ' minutos.'
-           : 'A carga ainda não tem horário definido.'}</p>`
-      : `<p class="mudo">Nenhuma atualização de pesquisa guardada ainda.</p>`;
-    C.modal({ titulo: 'Últimas atualizações de pesquisa', sub: textoProxima(), larga: true, corpo,
+    const u = (atualizacao && atualizacao.ultimas) || {};
+    const linhas = GERENCIADORAS.map((g) => {
+      const integrada = g.integracao === 'pronta' || g.id === 'opentech';
+      const ts = u[g.id] || null;
+      let quando = '', cls = 'mudo', titulo = '';
+      if (!integrada) quando = 'sem integração';
+      else if (ts) { quando = haQuantoTempo(ts); cls = ''; titulo = 'Última resposta guardada: ' + dataHora(ts); }
+      else quando = 'sem registro';
+      return `<tr>
+        <td class="nw"><i class="pb-pino" style="--pg:${g.cor}" aria-hidden="true"></i> <b>${esc(g.nome)}</b></td>
+        <td class="nw ${cls}"${titulo ? ` title="${esc(titulo)}"` : ''}>${esc(quando)}</td>
+      </tr>`;
+    }).join('');
+    const corpo = `<div class="grade-caixa" style="min-height:0;max-height:60vh">
+        <table class="grade"><thead><tr><th><span>Gerenciadora</span></th><th><span>Última atualização</span></th></tr></thead>
+        <tbody>${linhas}</tbody></table></div>
+      <p class="mudo" style="margin-top:8px">Quando cada gerenciadora respondeu pela última vez (resposta mais recente guardada).</p>`;
+    C.modal({ titulo: 'Última atualização por gerenciadora', sub: '', corpo,
       pe: '<button class="btn" data-fechar>Fechar</button>' });
   }
   function textoConsulta(r) {
