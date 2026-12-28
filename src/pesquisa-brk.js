@@ -331,6 +331,18 @@ function tipoDoVeiculo(frota) {
   return s || null;
 }
 
+/* Faixa de idade do veículo pelo ano de fabricação do WR. Rótulos escolhidos para
+   ordenarem sozinhos em ordem alfabética (05 < 06 < 11 < 16 < Sem). */
+function idadeDoVeiculo(ano) {
+  const a = parseInt(String(ano == null ? '' : ano).slice(0, 4), 10);
+  if (!a || a < 1950 || a > 2100) return 'Sem ano';
+  const idade = new Date().getFullYear() - a;
+  if (idade <= 5) return '05 anos ou menos';
+  if (idade <= 10) return '06 a 10 anos';
+  if (idade <= 15) return '11 a 15 anos';
+  return '16 anos ou mais';
+}
+
 /* ---- Cavalos e carretas que vieram no Forms ---------------------------------
    Toda solicitação do Forms tem "PLACA CAVALO", "PLACA CARRETA" e um só
    "PROPRIETÁRIO" (o dono do conjunto naquela solicitação). Daqui sai:
@@ -539,7 +551,8 @@ function repositorioSql() {
       ).get();
       if (!t) return [];
       return db.prepare(
-        `SELECT placa, tipo_veiculo, marca, modelo, classificacao, proprietario, frota, situacao, visto_em
+        `SELECT placa, tipo_veiculo, marca, modelo, classificacao, proprietario, frota,
+                ano_fabricacao, tipo_rastreador, situacao, visto_em
            FROM veiculos_wr
           WHERE upper(trim(situacao)) = 'ATIVA'`
       ).all();
@@ -1024,6 +1037,14 @@ function criar(opts = {}) {
             tipo_veiculo: wr ? tipoDoVeiculo(wr.frota) : null,
             marca: wr ? wr.marca || null : null,
             modelo: wr ? wr.modelo || null : null,
+            // Campos do WR que viram filtro na tela (espelho do m.datapar do motorista):
+            // classificação crua, tipo (coluna Frota), idade e tipo de rastreador.
+            wr: wr ? {
+              classificacao: wr.classificacao || null,
+              tipo: tipoDoVeiculo(wr.frota),
+              idade: idadeDoVeiculo(wr.ano_fabricacao),
+              rastreador: wr.tipo_rastreador || null,
+            } : null,
             // 2ª gerenciadora da tela, cache por placa (null = sem dado, mostra "—").
             opentech: registroOpentech(ot, t),
             solicitacoes: f ? f.solicitacoes : 0,
