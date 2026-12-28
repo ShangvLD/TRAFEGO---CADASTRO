@@ -293,6 +293,24 @@ function vinculoDoDatapar(classificacao) {
   return null;
 }
 
+/* ---- Classe do veículo (cavalo / carreta) ----------------------------------
+   Regra do Tráfego (Victor, 28/12/2026): carreta = reboque/carreta/conjunto/
+   container/semi; todo o resto (tracionadores, trucks, tocos, outros
+   automotores) entra em CAVALO. Mesmo critério da RPC opentech_proxima_leva_veiculos. */
+function classeDoVeiculo(tipo) {
+  const t = String(tipo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return /REBOQUE|CARRETA|CONJUNTO|CONTAINER|SEMI/.test(t) ? 'carreta' : 'cavalo';
+}
+
+/** Vínculo a partir do DSVINCULO que a OpenTech devolve no bloco do veículo. */
+function vinculoDoOpentech(dsVinculo) {
+  const t = String(dsVinculo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (/AGREGAD/.test(t)) return 'agregado';
+  if (/TERCEIR/.test(t)) return 'terceiro';
+  if (/FROTA/.test(t)) return 'frota';
+  return null;
+}
+
 /* ---- Cavalos e carretas que vieram no Forms ---------------------------------
    Toda solicitação do Forms tem "PLACA CAVALO", "PLACA CARRETA" e um só
    "PROPRIETÁRIO" (o dono do conjunto naquela solicitação). Daqui sai:
@@ -491,6 +509,30 @@ function repositorioSql() {
       ).get();
       if (!t) return [];
       return db.prepare('SELECT * FROM pesquisa_opentech').all();
+    },
+    /** Veículos que o robô do WR/Datapar sobe (tabela veiculos_wr, criada pelo
+        robô). Só os ATIVOS: é a frota que roda. Sem a tabela, lista vazia e a
+        aba de cavalos/carretas segue só com o que veio do Forms. */
+    async veiculosDatapar() {
+      const t = await db.prepare(
+        "SELECT 1 AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'veiculos_wr'"
+      ).get();
+      if (!t) return [];
+      return db.prepare(
+        `SELECT placa, tipo_veiculo, marca, modelo, classificacao, proprietario, situacao, visto_em
+           FROM veiculos_wr
+          WHERE upper(trim(situacao)) = 'ATIVA'`
+      ).all();
+    },
+    /** Pesquisa de VEÍCULO guardada da OpenTech (validade por placa). Tabela
+        criada pela coleta (Edge Function/coletor), não pelo src/db.js — sem ela,
+        lista vazia: a situação do veículo mostra "sem dado" e a tela segue igual. */
+    async pesquisasOpentechVeiculos() {
+      const t = await db.prepare(
+        "SELECT 1 AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'pesquisa_opentech_veiculos'"
+      ).get();
+      if (!t) return [];
+      return db.prepare('SELECT * FROM pesquisa_opentech_veiculos').all();
     },
     /** Motoristas que o robô do WR/Datapar sobe (tabela motoristas_wr, criada
         pelo robô, não pelo src/db.js). Sem a tabela, lista vazia: a tela segue
@@ -852,6 +894,19 @@ function criar(opts = {}) {
       }
     }
 
+    // Frota ATIVA do WR (robô de veículos) e a pesquisa de VEÍCULO da OpenTech
+    // (por placa). É o que enche as abas Cavalos/Carretas: cada placa da frota
+    // com a validade da pesquisa dela, espelho do que motoristas_wr faz na lista
+    // de motoristas. Sem tabela, mapas vazios e a aba segue só com o Forms.
+    const veicWr = repo.veiculosDatapar ? await repo.veiculosDatapar() : [];
+    const veicOtPorPlaca = new Map();
+    if (repo.pesquisasOpentechVeiculos) {
+      for (const p of await repo.pesquisasOpentechVeiculos()) {
+        const pl = normalizarPlaca(p.placa);
+        if (pl && p.consultado_em) veicOtPorPlaca.set(pl, p);
+      }
+    }
+
     /* Frescor do que está na tela. Sai do que já foi lido aqui em cima: NÃO
        custa uma consulta a mais ao banco, de propósito — a tela mostra "há
        tanto" sem ficar batendo na API. São duas datas diferentes e cada uma
@@ -871,6 +926,11 @@ function criar(opts = {}) {
        gerenciadora — sai do que já foi lido aqui, zero consulta a mais. */
     let opentechEm = null;
     for (const p of opentechPorCpf.values()) {
+      if (p.consultado_em) opentechEm = maisNova(opentechEm, p.consultado_em);
+    }
+    // A OpenTech é uma gerenciadora só: a "última atualização" dela na janelinha
+    // vale para motorista E veículo (o que tiver resposta mais nova).
+    for (const p of veicOtPorPlaca.values()) {
       if (p.consultado_em) opentechEm = maisNova(opentechEm, p.consultado_em);
     }
     const atualizacao = { pesquisa: pesquisaEm, datapar: dataparEm, agora: new Date().toISOString(), cadencia_min: cargaMin,
@@ -903,15 +963,52 @@ function criar(opts = {}) {
     // Sem nome no Forms, vale o nome da lista de motoristas.
     const condutorDoCpf = new Map([...porCpf.values()].map((m) => [m.cpf, m.condutor_id]));
     const nomeDoCpf = new Map([...porCpf.values()].map((m) => [m.cpf, m.nome]));
-    const veiculos = {};
+
+    /* AS ABAS CAVALOS/CARRETAS: a FROTA ATIVA inteira do WR (o robô de veículos),
+       cada placa com a validade da pesquisa de VEÍCULO da OpenTech, enriquecida
+       pelo Forms (proprietário, motoristas que vieram com a placa, o conjunto).
+       Chaveado por placa normalizada; a classe (cavalo/carreta) vem do tipo do WR,
+       e o Forms só acrescenta o que a frota não tem. Placa que só veio no Forms
+       (não está na frota ativa) ainda aparece, para ninguém sumir da tela. */
+    const porPlaca = { cavalo: new Map(), carreta: new Map() };
+    const achar = (pl) => porPlaca.cavalo.get(pl) || porPlaca.carreta.get(pl);
+    for (const w of veicWr) {
+      const pl = normalizarPlaca(w.placa);
+      if (!pl || achar(pl)) continue;
+      const classe = classeDoVeiculo(w.tipo_veiculo);
+      porPlaca[classe].set(pl, { placa: pl, classe, wr: w, forms: null });
+    }
     for (const tipo of ['cavalo', 'carreta']) {
-      veiculos[tipo] = frota.veiculos[tipo].map((v) => ({
-        placa: formatarPlaca(v.placa), tipo, proprietario: v.proprietario,
-        solicitacoes: v.solicitacoes, ultima_solicitacao: v.ultima_solicitacao,
-        motoristas: v.motoristas.map((m) => ({ nome: m.nome || nomeDoCpf.get(m.cpf) || null, cpf: cpfFormatado(m.cpf),
-          condutor_id: condutorDoCpf.get(m.cpf) || null })),
-        pares: v.pares.map(formatarPlaca),
-      }));
+      for (const v of frota.veiculos[tipo]) {
+        const existente = achar(v.placa);
+        if (existente) { existente.forms = v; continue; } // já está na frota: só enriquece
+        porPlaca[tipo].set(v.placa, { placa: v.placa, classe: tipo, wr: null, forms: v });
+      }
+    }
+    const veiculos = {};
+    for (const classe of ['cavalo', 'carreta']) {
+      veiculos[classe] = [...porPlaca[classe].values()]
+        .sort((a, b) => a.placa.localeCompare(b.placa))
+        .map(({ placa, wr, forms: f }) => {
+          const ot = veicOtPorPlaca.get(placa) || null;
+          const vinculo = (ot && vinculoDoOpentech(ot.ds_vinculo))
+            || (wr ? vinculoDoDatapar(wr.classificacao) : null);
+          const proprietario = (f && f.proprietario)
+            || (wr && wr.proprietario ? String(wr.proprietario).replace(/\s+/g, ' ').trim() : null)
+            || (vinculo === 'frota' ? PROPRIETARIO_FROTA : null);
+          return {
+            placa: formatarPlaca(placa), tipo: classe, vinculo, proprietario,
+            marca: wr ? wr.marca || null : null,
+            modelo: wr ? wr.modelo || null : null,
+            // 2ª gerenciadora da tela, cache por placa (null = sem dado, mostra "—").
+            opentech: registroOpentech(ot, t),
+            solicitacoes: f ? f.solicitacoes : 0,
+            ultima_solicitacao: f ? f.ultima_solicitacao : null,
+            motoristas: f ? f.motoristas.map((m) => ({ nome: m.nome || nomeDoCpf.get(m.cpf) || null,
+              cpf: cpfFormatado(m.cpf), condutor_id: condutorDoCpf.get(m.cpf) || null })) : [],
+            pares: f ? f.pares.map(formatarPlaca) : [],
+          };
+        });
     }
     return { itens, veiculos, resumo, situacoes: SITUACOES, ativa: ativa(), atualizacao };
   }
