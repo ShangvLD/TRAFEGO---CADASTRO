@@ -191,13 +191,23 @@
     { id: 'municipio', rotulo: 'Município', largo: true, ajuda: 'Cidade do endereço do motorista no WR.' },
     { id: 'classificacao', rotulo: 'Classificação', largo: true, multi: true, ajuda: 'A classificação crua do WR, com o código. Marque quantas quiser.' },
   ];
+  // Os mesmos filtros, mas para veículo: leem o objeto m.wr (coluna Frota, idade,
+  // rastreador e a classificação crua do WR). Vínculo continua num campo próprio.
+  const CAMPOS_VEIC = [
+    { id: 'classificacao', rotulo: 'Classificação', largo: true, multi: true, ajuda: 'A classificação crua do WR, com o código (ex.: "CAVALO MECANICO - PROPRIO"). Marque quantas quiser.' },
+    { id: 'tipo', rotulo: 'Frota', largo: true, ajuda: 'O tipo do veículo, da coluna Frota do WR (cavalo mecânico, cavalo trucado, semi-reboque...).' },
+    { id: 'idade', rotulo: 'Idade', ajuda: 'Faixa de idade pelo ano de fabricação do WR.' },
+    { id: 'rastreador', rotulo: 'Tipo de rastreador', multi: true, ajuda: 'O rastreador do veículo no WR (Sascar, Ônix, Omnilink...). Marque quantos quiser.' },
+  ];
+  const camposDoAlvo = () => (ehMotorista() ? CAMPOS_WR : CAMPOS_VEIC);
   // Em quase todo campo só uma opção por vez faz sentido (o motorista só tem
   // uma UF, uma categoria...). Classificação é a exceção: o time pediu para
   // comparar grupos ("agregado" + "terceiro" ao mesmo tempo), por isso só ela
   // guarda uma lista em vez de um valor só.
   const wrF = {};             // { uf: 'SP', classificacao: ['15 - ...', '13 - ...'], ... } — só o que está filtrado
-  const wrDe = (m, c) => (m.datapar && m.datapar[c] ? String(m.datapar[c]).trim() : '');
-  const casaWR = (m) => CAMPOS_WR.every((c) => {
+  // No motorista os campos vêm de m.datapar; no veículo, de m.wr.
+  const wrDe = (m, c) => { const o = ehMotorista() ? m.datapar : m.wr; return (o && o[c]) ? String(o[c]).trim() : ''; };
+  const casaWR = (m) => camposDoAlvo().every((c) => {
     const f = wrF[c.id];
     if (!f || (c.multi && !f.length)) return true;
     const v = wrDe(m, c.id);
@@ -238,7 +248,6 @@
   let filtro = null;          // id de situação, ou null = todas
   let busca = '';
   let proprietarioF = '';     // filtro "Proprietário" da aba lateral (trecho do nome)
-  let tipoF = '';             // filtro "Frota (tipo)" — só no veículo (coluna Frota do WR)
   let ocupado = null;         // chave do motorista que está sendo atualizado
   // Com o Datapar a lista passa de 7 mil motoristas: a tabela desenha em
   // páginas de PASSO linhas ("Mostrar mais"). Mudou filtro, aba ou busca: volta ao início.
@@ -421,12 +430,10 @@
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const propDe = (m) => (m.proprietario ? m.proprietario.toLocaleUpperCase('pt-BR') : '');
   const casaProprietario = (m) => !proprietarioF || semAcento(m.proprietario).includes(semAcento(proprietarioF));
-  /** Filtro "Frota (tipo)" — só no veículo (coluna Frota do WR). */
-  const casaTipo = (m) => ehMotorista() || !tipoF || (m.tipo_veiculo || '') === tipoF;
-  /** O recorte da tela (muda os cards E a lista): vínculo + proprietário + tipo
-      (no veículo) e os campos do WR (no motorista). O vínculo vale para os dois. */
+  /** O recorte da tela (muda os cards E a lista): vínculo + proprietário + os
+      campos do WR (motorista ou veículo). O vínculo vale para os dois. */
   const noRecorte = (m) => (vinculo === 'todos' || vinculoDe(m) === vinculo)
-    && (!ehMotorista() || casaWR(m)) && casaProprietario(m) && casaTipo(m);
+    && casaWR(m) && casaProprietario(m);
 
   /** Busca: nome ou CPF no motorista; placa, proprietário ou motorista no veículo. */
   function casaBusca(m, b, bDig) {
@@ -447,14 +454,13 @@
     const l = [];
     if (gerId !== 'todas') l.push({ k: 'ger', t: 'Gerenciadora: ' + G_POR_ID[gerId].nome });
     if (vinculo !== 'todos') l.push({ k: 'vinc', t: 'Vínculo: ' + V_POR_ID[vinculo].rotulo });
-    if (ehMotorista()) CAMPOS_WR.forEach((c) => {
+    camposDoAlvo().forEach((c) => {
       if (!wrF[c.id] || (c.multi && !wrF[c.id].length)) return;
       const valor = c.multi
         ? (wrF[c.id].length === 1 ? wrF[c.id][0] : wrF[c.id].length + ' selecionadas')
         : wrF[c.id];
       l.push({ k: 'wr:' + c.id, t: c.rotulo + ': ' + valor });
     });
-    if (tipoF) l.push({ k: 'tipo', t: 'Frota: ' + tipoF });
     if (proprietarioF) l.push({ k: 'prop', t: 'Proprietário: ' + proprietarioF });
     if (filtro) l.push({ k: 'sit', t: rotuloDoFiltro() });
     return l;
@@ -520,7 +526,7 @@
       .filter(casaFiltro)
       .filter((m) => casaBusca(m, b, bDig))
       .sort(ordem);
-    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, tipoF, filtro, busca].join('|');
+    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, filtro, busca].join('|');
     if (sig !== assinatura) { assinatura = sig; limite = PASSO; }
     const visiveis = lista.slice(0, limite);
     const resta = lista.length - visiveis.length;
@@ -716,7 +722,7 @@
     }));
     const bl = $('#pb-limpar', el);
     if (bl) bl.addEventListener('click', () => {
-      ['ger', 'vinc', 'prop', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro); desenhar(el);
+      ['ger', 'vinc', 'prop', 'sit'].concat(camposDoAlvo().map((c) => 'wr:' + c.id)).forEach(tirarFiltro); desenhar(el);
       const f = $('#pb-filtros', el); if (f) f.focus();
     });
     const mais = $('#pb-mais', el);
@@ -776,7 +782,9 @@
   function trocarAlvo(novo, el) {
     if (!A_POR_ID[novo]) return;
     if (novo !== alvo) {
-      alvo = novo; C.PREF.gravar('pesq-alvo', alvo); filtro = null; busca = ''; tipoF = '';
+      alvo = novo; C.PREF.gravar('pesq-alvo', alvo); filtro = null; busca = '';
+      // Os campos do WR são outros entre motorista e veículo: zera o estado.
+      Object.keys(wrF).forEach((k) => delete wrF[k]);
       desenhar(el);
     }
     const a = $('#pb-aba-' + alvo, el); if (a) a.focus();
@@ -792,7 +800,6 @@
     if (k === 'vinc') { vinculo = 'todos'; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
     if (k.indexOf('wr:') === 0) { delete wrF[k.slice(3)]; filtro = null; }
     if (k === 'prop') { proprietarioF = ''; filtro = null; }
-    if (k === 'tipo') { tipoF = ''; filtro = null; }
     if (k === 'sit') filtro = null;
   }
   function abrirFiltros(el) {
@@ -834,15 +841,7 @@
         return `<option value="${v.id}" ${vinculo === v.id ? 'selected' : ''} ${n || vinculo === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${n})</option>`;
       }).join('')}
     </select>`;
-    // Frota (tipo) — só no veículo: os valores da coluna "Frota" do WR, com contagem.
-    const tiposV = {};
-    if (!mot) cadastro.forEach((m) => { const t = m.tipo_veiculo || ''; if (t) tiposV[t] = (tiposV[t] || 0) + 1; });
-    const selFrota = `<select id="pf-tipo">
-      <option value="" ${!tipoF ? 'selected' : ''}>Todos (${cadastro.length})</option>
-      ${Object.keys(tiposV).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((t) =>
-        `<option value="${esc(t)}" ${tipoF === t ? 'selected' : ''}>${esc(t)} (${tiposV[t]})</option>`).join('')}
-    </select>`;
-    const camposWR = CAMPOS_WR.map((c) => {
+    const camposWR = camposDoAlvo().map((c) => {
       const vals = valoresWR(cadastro, c.id);
       // Campo que o WR não preencheu em ninguém não vira caixa vazia na tela.
       if (!vals.length) return '';
@@ -886,8 +885,7 @@
         ${mot ? secao('person', 'Motorista',
           campoF('Vínculo', selVinc, 'Vem da classificação do motorista no Datapar (só os ativos).') + camposWR)
           : secao('local_shipping', 'Veículo',
-          campoF('Classificação', selVinc, 'O vínculo do veículo, da coluna Classificação do WR: Frota (próprio = Jomed), Agregado ou Terceiro.', true)
-          + campoF('Frota', selFrota, 'O tipo do veículo, da coluna Frota do WR (cavalo mecânico, cavalo trucado, semi-reboque...).', true))}
+          campoF('Vínculo', selVinc, 'O vínculo do veículo, da coluna Classificação do WR: Frota (próprio = Jomed), Agregado ou Terceiro.') + camposWR)}
         ${secao('business', 'Proprietário',
           campoF(mot ? 'Nome do proprietário' : 'Proprietário da placa', buscaProp, null, true))}
       </div>`,
@@ -895,12 +893,12 @@
       aoAbrir: (g) => {
         const voltar = () => { const f = $('#pb-filtros', el); if (f) f.focus(); };
         $('[data-acao=limpar]', g).addEventListener('click', () => {
-          ['ger', 'vinc', 'prop', 'tipo', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro);
+          ['ger', 'vinc', 'prop', 'sit'].concat(camposDoAlvo().map((c) => 'wr:' + c.id)).forEach(tirarFiltro);
           C.fecharCamada(); desenhar(el); voltar();
         });
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
           trocarGerenciadora($('#pf-ger', g).value);
-          CAMPOS_WR.forEach((c) => {
+          camposDoAlvo().forEach((c) => {
             if (c.multi) {
               const ops = $('#pf-wr-' + c.id + '-ops', g);
               if (!ops) return;
@@ -920,8 +918,6 @@
           });
           const v = $('#pf-vinc', g) ? $('#pf-vinc', g).value : vinculo;
           if (v !== vinculo) { vinculo = v; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
-          const tp = $('#pf-tipo', g) ? $('#pf-tipo', g).value : tipoF;
-          if (tp !== tipoF) { tipoF = tp; filtro = null; }
           const p = $('#pf-prop', g).value.trim();
           if (p !== proprietarioF) { proprietarioF = p; filtro = null; }
           // Por último: trocar vínculo, campo do WR ou proprietário zera a
@@ -934,7 +930,7 @@
         /* ---- Classificação (e qualquer outro campo do WR marcado "multi"):
            botão que abre uma lista de checkbox, no lugar do select de valor
            único. O rótulo do botão acompanha o que está marcado.           */
-        CAMPOS_WR.filter((c) => c.multi).forEach((c) => {
+        camposDoAlvo().filter((c) => c.multi).forEach((c) => {
           const wrap = $('#pf-wr-' + c.id, g);
           if (!wrap) return;
           const bot = $('.gf__multi-bot', wrap);
@@ -1030,6 +1026,7 @@
         // vínculo (frota/agregado/terceiro), tipo (coluna Frota do WR) e a pesquisa
         // de VEÍCULO da OpenTech, por placa.
         vinculo: v.vinculo || null, tipo_veiculo: v.tipo_veiculo || null,
+        wr: v.wr || null,               // classificação crua, tipo, idade e rastreador do WR (viram filtro)
         brk: null, opentech: v.opentech || null,
       }));
     });
