@@ -173,10 +173,18 @@ function registroOpentech(row, agora = new Date()) {
   const apto = row.apto === true || row.apto === 1 || row.apto === 't' || row.apto === 'true'
     ? true
     : (row.apto === false || row.apto === 0 || row.apto === 'f' || row.apto === 'false' ? false : null);
-  const sit = String(row.situacao || '');
-  const codigo = /sem\s*pesquisa/i.test(sit) ? '1'
-    : (apto === true ? '5' : (apto === false ? '3' : null));
-  const c = classificar({ apto, data_validade: row.data_validade, codigo_retorno: codigo }, agora);
+  const sit = String(row.situacao || '').trim();
+  /* A OpenTech só dá validade de verdade quando o status é "Validado". Em
+     "Insuficiente" (e qualquer outro que não seja validado) ela devolve a DATA
+     DE HOJE como placeholder — não é "vence hoje", é falta de aprovação. Por
+     isso: validado → usa a validade real; "sem pesquisa" → sem pesquisa; todo o
+     resto (Insuficiente, Reprovado, Bloqueado…) → pendência, ignorando a data. */
+  const semPesquisa = /sem\s*pesquisa/i.test(sit);
+  const validado = apto === true || /validad|aprovad|liberad|^apto\b/i.test(sit);
+  const codigo = !sit ? null : (semPesquisa ? '1' : (validado ? '5' : '3'));
+  // Validade só vale quando o status é validado; nos outros, a data é placeholder.
+  const validadeReal = codigo === '5' ? (row.data_validade || null) : null;
+  const c = classificar({ apto, data_validade: validadeReal, codigo_retorno: codigo }, agora);
   const s = SITUACAO[c.situacao];
   return {
     situacao: c.situacao,
@@ -184,10 +192,10 @@ function registroOpentech(row, agora = new Date()) {
     tom: s.tom,
     vence_em_dias: c.venceEmDias,
     apto,
-    situacao_servico: row.situacao || null, // o texto cru da OpenTech ("Validado", "SEM PESQUISA")
+    situacao_servico: row.situacao || null, // o texto cru da OpenTech ("Validado", "Insuficiente", "SEM PESQUISA")
     placa_consultada: row.placa_consultada || null,
     data_pesquisa: row.data_pesquisa || null,
-    data_validade: row.data_validade || null,
+    data_validade: validadeReal, // null quando não é "Validado" (a data vinda seria placeholder de hoje)
     consultado_em: row.consultado_em || null,
     consultado_por: row.consultado_por || null,
   };
