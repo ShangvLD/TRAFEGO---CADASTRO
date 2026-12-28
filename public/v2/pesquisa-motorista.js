@@ -238,6 +238,7 @@
   let filtro = null;          // id de situação, ou null = todas
   let busca = '';
   let proprietarioF = '';     // filtro "Proprietário" da aba lateral (trecho do nome)
+  let tipoF = '';             // filtro "Frota (tipo)" — só no veículo (coluna Frota do WR)
   let ocupado = null;         // chave do motorista que está sendo atualizado
   // Com o Datapar a lista passa de 7 mil motoristas: a tabela desenha em
   // páginas de PASSO linhas ("Mostrar mais"). Mudou filtro, aba ou busca: volta ao início.
@@ -420,10 +421,12 @@
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const propDe = (m) => (m.proprietario ? m.proprietario.toLocaleUpperCase('pt-BR') : '');
   const casaProprietario = (m) => !proprietarioF || semAcento(m.proprietario).includes(semAcento(proprietarioF));
-  /** O recorte da tela (muda os cards E a lista): vínculo + proprietário (e os
-      campos do WR, só no motorista). O vínculo vale para motorista E veículo. */
+  /** Filtro "Frota (tipo)" — só no veículo (coluna Frota do WR). */
+  const casaTipo = (m) => ehMotorista() || !tipoF || (m.tipo_veiculo || '') === tipoF;
+  /** O recorte da tela (muda os cards E a lista): vínculo + proprietário + tipo
+      (no veículo) e os campos do WR (no motorista). O vínculo vale para os dois. */
   const noRecorte = (m) => (vinculo === 'todos' || vinculoDe(m) === vinculo)
-    && (!ehMotorista() || casaWR(m)) && casaProprietario(m);
+    && (!ehMotorista() || casaWR(m)) && casaProprietario(m) && casaTipo(m);
 
   /** Busca: nome ou CPF no motorista; placa, proprietário ou motorista no veículo. */
   function casaBusca(m, b, bDig) {
@@ -451,6 +454,7 @@
         : wrF[c.id];
       l.push({ k: 'wr:' + c.id, t: c.rotulo + ': ' + valor });
     });
+    if (tipoF) l.push({ k: 'tipo', t: 'Frota: ' + tipoF });
     if (proprietarioF) l.push({ k: 'prop', t: 'Proprietário: ' + proprietarioF });
     if (filtro) l.push({ k: 'sit', t: rotuloDoFiltro() });
     return l;
@@ -516,7 +520,7 @@
       .filter(casaFiltro)
       .filter((m) => casaBusca(m, b, bDig))
       .sort(ordem);
-    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, filtro, busca].join('|');
+    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, tipoF, filtro, busca].join('|');
     if (sig !== assinatura) { assinatura = sig; limite = PASSO; }
     const visiveis = lista.slice(0, limite);
     const resta = lista.length - visiveis.length;
@@ -622,10 +626,9 @@
   }
   /** Cavalo/carreta: a placa e o motorista da solicitação mais recente (+ quantos outros). */
   function celPlaca(v, extra) {
-    const m0 = v.motoristas[0];
-    const mais = v.motoristas.length - 1;
-    const quem = m0 ? 'Motorista: ' + (m0.nome || 'CPF ' + m0.cpf) + (mais > 0 ? ' (+' + mais + ')' : '') : V_POR_ID[v.vinculo || 'sem'].rotulo;
-    return `<td class="c-nome${extra || ''}"><span class="principal-txt num pb-placa">${esc(v.placa)}</span><span class="sub">${esc(quem)}</span></td>`;
+    // Subtítulo: vínculo (da Classificação do WR) · tipo (da coluna Frota do WR).
+    const sub = [V_POR_ID[v.vinculo || 'sem'].rotulo, v.tipo_veiculo].filter(Boolean).join(' · ');
+    return `<td class="c-nome${extra || ''}"><span class="principal-txt num pb-placa">${esc(v.placa)}</span><span class="sub">${esc(sub)}</span></td>`;
   }
   /** Proprietário que acompanhou o motorista no Forms (o da solicitação mais nova). */
   function celProp(m, extra) {
@@ -773,7 +776,7 @@
   function trocarAlvo(novo, el) {
     if (!A_POR_ID[novo]) return;
     if (novo !== alvo) {
-      alvo = novo; C.PREF.gravar('pesq-alvo', alvo); filtro = null; busca = '';
+      alvo = novo; C.PREF.gravar('pesq-alvo', alvo); filtro = null; busca = ''; tipoF = '';
       desenhar(el);
     }
     const a = $('#pb-aba-' + alvo, el); if (a) a.focus();
@@ -789,6 +792,7 @@
     if (k === 'vinc') { vinculo = 'todos'; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
     if (k.indexOf('wr:') === 0) { delete wrF[k.slice(3)]; filtro = null; }
     if (k === 'prop') { proprietarioF = ''; filtro = null; }
+    if (k === 'tipo') { tipoF = ''; filtro = null; }
     if (k === 'sit') filtro = null;
   }
   function abrirFiltros(el) {
@@ -829,6 +833,14 @@
         const n = cadastro.filter((m) => vinculoDe(m) === v.id).length;
         return `<option value="${v.id}" ${vinculo === v.id ? 'selected' : ''} ${n || vinculo === v.id ? '' : 'disabled'}>${esc(v.rotulo)} (${n})</option>`;
       }).join('')}
+    </select>`;
+    // Frota (tipo) — só no veículo: os valores da coluna "Frota" do WR, com contagem.
+    const tiposV = {};
+    if (!mot) cadastro.forEach((m) => { const t = m.tipo_veiculo || ''; if (t) tiposV[t] = (tiposV[t] || 0) + 1; });
+    const selFrota = `<select id="pf-tipo">
+      <option value="" ${!tipoF ? 'selected' : ''}>Todos (${cadastro.length})</option>
+      ${Object.keys(tiposV).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((t) =>
+        `<option value="${esc(t)}" ${tipoF === t ? 'selected' : ''}>${esc(t)} (${tiposV[t]})</option>`).join('')}
     </select>`;
     const camposWR = CAMPOS_WR.map((c) => {
       const vals = valoresWR(cadastro, c.id);
@@ -874,7 +886,8 @@
         ${mot ? secao('person', 'Motorista',
           campoF('Vínculo', selVinc, 'Vem da classificação do motorista no Datapar (só os ativos).') + camposWR)
           : secao('local_shipping', 'Veículo',
-          campoF('Vínculo', selVinc, 'Frota, agregado ou terceiro — do retorno da Opentech por placa, ou da classificação do veículo no Datapar.', true))}
+          campoF('Classificação', selVinc, 'O vínculo do veículo, da coluna Classificação do WR: Frota (próprio = Jomed), Agregado ou Terceiro.', true)
+          + campoF('Frota', selFrota, 'O tipo do veículo, da coluna Frota do WR (cavalo mecânico, cavalo trucado, semi-reboque...).', true))}
         ${secao('business', 'Proprietário',
           campoF(mot ? 'Nome do proprietário' : 'Proprietário da placa', buscaProp, null, true))}
       </div>`,
@@ -882,7 +895,7 @@
       aoAbrir: (g) => {
         const voltar = () => { const f = $('#pb-filtros', el); if (f) f.focus(); };
         $('[data-acao=limpar]', g).addEventListener('click', () => {
-          ['ger', 'vinc', 'prop', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro);
+          ['ger', 'vinc', 'prop', 'tipo', 'sit'].concat(CAMPOS_WR.map((c) => 'wr:' + c.id)).forEach(tirarFiltro);
           C.fecharCamada(); desenhar(el); voltar();
         });
         $('[data-acao=aplicar]', g).addEventListener('click', () => {
@@ -907,6 +920,8 @@
           });
           const v = $('#pf-vinc', g) ? $('#pf-vinc', g).value : vinculo;
           if (v !== vinculo) { vinculo = v; C.PREF.gravar('pesq-vinculo', vinculo); filtro = null; }
+          const tp = $('#pf-tipo', g) ? $('#pf-tipo', g).value : tipoF;
+          if (tp !== tipoF) { tipoF = tp; filtro = null; }
           const p = $('#pf-prop', g).value.trim();
           if (p !== proprietarioF) { proprietarioF = p; filtro = null; }
           // Por último: trocar vínculo, campo do WR ou proprietário zera a
@@ -1012,8 +1027,10 @@
         proprietario: v.proprietario || null,
         motoristas: v.motoristas || [], pares: v.pares || [],
         solicitacoes: v.solicitacoes || 0, ultima: v.ultima_solicitacao || null,
-        // vínculo (frota/agregado/terceiro) e a pesquisa de VEÍCULO da OpenTech, por placa.
-        vinculo: v.vinculo || null, brk: null, opentech: v.opentech || null,
+        // vínculo (frota/agregado/terceiro), tipo (coluna Frota do WR) e a pesquisa
+        // de VEÍCULO da OpenTech, por placa.
+        vinculo: v.vinculo || null, tipo_veiculo: v.tipo_veiculo || null,
+        brk: null, opentech: v.opentech || null,
       }));
     });
     // A chave do motorista é o CPF (só dígitos): nem todo motorista está em

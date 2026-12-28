@@ -311,6 +311,26 @@ function vinculoDoOpentech(dsVinculo) {
   return null;
 }
 
+/* Vínculo do veículo pela coluna "Classificação" do WR, que traz "TIPO - VÍNCULO"
+   (ex.: "CAVALO MECANICO - TERCEIRO", "SEMI-REBOQUE - PROPRIO", "TRUCK - FROTA").
+   Próprio é Jomed (frota). Comodato/locado/interno/manobra/apoio/adm/diretoria
+   também são operados pela Jomed → frota. (Victor, 28/12/2026.) */
+function vinculoDoVeiculo(classificacao) {
+  const t = String(classificacao || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (/AGREGAD/.test(t)) return 'agregado';
+  if (/TERCEIR/.test(t)) return 'terceiro';
+  if (/PROPRIO|FROTA|COMODATO|LOCAD|INTERNO|MANOBRA|APOIO|ADM|DIRETORIA/.test(t)) return 'frota';
+  return null;
+}
+
+/* Tipo do veículo pela coluna "Frota" do WR, que traz "CÓDIGO - TIPO"
+   (ex.: "1 - CAVALO MECÂNICO", "10 - CAVALO MECÂNICO TRUCADO", "6 - SEMI-REBOQUE | BAU").
+   Tira só o código e devolve o texto do tipo. */
+function tipoDoVeiculo(frota) {
+  const s = String(frota || '').replace(/^\s*\d+\s*-\s*/, '').replace(/\s+/g, ' ').trim();
+  return s || null;
+}
+
 /* ---- Cavalos e carretas que vieram no Forms ---------------------------------
    Toda solicitação do Forms tem "PLACA CAVALO", "PLACA CARRETA" e um só
    "PROPRIETÁRIO" (o dono do conjunto naquela solicitação). Daqui sai:
@@ -519,7 +539,7 @@ function repositorioSql() {
       ).get();
       if (!t) return [];
       return db.prepare(
-        `SELECT placa, tipo_veiculo, marca, modelo, classificacao, proprietario, situacao, visto_em
+        `SELECT placa, tipo_veiculo, marca, modelo, classificacao, proprietario, frota, situacao, visto_em
            FROM veiculos_wr
           WHERE upper(trim(situacao)) = 'ATIVA'`
       ).all();
@@ -990,13 +1010,18 @@ function criar(opts = {}) {
         .sort((a, b) => a.placa.localeCompare(b.placa))
         .map(({ placa, wr, forms: f }) => {
           const ot = veicOtPorPlaca.get(placa) || null;
-          const vinculo = (ot && vinculoDoOpentech(ot.ds_vinculo))
-            || (wr ? vinculoDoDatapar(wr.classificacao) : null);
-          const proprietario = (f && f.proprietario)
-            || (wr && wr.proprietario ? String(wr.proprietario).replace(/\s+/g, ' ').trim() : null)
+          // Vínculo: a "Classificação" do WR manda (próprio = Jomed); OpenTech é reserva.
+          const vinculo = (wr ? vinculoDoVeiculo(wr.classificacao) : null)
+            || (ot && vinculoDoOpentech(ot.ds_vinculo))
+            || null;
+          // Proprietário: a coluna "Proprietário" do WR; frota/próprio sem dono = Jomed.
+          const proprietario = (wr && wr.proprietario ? String(wr.proprietario).replace(/\s+/g, ' ').trim() : null)
+            || (f && f.proprietario)
             || (vinculo === 'frota' ? PROPRIETARIO_FROTA : null);
           return {
             placa: formatarPlaca(placa), tipo: classe, vinculo, proprietario,
+            // Tipo detalhado (coluna "Frota" do WR): "Cavalo mecânico", "Cavalo mecânico trucado", "Semi-reboque | Bau"...
+            tipo_veiculo: wr ? tipoDoVeiculo(wr.frota) : null,
             marca: wr ? wr.marca || null : null,
             modelo: wr ? wr.modelo || null : null,
             // 2ª gerenciadora da tela, cache por placa (null = sem dado, mostra "—").
