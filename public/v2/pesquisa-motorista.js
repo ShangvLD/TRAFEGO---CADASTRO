@@ -249,7 +249,9 @@
   /* ---- Quem tem dado -------------------------------------------------------- */
   /** A gerenciadora tem dado para o que está na tela? Placa: nenhuma, por enquanto.
       OpenTech está "em teste" mas já tem cache real por CPF: entra para os motoristas. */
-  const temDado = (g) => (g.integracao === 'pronta' || g.id === 'opentech') && ehMotorista();
+  const temDado = (g) => (g.id === 'opentech') // motorista por CPF E veículo por placa
+    ? true
+    : (g.integracao === 'pronta' && ehMotorista()); // BrasilRisk: só motorista
   /** A resposta guardada de um motorista numa gerenciadora, ou null se não há dado.
       BrasilRisk e OpenTech leem o próprio registro por CPF; as demais ainda não têm. */
   const registro = (m, g) => {
@@ -458,6 +460,9 @@
     const g = todas ? null : G_POR_ID[gerId];
     const A = A_POR_ID[alvo];
     const mot = ehMotorista();
+    // Mostra os cards de situação (Pendência/Renovação/Em análise/Aprovado)
+    // sempre que a visão tem dado — motorista, e agora o veículo pela OpenTech.
+    const mostrarVered = mot || GERENCIADORAS.some(temDado);
     const nomeVisao = todas ? 'nas gerenciadoras' : 'na ' + g.nome;
     // Só no motorista uma gerenciadora sem integração vira tela vazia; no
     // veículo a lista aparece (placa e dono) e a situação fica "—".
@@ -528,17 +533,17 @@
         Só a <b>BrasilRisk</b> tem integração hoje. As colunas das outras gerenciadoras mostram "—" até a integração existir.</span></div>` : ''}
 
       ${!mot ? `<div class="alerta alerta--info">${ic('info')}<span>
-        <strong>A pesquisa de placa ainda não está integrada em nenhuma gerenciadora.</strong>
-        A lista mostra ${alvo === 'cavalo' ? 'os cavalos' : 'as carretas'} que vieram nas solicitações do Forms, a quem
-        ${alvo === 'cavalo' ? 'eles pertencem' : 'elas pertencem'} e com que motorista vieram. A situação fica "—" até a integração existir.</span></div>` : ''}
+        A lista traz a <strong>frota ativa do Datapar</strong> (${alvo === 'cavalo' ? 'cavalos' : 'carretas'}), cada placa com a
+        <strong>pesquisa da Opentech</strong> (situação e validade, por placa). O proprietário e os motoristas que vieram com
+        ${alvo === 'cavalo' ? 'o cavalo' : 'a carreta'} vêm das solicitações do Forms. As outras gerenciadoras mostram "—" até terem integração de placa.</span></div>` : ''}
 
       ${total ? '' : cadastro.length ? C.estado('filtro', 'Nenhum resultado com esses filtros',
         'Mude ou limpe os filtros (botão Filtros, no topo).') : mot ? C.estado('vazio', 'Nenhum motorista no cadastro',
         'Quando houver condutores cadastrados, a situação da pesquisa de cada um aparece aqui.')
-        : C.estado('vazio', alvo === 'cavalo' ? 'Nenhum cavalo nas solicitações' : 'Nenhuma carreta nas solicitações',
-          'Quando uma solicitação do Forms trouxer a placa, ' + oVeic + ' aparece aqui.')}
+        : C.estado('vazio', alvo === 'cavalo' ? 'Nenhum cavalo na frota ativa' : 'Nenhuma carreta na frota ativa',
+          'Quando o robô de veículos trouxer a placa (frota ativa do Datapar), ' + oVeic + ' aparece aqui.')}
 
-      <div class="grade-kpis grade-kpis--4">${mot ? VEREDITOS.map((v) => kpiFiltro(v.id,
+      <div class="grade-kpis grade-kpis--4">${mostrarVered ? VEREDITOS.map((v) => kpiFiltro(v.id,
         kpi(v.rotulo, total ? cVer[v.id] : null, v.apoio, cVer[v.id] ? v.chip : null,
           v.ajuda + ' Clique para ver só esses na lista.' + geral))).join('') : kpisVeiculo(base, A)}
       </div>
@@ -563,8 +568,8 @@
         ${todas ? 'Para atualizar, escolha a gerenciadora em Filtros ou abra o motorista.'
           : 'Só o botão <b>Atualizar</b> consulta a ' + esc(g.nome) + ','} Há um limite de ${TETO_POR_MIN} atualizações por minuto por pessoa.
         O vínculo (agregado, terceiro, frota, candidato) vem da classificação no Datapar (só ativos): quem não está no Datapar aparece como "Sem vínculo".`
-        : `Placa e proprietário vêm das solicitações do Forms. O proprietário é o da solicitação mais recente que trouxe
-        ${alvo === 'cavalo' ? 'este cavalo' : 'esta carreta'}. Abra a linha para ver os motoristas e o conjunto.`}</p>` : ''}`);
+        : `A frota vem do Datapar (robô de veículos, só os ativos); a situação e a validade, da Opentech por placa.
+        O proprietário e os motoristas que vieram com ${alvo === 'cavalo' ? 'o cavalo' : 'a carreta'} vêm do Forms. Abra a linha para ver os motoristas e o conjunto.`}</p>` : ''}`);
 
     ligar(el);
   }
@@ -623,7 +628,7 @@
   function celPlaca(v, extra) {
     const m0 = v.motoristas[0];
     const mais = v.motoristas.length - 1;
-    const quem = m0 ? 'Motorista: ' + (m0.nome || 'CPF ' + m0.cpf) + (mais > 0 ? ' (+' + mais + ')' : '') : 'Sem motorista na solicitação';
+    const quem = m0 ? 'Motorista: ' + (m0.nome || 'CPF ' + m0.cpf) + (mais > 0 ? ' (+' + mais + ')' : '') : V_POR_ID[v.vinculo || 'sem'].rotulo;
     return `<td class="c-nome${extra || ''}"><span class="principal-txt num pb-placa">${esc(v.placa)}</span><span class="sub">${esc(quem)}</span></td>`;
   }
   /** Proprietário que acompanhou o motorista no Forms (o da solicitação mais nova). */
@@ -634,10 +639,14 @@
   function linhaUma(m, g) {
     const r = registro(m, g);
     const v = textoValidade(r);
+    // Motorista: chip quando há resposta guardada. Veículo: chip quando a
+    // gerenciadora é integrada para placa (OpenTech) — "sem dado" se ainda não
+    // foi coletado, nunca "—" (que seria "sem integração").
+    const temSit = ehMotorista() ? !!r : temDado(g);
     return `<tr tabindex="0" data-abrir="${esc(m.chave)}" aria-label="Abrir ${esc(m.nome)}">
       ${celNome(m)}
       ${celProp(m)}
-      <td>${m.brk ? chipSit(situacaoDe(r)) : '<span class="mudo" title="A pesquisa de placa ainda não está integrada">—</span>'}</td>
+      <td>${temSit ? chipSit(situacaoDe(r)) : '<span class="mudo" title="Sem integração com a ' + esc(g.nome) + '">—</span>'}</td>
       <td class="nw"><span class="num">${esc(v.data)}</span><span class="sub">${esc(v.apoio)}</span></td>
       <td class="nw mudo grade-esconde-movel">${esc(textoConsulta(r))}</td>
       <td class="dir nw">${botaoAtualizar(m, g)}</td>
@@ -1005,7 +1014,8 @@
         proprietario: v.proprietario || null,
         motoristas: v.motoristas || [], pares: v.pares || [],
         solicitacoes: v.solicitacoes || 0, ultima: v.ultima_solicitacao || null,
-        vinculo: null, brk: null, opentech: null,
+        // vínculo (frota/agregado/terceiro) e a pesquisa de VEÍCULO da OpenTech, por placa.
+        vinculo: v.vinculo || null, brk: null, opentech: v.opentech || null,
       }));
     });
     // A chave do motorista é o CPF (só dígitos): nem todo motorista está em
