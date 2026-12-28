@@ -239,3 +239,57 @@ segredo errado, Bearer, `x-carga-secret`, corpo com CPF ignorado, `no-store`).
 
 O arquivo era citado aqui desde 21/12/2026 mas **não existia no repositório**;
 foi escrito em 24/12/2026, junto com o chamador, antes de ligar a carga.
+
+---
+
+## 10. A OpenTech é irmã, mas roda na VM (não no portal)
+
+A OpenTech (SGR) tem a **mesma cadência de 30 min**, mas por um caminho
+diferente da BRK. A OpenTech fica atrás de um **desafio intermitente do
+Cloudflare** que só passa de um **IP conhecido**. Quem tem IP fixo é a VM — a
+mesma máquina que já roda os robôs do WR e a carga da BRK. Por isso a consulta
+à OpenTech **sai da VM e grava direto no banco** (`CARGA_DATABASE_URL`), **sem
+passar pelo portal**. Não há rota `/api/carga-opentech`: seria inútil, porque
+a chamada precisa sair do IP da VM.
+
+As duas peças, irmãs das da BRK:
+
+| Arquivo | O que faz |
+|---|---|
+| `API_Opentech/coletor-pesquisa.js` | consulta a OpenTech e faz upsert em `pesquisa_opentech`; escreve **uma linha** de resumo |
+| `API_Opentech/coletor-pesquisa.cmd` | entra na raiz do projeto, chama o script, guarda em `logs/coletor-opentech.log` |
+
+**O que cada rodada faz** (leva pequena, para não castigar a API):
+
+1. Motoristas ATIVOS do WR **ainda sem pesquisa**, na ordem de vínculo
+   **FROTA → AGREGADO → TERCEIRO**.
+2. Se sobrar vaga na leva: **revalida** os que já têm pesquisa mas estão
+   vencidos / vencendo em até 30 dias, dos mais antigos para os mais novos.
+
+A pesquisa é **do motorista** (independe da placa): consulta com uma placa
+válida fixa da casa. Padrões ajustáveis por variável de ambiente:
+`OT_COLETOR_LOTE` (30 consultas/rodada), `OT_COLETOR_PASSO_MS` (6300 ms ≈ 9/min,
+abaixo do teto de 10/min do próprio cliente), `OT_COLETOR_PLACA`,
+`OT_COLETOR_REVAL_DIAS` (30).
+
+**Segredos:** usuário/senha ficam em `API_Opentech/.env` (nunca impressos); a
+string do banco em `.env` da raiz (`CARGA_DATABASE_URL`). A produção é liberada
+só no agendador (`OT_PERMITIR_PRODUCAO` no processo), **nunca persistida no .env**.
+
+**A tarefa agendada** (uma vez, num Prompt de Comando como administrador,
+trocando o caminho pelo da cópia do projeto na VM):
+
+```
+schtasks /Create /TN "TRAFEGO - Coletor pesquisa OpenTech" /SC MINUTE /MO 30 /F /TR "wscript.exe \"C:\dev\TRAFEGO---CADASTRO\scripts\rodar_oculto.vbs\" ..\API_Opentech\coletor-pesquisa.cmd"
+```
+
+É o mesmo desenho das tarefas do espelho do canal e da carga da BRK — só muda
+o `.cmd` chamado e o intervalo (30 min). Para conferir:
+`type logs\coletor-opentech.log` mostra uma linha por rodada:
+
+```
+2026-12-28 16:18:23  ok  fila=2 ok=2 sem=0 falhas=0  [novos=2 revalida=0 lote=2]
+```
+
+A 1ª carga dos **frotas** (303) já foi feita à mão em 28/12/2026; a partir
+daí a tarefa de 30 min cobre agregados, terceiros e as revalidações sozinha.
