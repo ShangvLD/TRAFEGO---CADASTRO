@@ -964,12 +964,12 @@ function criar(opts = {}) {
     const condutorDoCpf = new Map([...porCpf.values()].map((m) => [m.cpf, m.condutor_id]));
     const nomeDoCpf = new Map([...porCpf.values()].map((m) => [m.cpf, m.nome]));
 
-    /* AS ABAS CAVALOS/CARRETAS: a FROTA ATIVA inteira do WR (o robô de veículos),
-       cada placa com a validade da pesquisa de VEÍCULO da OpenTech, enriquecida
-       pelo Forms (proprietário, motoristas que vieram com a placa, o conjunto).
-       Chaveado por placa normalizada; a classe (cavalo/carreta) vem do tipo do WR,
-       e o Forms só acrescenta o que a frota não tem. Placa que só veio no Forms
-       (não está na frota ativa) ainda aparece, para ninguém sumir da tela. */
+    /* AS ABAS CAVALOS/CARRETAS: SÓ a FROTA ATIVA do WR (o robô de veículos; a
+       consulta já filtra situacao='Ativa'), cada placa com a validade da pesquisa
+       de VEÍCULO da OpenTech, enriquecida pelo Forms (proprietário, motoristas que
+       vieram com a placa, o conjunto). Chaveado por placa normalizada; a classe
+       (cavalo/carreta) vem do tipo do WR. Placa que veio só no Forms e NÃO está na
+       frota ativa não entra: a tela mostra apenas os veículos "Ativa". */
     const porPlaca = { cavalo: new Map(), carreta: new Map() };
     const achar = (pl) => porPlaca.cavalo.get(pl) || porPlaca.carreta.get(pl);
     for (const w of veicWr) {
@@ -981,8 +981,7 @@ function criar(opts = {}) {
     for (const tipo of ['cavalo', 'carreta']) {
       for (const v of frota.veiculos[tipo]) {
         const existente = achar(v.placa);
-        if (existente) { existente.forms = v; continue; } // já está na frota: só enriquece
-        porPlaca[tipo].set(v.placa, { placa: v.placa, classe: tipo, wr: null, forms: v });
+        if (existente) existente.forms = v; // só a frota ativa entra; o Forms só enriquece
       }
     }
     const veiculos = {};
