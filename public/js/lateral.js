@@ -331,25 +331,16 @@
        -------------------------------------------------------------------- */
     function montarTopo() {
         if (document.querySelector('.lx-topo')) return;
-        var titulo = String(document.title || '').split(/\s+[—|-]\s+/)[0];
-        var meta = document.querySelector('meta[name="subtitulo"]');
+        // Só o botão de três traços: o título e o subtítulo da página já vêm no
+        // cabeçalho que cada tela desenha (antes apareciam aqui também, e ficava
+        // repetido em todas as páginas).
         var topo = document.createElement('header');
-        topo.className = 'lx-topo';
+        topo.className = 'lx-topo lx-topo--so-menu';
         topo.innerHTML = '<button type="button" class="lx-topo__menu" aria-label="Abrir ou recolher o menu">' +
-            '<span class="material-symbols-rounded">menu</span></button>' +
-            '<div class="lx-topo__titulo"><h1>' + esc(titulo) + '</h1>' +
-            (meta && meta.content ? '<p>' + esc(meta.content) + '</p>' : '') + '</div>';
+            '<span class="material-symbols-rounded">menu</span></button>';
         topo.querySelector('button').addEventListener('click', function () {
             aplicarModo(raiz.classList.contains('lx--aberta') ? 'recolhida' : 'aberta');
         });
-        // A página pode trocar o título depois de carregar (o formulário de
-        // cada módulo faz isso): a barra acompanha.
-        var tag = document.querySelector('title');
-        if (tag && window.MutationObserver) {
-            new MutationObserver(function () {
-                topo.querySelector('h1').textContent = String(document.title || '').split(/\s+[—|-]\s+/)[0];
-            }).observe(tag, { childList: true, characterData: true, subtree: true });
-        }
         var cab = document.querySelector('.app-header');
         if (cab && cab.parentNode) cab.parentNode.insertBefore(topo, cab.nextSibling);
         else document.body.insertBefore(topo, raiz.nextSibling);
