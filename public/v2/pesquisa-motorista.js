@@ -247,10 +247,16 @@
   const minhasAtualizacoes = []; // instantes (ms) das minhas atualizações, para o teto
 
   /* ---- Quem tem dado -------------------------------------------------------- */
-  /** A gerenciadora tem dado para o que está na tela? Placa: nenhuma, por enquanto. */
-  const temDado = (g) => g.integracao === 'pronta' && ehMotorista();
-  /** A resposta guardada de um motorista numa gerenciadora, ou null se não há integração. */
-  const registro = (m, g) => (g.integracao === 'pronta' && g.id === 'brasilrisk' ? m.brk || null : null); // veículo: brk null
+  /** A gerenciadora tem dado para o que está na tela? Placa: nenhuma, por enquanto.
+      OpenTech está "em teste" mas já tem cache real por CPF: entra para os motoristas. */
+  const temDado = (g) => (g.integracao === 'pronta' || g.id === 'opentech') && ehMotorista();
+  /** A resposta guardada de um motorista numa gerenciadora, ou null se não há dado.
+      BrasilRisk e OpenTech leem o próprio registro por CPF; as demais ainda não têm. */
+  const registro = (m, g) => {
+    if (g.id === 'brasilrisk' && g.integracao === 'pronta') return m.brk || null;
+    if (g.id === 'opentech') return m.opentech || null; // só motorista; veículo é null
+    return null;
+  };
   /** Os itens da aba atual (motoristas, cavalos ou carretas), sem filtro. */
   const itensDoAlvo = () => (ehMotorista() ? MOTORISTAS || [] : VEICULOS[alvo] || []);
 
@@ -971,7 +977,7 @@
         proprietario: v.proprietario || null,
         motoristas: v.motoristas || [], pares: v.pares || [],
         solicitacoes: v.solicitacoes || 0, ultima: v.ultima_solicitacao || null,
-        vinculo: null, brk: null,
+        vinculo: null, brk: null, opentech: null,
       }));
     });
     // A chave do motorista é o CPF (só dígitos): nem todo motorista está em
@@ -989,6 +995,7 @@
       forms: it.forms || null,
       datapar: it.datapar || null,
       brk: it,
+      opentech: it.opentech || null,
     }));
   }
 

@@ -27,16 +27,22 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 
 const NS = 'http://tempuri.org/';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 // Lista fechada. Parâmetros na ordem do WSDL (o ASMX é sensível à ordem).
 const OPERACOES_PERMITIDAS = {
   sgrCheckListConsulta: ['chaveacesso', 'nrplaca', 'cdcli', 'cdpas', 'cdSolicCheckList'],
+  // "Executa consulta" (leitura): situação/validade da pesquisa do motorista por CPF.
+  sgrConsultarMotoristaVeiculos: ['chaveacesso', 'cdpas', 'cdcliente', 'cdPaisoOrigemMot', 'cpfMot',
+    'cdpaisorigemplaca1', 'nrplaca1', 'cdpaisorigemplaca2', 'nrplaca2', 'cdpaisorigemplaca3', 'nrplaca3'],
   // Autenticação, não negócio: troca usuário/senha por uma chave. Não gera AE nem altera cadastro.
   sgrLogin: ['usuario', 'senha', 'dominio'],
 };
-const INTEIROS = new Set(['cdcli', 'cdpas', 'cdSolicCheckList']);
+const INTEIROS = new Set(['cdcli', 'cdpas', 'cdSolicCheckList',
+  'cdcliente', 'cdPaisoOrigemMot', 'cdpaisorigemplaca1', 'cdpaisorigemplaca2', 'cdpaisorigemplaca3']);
 
 function lerEnv(dir) {
   const arq = path.join(dir, '.env');
@@ -63,6 +69,68 @@ const campo = (xml, nome) => {
 };
 const placaLimpa = (p) => String(p == null ? '' : p).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+/** Normaliza data para aaaa-mm-dd. Aceita ISO (2027-01-23T...) e dd/mm/aaaa. Sem match, devolve cru. */
+const dataIso = (v) => {
+  const s = String(v == null ? '' : v);
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);       // 2027-01-23T10:23:29-03:00
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const br = s.match(/(\d{2})\/(\d{2})\/(\d{4})/);        // 23/01/2027 10:23:29
+  return br ? `${br[3]}-${br[2]}-${br[1]}` : (s || null);
+};
+
+/** Pega o 1º valor de uma tag dentro de um bloco de texto. */
+const tagTexto = (bloco, n) => {
+  const m = String(bloco).match(new RegExp(`<${n}\\b[^>]*>([\\s\\S]*?)</${n}>`, 'i'));
+  return m ? (m[1].trim() || null) : null;
+};
+
+/**
+ * Extrai a validade da PESQUISA do motorista de sgrConsultarMotoristaVeiculos
+ * (bloco ConsultaPFResponse do ReturnDataset). Análogo ao pesquisa_brk: situação
+ * + validade. NÃO lê o campo SENHA de propósito (não deve ser guardado).
+ * null = sem pesquisa para o par CPF+placa.
+ */
+function extrairPesquisaMotorista(texto) {
+  const b = String(texto).match(/<ConsultaPFResponse\b[^>]*>([\s\S]*?)<\/ConsultaPFResponse>/i);
+  if (!b) return null;
+  const g = (n) => tagTexto(b[1], n);
+  const exp = g('DTEXPIRACAO');
+  const v = String(texto).match(/<ConsultaVeiculoResponse\b[^>]*>([\s\S]*?)<\/ConsultaVeiculoResponse>/i);
+  return {
+    cpf: g('CPF'),
+    nome: g('DSNOME'),
+    situacao: g('DSSITUACAO'),
+    flSituacao: g('FLSITPF'),           // flag de situação (código)
+    dataPesquisa: dataIso(g('DTCONSULTA')),
+    dataValidade: dataIso(exp),
+    dataValidadeBruta: exp,
+    qtViagens: g('QTVIAGEM'),
+    qtViagensCliente: g('QTVIAGCLIENTE'),
+    motivo: g('DSMOTIVO') || g('DSMOTIVOSUSP'),
+    placa: v ? tagTexto(v[1], 'NRPLACA') : null,
+    situacaoVeiculo: v ? tagTexto(v[1], 'FLSITVEIC') : null,
+  };
+}
+
+/** Extrai a 1ª linha <CheckList> do ReturnDataset (diffgram). null = sem checklist para a placa. */
+function extrairChecklist(texto) {
+  const bloco = String(texto).match(/<CheckList\b[^>]*>([\s\S]*?)<\/CheckList>/i);
+  if (!bloco) return null;
+  const b = bloco[1];
+  const g = (n) => { const m = b.match(new RegExp(`<${n}\\b[^>]*>([\\s\\S]*?)</${n}>`, 'i')); return m ? m[1].trim() || null : null; };
+  const exp = g('DataExpiracao');
+  return {
+    codChecklist: g('CodChecklist'),
+    nrPlaca: g('NrPlaca'),
+    situacao: g('Situacao'),
+    dataInclusao: dataIso(g('DataInclusao')),
+    dataInicio: dataIso(g('DataInicio')),
+    dataConclusao: dataIso(g('DataConclusao')),
+    dataExpiracao: dataIso(exp),
+    dataExpiracaoBruta: exp, // guarda o horário também, para não perder "23:59:59"
+  };
+}
+
 function criarLimitador({ intervaloMs, maxPorJanela, janelaMs }) {
   let ultima = 0;
   let marcas = [];
@@ -87,25 +155,88 @@ function criarMemoria(ttlMs) {
   };
 }
 
-function transporteReal() {
+const envelopeDe = (corpo) =>
+  '<?xml version="1.0" encoding="utf-8"?>' +
+  '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">' +
+  `<soap:Body>${corpo}</soap:Body></soap:Envelope>`;
+
+const ehCloudflare = (status, texto) => status === 403 && /cloudflare/i.test(texto || '');
+// O serviço SEMPRE responde num envelope SOAP. Qualquer outra coisa (página de
+// desafio do Cloudflare, HTML de erro) — venha com status 200, 403 ou 500 — NÃO é
+// resposta do serviço e deve ser re-tentada.
+const ehRespostaSoap = (texto) => /<(?:\w+:)?Envelope[\s>]/i.test(String(texto || ''));
+const bloqueado = (texto) => !ehRespostaSoap(texto);
+
+/**
+ * Transporte via curl. O endereço é protegido pelo Cloudflare, que bloqueia o
+ * fingerprint TLS do fetch nativo do Node (undici) mesmo com User-Agent de navegador;
+ * o curl passa. O envelope (que leva senha/chave) vai por STDIN, nunca na linha de
+ * comando, para não aparecer na lista de processos. --fail-with-body mantém o corpo
+ * mesmo em HTTP de erro; -S sem -v não imprime a senha.
+ */
+function chamarCurl({ url, acao, envelope, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      '-s', '-S', '--max-time', String(Math.ceil(timeoutMs / 1000)),
+      '-X', 'POST', url,
+      '-H', 'Content-Type: text/xml; charset=utf-8',
+      '-H', 'SOAPAction: ' + NS + acao,
+      '-H', 'User-Agent: ' + UA,
+      '-w', '\n__HTTP__%{http_code}',
+      '--data-binary', '@-', // corpo pelo stdin
+    ];
+    const p = spawn('curl', args, { windowsHide: true });
+    let out = '', err = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('error', (e) => reject(new Error('curl indisponível: ' + e.message)));
+    p.on('close', (code) => {
+      if (code !== 0 && !out) return reject(new Error('curl saiu ' + code + (err ? ': ' + err.trim() : '')));
+      const m = out.match(/\n__HTTP__(\d+)\s*$/);
+      const status = m ? parseInt(m[1], 10) : 0;
+      resolve({ status, texto: out.replace(/\n__HTTP__\d+\s*$/, '') });
+    });
+    p.stdin.end(envelope);
+  });
+}
+
+async function umaTentativa({ url, acao, envelope, timeoutMs }) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/xml; charset=utf-8', 'SOAPAction': NS + acao, 'User-Agent': UA },
+      body: envelope,
+      signal: ctrl.signal,
+      // A senha/chave vão no corpo: nunca seguir redirecionamento para outro endereço.
+      redirect: 'error',
+    });
+    const texto = await r.text();
+    // Não veio envelope SOAP (Cloudflare/HTML): tenta o curl, cujo fingerprint às vezes passa.
+    if (bloqueado(texto)) return chamarCurl({ url, acao, envelope, timeoutMs });
+    return { status: r.status, texto };
+  } catch (e) {
+    try { return await chamarCurl({ url, acao, envelope, timeoutMs }); }
+    catch (_) { throw e; }
+  } finally { clearTimeout(t); }
+}
+
+function transporteReal(cfg = {}) {
+  // O Cloudflare na frente do endereço aplica desafio de bot INTERMITENTE (só ~1 em 4
+  // passa). Enquanto a OpenTech não isenta o endpoint, re-tenta algumas vezes a MESMA
+  // chamada de negócio (não conta no limitador: é um único pedido do usuário).
+  const maxTentativas = Math.max(1, Number(cfg.cfTentativas || 4));
+  const esperaMs = Number(cfg.cfEsperaMs || 800);
   return async function chamar({ url, acao, corpo, timeoutMs }) {
-    const envelope =
-      '<?xml version="1.0" encoding="utf-8"?>' +
-      '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">' +
-      `<soap:Body>${corpo}</soap:Body></soap:Envelope>`;
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), timeoutMs);
-    try {
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/xml; charset=utf-8', 'SOAPAction': NS + acao },
-        body: envelope,
-        signal: ctrl.signal,
-        // A senha/chave vão no corpo: nunca seguir redirecionamento para outro endereço.
-        redirect: 'error',
-      });
-      return { status: r.status, texto: await r.text() };
-    } finally { clearTimeout(t); }
+    const envelope = envelopeDe(corpo);
+    let ultima;
+    for (let i = 0; i < maxTentativas; i++) {
+      ultima = await umaTentativa({ url, acao, envelope, timeoutMs });
+      if (!bloqueado(ultima.texto)) return ultima; // chegou resposta SOAP de verdade
+      if (i < maxTentativas - 1) await new Promise((r) => setTimeout(r, esperaMs));
+    }
+    return ultima; // esgotou: devolve o último bloqueio, para o chamador reportar
   };
 }
 
@@ -128,7 +259,10 @@ function criar(opts = {}) {
     janelaMs: Number(env.OT_JANELA_MS || 60000),
   });
   const memoria = opts.memoria || criarMemoria(Number(opts.ttlMs || 10 * 60000));
-  const transporte = opts.transporte || transporteReal();
+  const transporte = opts.transporte || transporteReal({
+    cfTentativas: env.OT_CF_TENTATIVAS,
+    cfEsperaMs: env.OT_CF_ESPERA_MS,
+  });
 
   /** Tira chave, senha e usuário de qualquer texto que vá para log/tela. */
   const mascarar = (txt) => {
@@ -153,12 +287,18 @@ function criar(opts = {}) {
     const falha = campo(texto, 'faultstring');
     if (falha) return { falhaSoap: mascarar(falha) };
     const chaveBruta = campo(texto, 'ReturnKey');
-    return {
+    const dados = {
       returnId: campo(texto, 'ReturnID'),
       descricao: mascarar(campo(texto, 'ReturnDescription')),
       // No login o ReturnKey é a chave nova: login() a guarda em memória e a tira daqui.
       chaveRetorno: operacao === 'sgrLogin' ? chaveBruta : mascarar(chaveBruta),
     };
+    // sgrCheckListConsulta devolve o resultado num DataSet (ReturnDataset/diffgram),
+    // NÃO no ReturnKey. A linha <CheckList> traz situação e validade do veículo.
+    if (operacao === 'sgrCheckListConsulta') dados.checklist = extrairChecklist(texto);
+    // sgrConsultarMotoristaVeiculos: a validade da PESQUISA do motorista (DTEXPIRACAO).
+    if (operacao === 'sgrConsultarMotoristaVeiculos') dados.pesquisa = extrairPesquisaMotorista(texto);
+    return dados;
   }
 
   /** Núcleo: trava de operação, ritmo, rede com redundância. */
@@ -202,17 +342,19 @@ function criar(opts = {}) {
       try {
         const resp = await transporte({ url: urls[i], acao: operacao, corpo, timeoutMs });
         const dados = interpreta(resp.texto, operacao);
+        // Depuração: resposta crua MASCARADA (sem chave/senha), só quando pedido.
+        if (opts.debugRaw) dados.raw = mascarar(resp.texto);
         dados.httpStatus = resp.status;
         dados.endereco = i + 1;
         dados.ambiente = ambiente;
         dados.consultadoEm = new Date().toISOString();
-        // HTTP de erro SEM resposta SOAP não é resposta do serviço (ex.: página de proteção do
-        // Cloudflare). Mostrar isso como "resposta com campos vazios" enganaria.
-        if (resp.status >= 400 && !dados.falhaSoap) {
+        // Resposta que NÃO é um envelope SOAP (página do Cloudflare / HTML de erro), venha
+        // com o status que vier. As re-tentativas do transporte já se esgotaram aqui.
+        if (!ehRespostaSoap(resp.texto)) {
           const cf = /cloudflare/i.test(resp.texto);
-          return { origem: 'erro', motivo: 'http', httpStatus: resp.status, endereco: i + 1, ambiente,
-            erro: cf ? `HTTP ${resp.status}: bloqueado pelo Cloudflare (página de proteção, não é resposta do serviço)`
-                     : `HTTP ${resp.status} sem resposta SOAP` };
+          return { origem: 'erro', motivo: cf ? 'cloudflare' : 'http', httpStatus: resp.status, endereco: i + 1, ambiente,
+            erro: cf ? `bloqueado pelo Cloudflare após as re-tentativas (página de proteção, não é resposta do serviço)`
+                     : `HTTP ${resp.status}: resposta não-SOAP (bloqueio/erro do gateway, não é resposta do serviço)` };
         }
         if (!dados.falhaSoap && dados.returnId == null) {
           return { origem: 'erro', motivo: 'inesperada', httpStatus: resp.status, endereco: i + 1, ambiente,
@@ -262,4 +404,4 @@ function criar(opts = {}) {
   return { consultarChecklist, login, temChave: () => !!chaveAtual(), executar, mascarar, ambiente, _limitador: limitador, _memoria: memoria, _montarCorpo: montarCorpo };
 }
 
-module.exports = { criar, criarLimitador, criarMemoria, lerEnv, OPERACOES_PERMITIDAS, placaLimpa };
+module.exports = { criar, criarLimitador, criarMemoria, lerEnv, OPERACOES_PERMITIDAS, placaLimpa, transporteReal };
