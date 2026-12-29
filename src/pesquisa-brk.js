@@ -202,6 +202,33 @@ function registroOpentech(row, agora = new Date()) {
 }
 
 /**
+ * Monta o registro público da BRK de VEÍCULO (tela Pesquisa GR) a partir de uma
+ * linha do cache pesquisa_brk_veiculos. A resposta da BRK para veículo tem a
+ * MESMA forma da de motorista (codigo_retorno/apto/data_validade), então
+ * classificar() já serve direto — cai no mesmo balde (valida / vence_em_breve /
+ * vencida / sem_pesquisa / pendencia / em_andamento / sem_dado).
+ */
+function registroBrkVeiculo(row, agora = new Date()) {
+  if (!row) return null;
+  const c = classificar(row, agora);
+  const s = SITUACAO[c.situacao];
+  return {
+    situacao: c.situacao,
+    situacao_rotulo: s.rotulo,
+    tom: s.tom,
+    vence_em_dias: c.venceEmDias,
+    apto: row.apto == null ? null : row.apto,
+    mensagem: row.mensagem || null,
+    codigo_retorno: row.codigo_retorno == null ? null : row.codigo_retorno,
+    codigo_pesquisa: row.codigo_pesquisa || null,
+    data_pesquisa: row.data_pesquisa || null,
+    data_validade: row.data_validade || null,
+    consultado_em: row.consultado_em || null,
+    consultado_por: row.consultado_por || null,
+  };
+}
+
+/**
  * Vale ir à BRK de novo? Só quando o que temos pode ter MUDADO.
  *  - nunca consultado ........................ sim
  *  - apto, longe de vencer ................... NÃO (vale ~1 ano)
@@ -570,6 +597,16 @@ function repositorioSql() {
       ).get();
       if (!t) return [];
       return db.prepare('SELECT * FROM pesquisa_opentech_veiculos').all();
+    },
+    /** Pesquisa de VEÍCULO guardada da BRK (validade por placa, ConsultarVeiculo).
+        Tabela criada pela coleta (Edge Function/coletor), não pelo src/db.js —
+        sem ela, lista vazia: a BRK do veículo mostra "sem dado" e a tela segue. */
+    async pesquisasBrkVeiculos() {
+      const t = await db.prepare(
+        "SELECT 1 AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'pesquisa_brk_veiculos'"
+      ).get();
+      if (!t) return [];
+      return db.prepare('SELECT * FROM pesquisa_brk_veiculos').all();
     },
     /** Motoristas que o robô do WR/Datapar sobe (tabela motoristas_wr, criada
         pelo robô, não pelo src/db.js). Sem a tabela, lista vazia: a tela segue
@@ -943,6 +980,15 @@ function criar(opts = {}) {
         if (pl && p.consultado_em) veicOtPorPlaca.set(pl, p);
       }
     }
+    // BRK de VEÍCULO (ConsultarVeiculo por placa): mesmo molde da OpenTech acima.
+    // Sem tabela/coleta, mapa vazio e a coluna BrasilRisk do veículo segue "—".
+    const veicBrkPorPlaca = new Map();
+    if (repo.pesquisasBrkVeiculos) {
+      for (const p of await repo.pesquisasBrkVeiculos()) {
+        const pl = normalizarPlaca(p.placa);
+        if (pl && p.consultado_em) veicBrkPorPlaca.set(pl, p);
+      }
+    }
 
     /* Frescor do que está na tela. Sai do que já foi lido aqui em cima: NÃO
        custa uma consulta a mais ao banco, de propósito — a tela mostra "há
@@ -970,9 +1016,15 @@ function criar(opts = {}) {
     for (const p of veicOtPorPlaca.values()) {
       if (p.consultado_em) opentechEm = maisNova(opentechEm, p.consultado_em);
     }
+    // A BrasilRisk é uma gerenciadora só: a "última atualização" dela vale para
+    // motorista (pesquisaEm) E veículo (ConsultarVeiculo) — o que for mais novo.
+    let brasilriskEm = pesquisaEm;
+    for (const p of veicBrkPorPlaca.values()) {
+      if (p.consultado_em) brasilriskEm = maisNova(brasilriskEm, p.consultado_em);
+    }
     const atualizacao = { pesquisa: pesquisaEm, datapar: dataparEm, agora: new Date().toISOString(), cadencia_min: cargaMin,
       // Última resposta guardada por gerenciadora, por id (o front mapeia para o nome).
-      ultimas: { brasilrisk: pesquisaEm, opentech: opentechEm } };
+      ultimas: { brasilrisk: brasilriskEm, opentech: opentechEm } };
 
     const resumo = { total: porCpf.size };
     SITUACOES.forEach((s) => { resumo[s.id] = 0; });
@@ -1049,8 +1101,9 @@ function criar(opts = {}) {
               idade: idadeDoVeiculo(wr.ano_fabricacao),
               rastreador: wr.tipo_rastreador || null,
             } : null,
-            // 2ª gerenciadora da tela, cache por placa (null = sem dado, mostra "—").
+            // Gerenciadoras da tela, cache por placa (null = sem dado, mostra "—").
             opentech: registroOpentech(ot, t),
+            brk: registroBrkVeiculo(veicBrkPorPlaca.get(placa) || null, t),
             solicitacoes: f ? f.solicitacoes : 0,
             ultima_solicitacao: f ? f.ultima_solicitacao : null,
             motoristas: f ? f.motoristas.map((m) => ({ nome: m.nome || nomeDoCpf.get(m.cpf) || null,

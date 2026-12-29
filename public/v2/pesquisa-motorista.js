@@ -239,6 +239,7 @@
 
   /* ---- Estado da tela ------------------------------------------------------ */
   let VEICULOS = { cavalo: [], carreta: [] }; // do Forms, via GET /api/pesquisa-brk
+  let temBrkVeic = false;     // há pesquisa de placa da BrasilRisk guardada? (liga a coluna no veículo)
   let MOTORISTAS = null;      // null = carregando
   let ativa = false;          // a consulta à BRK está ligada neste ambiente?
   // Quando os dados da tela foram atualizados pela última vez. Vem do servidor
@@ -262,7 +263,9 @@
       OpenTech está "em teste" mas já tem cache real por CPF: entra para os motoristas. */
   const temDado = (g) => (g.id === 'opentech') // motorista por CPF E veículo por placa
     ? true
-    : (g.integracao === 'pronta' && ehMotorista()); // BrasilRisk: só motorista
+    // BrasilRisk: motorista sempre; veículo só quando já há pesquisa de placa guardada.
+    : (g.id === 'brasilrisk' && g.integracao === 'pronta') ? (ehMotorista() || temBrkVeic)
+    : (g.integracao === 'pronta' && ehMotorista());
   /** A resposta guardada de um motorista numa gerenciadora, ou null se não há dado.
       BrasilRisk e OpenTech leem o próprio registro por CPF; as demais ainda não têm. */
   const registro = (m, g) => {
@@ -657,6 +660,9 @@
     </tr>`;
   }
   function botaoAtualizar(m, g) {
+    // Veículo não tem consulta manual por placa: a pesquisa de placa é atualizada
+    // só pela coleta automática. A ação fica "—" (igual para OpenTech e BrasilRisk).
+    if (!ehMotorista()) return '<span class="mudo" title="A pesquisa de placa é atualizada automaticamente, sem consulta manual">—</span>';
     if (!m.brk) return '<span class="mudo" title="A pesquisa de placa ainda não está integrada">—</span>';
     const r = registro(m, g);
     const chave = m.chave + '|' + g.id;
@@ -1022,13 +1028,16 @@
         proprietario: v.proprietario || null,
         motoristas: v.motoristas || [], pares: v.pares || [],
         solicitacoes: v.solicitacoes || 0, ultima: v.ultima_solicitacao || null,
-        // vínculo (frota/agregado/terceiro), tipo (coluna Frota do WR) e a pesquisa
-        // de VEÍCULO da OpenTech, por placa.
+        // vínculo (frota/agregado/terceiro), tipo (coluna Frota do WR) e as pesquisas
+        // de VEÍCULO (OpenTech e BrasilRisk, por placa).
         vinculo: v.vinculo || null, tipo_veiculo: v.tipo_veiculo || null,
         wr: v.wr || null,               // classificação crua, tipo, idade e rastreador do WR (viram filtro)
-        brk: null, opentech: v.opentech || null,
+        brk: v.brk || null, opentech: v.opentech || null,
       }));
     });
+    // A coluna BrasilRisk do veículo só "acende" quando já há pesquisa de placa
+    // guardada (a coleta começa desligada): sem nenhuma, segue mostrando "—".
+    temBrkVeic = ['cavalo', 'carreta'].some((tp) => (VEICULOS[tp] || []).some((v) => v.brk));
     // A chave do motorista é o CPF (só dígitos): nem todo motorista está em
     // condutores (quem veio do Forms ou do Datapar não tem id). Fica no DOM, nunca na URL.
     return (j.itens || []).map((it) => ({
@@ -1146,8 +1155,10 @@
         const destino = b2.dataset.ir; C.fecharCamada(); detalhe(destino, el);
       }));
     };
-    if (item.brk) detalheMotorista(item, ligarJanela);
-    else detalheVeiculo(item, ligarJanela);
+    // Discrimina pela chave (m: = motorista; cavalo:/carreta: = placa). Antes isto
+    // olhava item.brk, mas agora o veículo também carrega brk (pesquisa da placa).
+    if (/^(cavalo|carreta):/.test(item.chave)) detalheVeiculo(item, ligarJanela);
+    else detalheMotorista(item, ligarJanela);
   }
 
   /* ---- Cards do cadastro (a solicitação mais nova do Forms) ------------------
