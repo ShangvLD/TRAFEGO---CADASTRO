@@ -45,13 +45,15 @@ const VEICULOS = [
     classificacao: 'CAVALO MECANICO - TERCEIRO', proprietario: 'TRANSPORTES EXEMPLO LTDA',
     situacao: 'Ativa', frota: '1 - CAVALO MECÂNICO', renavam: '00000000001', chassi: 'CHASSIEXEMPLO1',
     rntrc: '11111111', licenca_antt: '22222222', tipo_rastreador: 'NAO POSSUI', rastreador: null,
-    tec_redundante: null, tag_pedagio: 'NAO', valor_fipe: '0,00', alienado: 'NAO', cronotacografo: null },
+    tag_pedagio: 'NAO', valor_fipe: '0,00', alienado: 'NAO', cronotacografo: null,
+    status_viagens: 'COM VIAGEM ULTIMOS 365 DIAS', tec_redundante: 'NAO DEVE SAIR' },
   { placa: 'BBB0B02', codigo_veiculo: '102', tipo_veiculo: 'SEMI-REBOQUE', classe_veiculo: null,
     marca: null, modelo: null, ano_fabricacao: 2015, ano_modelo: 2015,
     classificacao: 'SEMI-REBOQUE - PROPRIO', proprietario: 'PROPRIO',
     situacao: 'Ativa', frota: '6 - SEMI-REBOQUE | BAU', renavam: null, chassi: 'CHASSIEXEMPLO2',
     rntrc: null, licenca_antt: null, tipo_rastreador: 'NAO POSSUI', rastreador: null,
-    tec_redundante: null, tag_pedagio: 'NAO', valor_fipe: '0,00', alienado: 'NAO', cronotacografo: null },
+    tag_pedagio: 'NAO', valor_fipe: '0,00', alienado: 'NAO', cronotacografo: null,
+    status_viagens: 'SEM VIAGEM ULTIMOS 365 DIAS', tec_redundante: 'NAO DEVE SAIR' },
 ];
 
 const PARCEIROS = [
@@ -177,7 +179,7 @@ async function main() {
     'placa', 'codigo_veiculo', 'tipo_veiculo', 'classe_veiculo', 'marca', 'modelo',
     'ano_fabricacao', 'ano_modelo', 'classificacao', 'vinculo', 'proprietario', 'situacao',
     'frota', 'renavam', 'chassi', 'rntrc', 'licenca_antt', 'tipo_rastreador', 'rastreador',
-    'tec_redundante', 'tag_pedagio', 'valor_fipe', 'alienado', 'cronotacografo',
+    'tag_pedagio', 'valor_fipe', 'alienado', 'cronotacografo', 'status_viagens',
   ];
   const CAMPOS_PARCEIRO = [
     'codigo', 'razao_social', 'fantasia', 'classificacao', 'documento_tipo', 'documento',
@@ -205,8 +207,12 @@ async function main() {
 
   const sqlVeiculos = db.sqls.find((q) => q.includes('veiculos_wr') && q.includes('SELECT placa'));
   conferir('C6 as colunas cortadas nem são PEDIDAS ao banco (seguradora, ruído, banco_alienado…)',
-    !/seguradora|corretora|cobertura|vencimento_seguro|ruido|opacidade_gas|cidade_registro|estado_registro/.test(sqlVeiculos),
+    !/seguradora|corretora|cobertura|vencimento_seguro|ruido|opacidade_gas|cidade_registro|estado_registro|tec_redundante/.test(sqlVeiculos),
     sqlVeiculos);
+  conferir('C8 status_viagens sai (separa a frota viva do cadastro morto)',
+    rv.dados[0].status_viagens === 'COM VIAGEM ULTIMOS 365 DIAS' &&
+    rv.dados[1].status_viagens === 'SEM VIAGEM ULTIMOS 365 DIAS',
+    JSON.stringify(rv.dados.map((d) => d.status_viagens)));
   const sqlParceiros = db.sqls.find((q) => q.includes('parceiros_wr') && q.includes('SELECT codigo'));
   conferir('C7 idem no parceiro (telefone, endereço, grupo, seguro)',
     !/telefone|endereco|numero|complemento|bairro|cod_grupo|descricao_grupo|cod_seg|descricao_seguro/.test(sqlParceiros),

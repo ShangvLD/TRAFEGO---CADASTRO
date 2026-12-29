@@ -118,11 +118,16 @@ function mapearVeiculo(row) {
     licenca_antt: row.licenca_antt || null,
     tipo_rastreador: row.tipo_rastreador || null,
     rastreador: row.rastreador || null,
-    tec_redundante: row.tec_redundante || null,
     tag_pedagio: row.tag_pedagio || null,
     valor_fipe: row.valor_fipe || null,
     alienado: row.alienado || null,
     cronotacografo: row.cronotacografo || null,
+    /* Separa a frota VIVA do cadastro morto: 4.293 "COM VIAGEM ULTIMOS 365
+       DIAS" contra 13.651 "SEM VIAGEM". Não estava na lista pedida nem na
+       cortada — omissão, e das caras: é exatamente o corte que explica por
+       que classificação (51%) e rastreador (44%) parecem fracos no total e
+       estão em 100% de quem opera. 17.944/17.944 preenchidos. */
+    status_viagens: row.status_viagens || null,
   };
 }
 
@@ -438,7 +443,7 @@ function criarRotas(opts = {}) {
         `SELECT placa, codigo_veiculo, tipo_veiculo, classe_veiculo, marca, modelo,
                 ano_fabricacao, ano_modelo, classificacao, proprietario, situacao, frota,
                 renavam, chassi, rntrc, licenca_antt, tipo_rastreador, rastreador,
-                tec_redundante, tag_pedagio, valor_fipe, alienado, cronotacografo
+                tag_pedagio, valor_fipe, alienado, cronotacografo, status_viagens
            FROM public.veiculos_wr
           WHERE (?::text IS NULL OR placa COLLATE "C" > (?::text) COLLATE "C")
           ORDER BY placa COLLATE "C"

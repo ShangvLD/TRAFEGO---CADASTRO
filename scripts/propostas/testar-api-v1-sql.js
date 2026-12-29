@@ -74,8 +74,9 @@ async function semear() {
       marca text, modelo text, ano_fabricacao integer, ano_modelo integer,
       classificacao text, proprietario text, situacao text, frota text,
       renavam text, chassi text, rntrc text, licenca_antt text,
-      tipo_rastreador text, rastreador text, tec_redundante text, tag_pedagio text,
-      valor_fipe text, alienado text, cronotacografo text, atualizado_em text)`).run();
+      tipo_rastreador text, rastreador text, tag_pedagio text,
+      valor_fipe text, alienado text, cronotacografo text, status_viagens text,
+      atualizado_em text)`).run();
 
   await db.prepare(`
     CREATE TABLE public.parceiros_wr (

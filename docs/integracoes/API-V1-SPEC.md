@@ -268,12 +268,24 @@ tem prova própria (§11.4).
 `placa` · `codigo_veiculo` · `tipo_veiculo` · `classe_veiculo` · `marca` · `modelo` ·
 `ano_fabricacao` · `ano_modelo` · `classificacao` (crua) · `vinculo` · `proprietario` · `situacao` ·
 `frota` · `renavam` · `chassi` · `rntrc` · `licenca_antt` · `tipo_rastreador` · `rastreador` ·
-`tec_redundante` · `tag_pedagio` · `valor_fipe` · `alienado` · `cronotacografo` — mais `atualizado_em`
-e `frescor` no envelope.
+`tag_pedagio` · `valor_fipe` · `alienado` · `cronotacografo` · `status_viagens` — mais
+`atualizado_em` e `frescor` no envelope.
 
 **Não saem, e nem são pedidos ao banco:** `banco_alienado`, `seguradora`, `corretora`, `cobertura`,
 `vencimento_seguro`, `ruido`, `opacidade_gas`, `cidade_registro`, `estado_registro`, `cor`,
-`status_viagens`, `fonte`, `dia`, `importado_em`, `visto_em`.
+`tec_redundante`, `fonte`, `dia`, `importado_em`, `visto_em`.
+
+### Dois ajustes na lista pedida, medidos antes de decidir
+
+| Campo | Medido em 29/12 | Decisão |
+|---|---:|---|
+| `tec_redundante` | **0 / 17.944** | **cortado.** Zero preenchido, igual a `cod_grupo`, que você cortou por isso. Campo sempre nulo não informa nada e vira pergunta na tela |
+| `status_viagens` | **17.944 / 17.944** | **incluído.** Não estava em nenhuma das duas listas — omissão. `COM VIAGEM ULTIMOS 365 DIAS` (**4.293**) contra `SEM VIAGEM` (**13.651**): é exatamente o corte que explica por que classificação (51%) e rastreador (44%) parecem fracos no total e estão em 100% de quem opera. Sem ele, o Painel não consegue refazer essa separação |
+
+Dois campos que você pediu ficaram, apesar de rasos — **são seus, e não-nulo é não-nulo**:
+`cronotacografo` **517 (2,9%)** e `classe_veiculo` **1.354 (7,5%)**. Os dois estão mais vazios que
+`vencimento_seguro` (749, 4%), que você cortou pelo mesmo motivo. Se quiser a régua uniforme, cortar
+é uma linha em cada um.
 
 Todos os campos são **N (não-pessoal)**: é cadastro de veículo. `proprietario` é razão social ou o
 literal `PROPRIO` (frota da Jomed), nunca nome de pessoa física no espelho conferido.
@@ -369,7 +381,7 @@ Nos dois casos responde à pergunta do consumidor ("isto é de quando?"). Sem ca
 
 | Arquivo | O que prova | Precisa de |
 |---|---|---|
-| [bench/api-v1.test.js](../../bench/api-v1.test.js) · `npm run testar-api-v1` | **37** verificações: normalização da placa, os cinco vínculos, o documento nos cinco casos, lista de permissão nas três rotas (inclusive que a coluna cortada **nem é pedida ao banco**), envelope, frescor com e sem carimbo, cursor, 401/403/400, trilha sem dado | nada — `db` de mentira, sem rede |
+| [bench/api-v1.test.js](../../bench/api-v1.test.js) · `npm run testar-api-v1` | **38** verificações: normalização da placa, os cinco vínculos, o documento nos cinco casos, lista de permissão nas três rotas (inclusive que a coluna cortada **nem é pedida ao banco**), envelope, frescor com e sem carimbo, cursor, 401/403/400, trilha sem dado | nada — `db` de mentira, sem rede |
 | [scripts/propostas/testar-api-v1-sql.js](../../scripts/propostas/testar-api-v1-sql.js) | **13** verificações: a varredura completa em `limit` 1, 3, 7 e 500 devolve todas as linhas **uma vez cada**, na ordem certa, nas duas rotas — é o que o `COLLATE "C"` e o `::bigint` compram | Postgres **local** descartável (recusa URL que não seja local) |
 
 Até 29/12/2026 a rota de motoristas só tinha arnês efêmero (citado na abertura deste documento).
