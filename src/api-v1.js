@@ -365,7 +365,7 @@ function criarRotas(opts = {}) {
         `SELECT cpf, wr_id, classificacao, situacao, categoria, vencto_cnh,
                 dias_ferias, data_ref_ferias, dias_folga, data_ref_folga
            FROM public.motoristas_wr
-          WHERE (? IS NULL OR wr_id > ?)
+          WHERE (?::int IS NULL OR wr_id > ?)
           ORDER BY wr_id
           LIMIT ?`,
       )
