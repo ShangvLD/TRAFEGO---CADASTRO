@@ -53,7 +53,7 @@
 
 'use strict';
 
-const { apenasDigitos, cpfValido, normalizarPlaca, formatarPlaca } = require('./validacao');
+const { apenasDigitos, cpfValido, normalizarPlaca } = require('./validacao');
 
 const NS = 'http://tempuri.org/';
 const URL_PADRAO = 'https://analisedeperfil.brasilrisk.com.br/service.asmx';
@@ -1055,7 +1055,7 @@ function criar(opts = {}) {
             ultima_solicitacao: f ? f.ultima_solicitacao : null,
             motoristas: f ? f.motoristas.map((m) => ({ nome: m.nome || nomeDoCpf.get(m.cpf) || null,
               cpf: cpfFormatado(m.cpf), condutor_id: condutorDoCpf.get(m.cpf) || null })) : [],
-            pares: f ? f.pares.map(formatarPlaca) : [],
+            pares: f ? f.pares.map(normalizarPlaca) : [],
           };
         });
     }
