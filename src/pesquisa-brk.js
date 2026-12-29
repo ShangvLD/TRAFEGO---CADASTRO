@@ -313,13 +313,17 @@ function vinculoDoOpentech(dsVinculo) {
 
 /* Vínculo do veículo pela coluna "Classificação" do WR, que traz "TIPO - VÍNCULO"
    (ex.: "CAVALO MECANICO - TERCEIRO", "SEMI-REBOQUE - PROPRIO", "TRUCK - FROTA").
-   Próprio é Jomed (frota). Comodato/locado/interno/manobra/apoio/adm/diretoria
-   também são operados pela Jomed → frota. (Victor, 28/12/2026.) */
+   Próprio é Jomed (frota). Locado/interno/manobra/apoio/adm/diretoria também são
+   operados pela Jomed → frota.
+   COMODATO é uma classificação À PARTE (Victor, 29/12/2026): o veículo é de
+   TERCEIRO (60 placas, 25 donos diferentes — TRANSTOP, FHC...), cedido em comodato
+   e operado pela Jomed. Não é frota (não é da casa) nem se mistura com ela. */
 function vinculoDoVeiculo(classificacao) {
   const t = String(classificacao || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   if (/AGREGAD/.test(t)) return 'agregado';
   if (/TERCEIR/.test(t)) return 'terceiro';
-  if (/PROPRIO|FROTA|COMODATO|LOCAD|INTERNO|MANOBRA|APOIO|ADM|DIRETORIA/.test(t)) return 'frota';
+  if (/COMODATO/.test(t)) return 'comodato';
+  if (/PROPRIO|FROTA|LOCAD|INTERNO|MANOBRA|APOIO|ADM|DIRETORIA/.test(t)) return 'frota';
   return null;
 }
 
