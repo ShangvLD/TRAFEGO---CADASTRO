@@ -870,7 +870,7 @@ function criar(opts = {}) {
     const frota = veiculosDoForms(respostas);
     const donoDa = { cavalo: new Map(), carreta: new Map() };
     for (const tipo of ['cavalo', 'carreta']) frota.veiculos[tipo].forEach((v) => donoDa[tipo].set(v.placa, v.proprietario));
-    const comDono = (tipo) => (placa) => ({ placa: formatarPlaca(placa), proprietario: donoDa[tipo].get(placa) || null });
+    const comDono = (tipo) => (placa) => ({ placa: normalizarPlaca(placa), proprietario: donoDa[tipo].get(placa) || null });
     /* QUEM ENTRA NA LISTA: a união, por CPF, de três origens.
          cadastro  condutores do portal (com a resposta da BRK no JOIN);
          forms     motoristas das solicitações do Forms (CPF válido);
@@ -1032,7 +1032,7 @@ function criar(opts = {}) {
             || (f && f.proprietario)
             || (vinculo === 'frota' ? PROPRIETARIO_FROTA : null);
           return {
-            placa: formatarPlaca(placa), tipo: classe, vinculo, proprietario,
+            placa: normalizarPlaca(placa), tipo: classe, vinculo, proprietario,
             // Tipo detalhado (coluna "Frota" do WR): "Cavalo mecânico", "Cavalo mecânico trucado", "Semi-reboque | Bau"...
             tipo_veiculo: wr ? tipoDoVeiculo(wr.frota) : null,
             marca: wr ? wr.marca || null : null,
