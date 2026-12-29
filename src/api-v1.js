@@ -31,7 +31,7 @@ const { cpfHash, exigirSegredoProducao } = require('./cpf-hash');
 // Reaproveita a parte estável da regra de vínculo da tela do portal
 // (frota/agregado/terceiro/candidato) sem reimplementá-la. classificacao crua vem
 // com código e ruído ("13 - MOTORISTA TERCEIRO", "50 - MANOBRISTA").
-const { vinculoDoDatapar } = require('./pesquisa-brk');
+const { vinculoDoDatapar, vinculoDoVeiculo } = require('./pesquisa-brk');
 
 /**
  * Vínculo PARA A API. Diverge de vinculoDoDatapar de propósito (decisão do Victor,
@@ -55,6 +55,166 @@ function vinculoParaApi(classificacao) {
 }
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+/* ===========================================================================
+   VEÍCULOS — public.veiculos_wr (espelho do Datapar, painel ag/108)
+   =========================================================================== */
+
+/**
+ * Placa normalizada para a ligação entre os dois lados: MAIÚSCULAS, só A-Z e
+ * 0-9, sem hífen nem espaço. `UFC-0A19` -> `UFC0A19`.
+ *
+ * REGRA ESCRITA, NÃO VETOR (pedido do Victor, 29/12): placa não é dado
+ * pessoal, não leva HMAC. O que precisa casar dos dois lados é a
+ * normalização — divergência aqui dá não-casamento silencioso.
+ *
+ * Conferido em produção em 29/12/2026: as 17.944 placas do espelho JÁ estão
+ * nesse formato (zero fora do padrão). A função é cinto de segurança para o
+ * dia em que o robô mudar, não conserto de sujeira de hoje.
+ */
+function normalizarPlacaApi(placa) {
+  const p = String(placa == null ? '' : placa).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return p || null;
+}
+
+/**
+ * Lista de permissão do veículo: linha do espelho -> linha da API.
+ *
+ * VÍNCULO: usa `vinculoDoVeiculo`, NÃO o enum da rota de motoristas.
+ * O pedido dizia "o mesmo enum derivado da rota de motoristas, com
+ * `desligado` e `outro`" — não serve, e vale escrever por quê:
+ *
+ *   - a classificação do veículo é "TIPO - VÍNCULO" ("CAVALO MECANICO -
+ *     TERCEIRO", "SEMI-REBOQUE - PROPRIO"), não a do motorista;
+ *   - `desligado` não existe para veículo (existe `situacao` = Baixada);
+ *   - passar a regra de motorista aqui jogaria 598 PRÓPRIOS, 116 LOCADOS e
+ *     63 COMODATOS no balde `outro` — e `outro` no Painel quer dizer "não é
+ *     veículo de carga". Erro silencioso, do tipo que o comentário da rota de
+ *     motoristas já alerta.
+ *
+ * O enum é o MESMO que a tela Pesquisa GR usa desde 29/12/2026 (decisão do
+ * Victor no mesmo dia): frota | agregado | terceiro | comodato | null.
+ * Comodato fica à parte de propósito: é veículo de terceiro operado pela
+ * Jomed — não é frota (não é da casa) nem se mistura com ela.
+ */
+function mapearVeiculo(row) {
+  return {
+    placa: normalizarPlacaApi(row.placa),
+    codigo_veiculo: row.codigo_veiculo || null,
+    tipo_veiculo: row.tipo_veiculo || null,
+    classe_veiculo: row.classe_veiculo || null,
+    marca: row.marca || null,
+    modelo: row.modelo || null,
+    ano_fabricacao: row.ano_fabricacao == null ? null : Number(row.ano_fabricacao),
+    ano_modelo: row.ano_modelo == null ? null : Number(row.ano_modelo),
+    classificacao: row.classificacao || null, // texto cru do Datapar (fidelidade/debug)
+    vinculo: vinculoDoVeiculo(row.classificacao), // frota|agregado|terceiro|comodato|null
+    proprietario: row.proprietario || null,
+    situacao: row.situacao || null,
+    frota: row.frota || null,
+    renavam: row.renavam || null,
+    chassi: row.chassi || null,
+    rntrc: row.rntrc || null,
+    licenca_antt: row.licenca_antt || null,
+    tipo_rastreador: row.tipo_rastreador || null,
+    rastreador: row.rastreador || null,
+    tag_pedagio: row.tag_pedagio || null,
+    valor_fipe: row.valor_fipe || null,
+    alienado: row.alienado || null,
+    cronotacografo: row.cronotacografo || null,
+    /* Separa a frota VIVA do cadastro morto: 4.293 "COM VIAGEM ULTIMOS 365
+       DIAS" contra 13.651 "SEM VIAGEM". Não estava na lista pedida nem na
+       cortada — omissão, e das caras: é exatamente o corte que explica por
+       que classificação (51%) e rastreador (44%) parecem fracos no total e
+       estão em 100% de quem opera. 17.944/17.944 preenchidos. */
+    status_viagens: row.status_viagens || null,
+  };
+}
+
+/* ===========================================================================
+   PARCEIROS — public.parceiros_wr (espelho do Datapar, painel ag/104)
+   =========================================================================== */
+
+/**
+ * Documento do parceiro, em TRÊS campos em vez de um.
+ *
+ * O pedido diz: CNPJ em claro, e documento de 11 dígitos (pessoa física) sai
+ * como hash, com o mesmo HMAC e o mesmo segredo do cpf_hash. Concordo com a
+ * regra; discordo de espremer as duas coisas no mesmo campo. Um consumidor
+ * que imprima `documento` numa tela mostraria 64 caracteres de hexadecimal no
+ * lugar de um CNPJ, sem jeito de saber que não era para imprimir.
+ *
+ * Então:
+ *   documento_tipo : 'cnpj' | 'cpf' | null
+ *   documento      : só CNPJ, 14 dígitos, em claro. null quando é CPF.
+ *   documento_hash : só CPF, HMAC-SHA256 igual ao cpf_hash. null quando é CNPJ.
+ *
+ * Medido em produção em 29/12/2026: 2.426 CNPJ, 1.853 sem documento,
+ * ZERO CPF. O caminho do CPF não dispara hoje — e é exatamente por isso que
+ * ele está no código e não na lembrança de alguém: no dia em que um autônomo
+ * for cadastrado, dispara sozinho.
+ *
+ * Documento que não tem 11 nem 14 dígitos (sujeira) sai como tipo null e
+ * NENHUM valor: não se publica dígito solto nem se chuta o que ele é.
+ */
+function documentoDoParceiro(documento, segredo) {
+  const d = String(documento == null ? '' : documento).replace(/\D/g, '');
+  if (d.length === 14) return { documento_tipo: 'cnpj', documento: d, documento_hash: null };
+  if (d.length === 11) return { documento_tipo: 'cpf', documento: null, documento_hash: cpfHash(d, segredo) };
+  return { documento_tipo: null, documento: null, documento_hash: null };
+}
+
+/** Lista de permissão do parceiro. Telefone, endereço, número, complemento e
+    bairro NÃO entram: são contato e endereço completo, e não há tela que os
+    use (pedido do Victor — não trafegar o que não vai ser usado). */
+function mapearParceiro(row, segredo) {
+  return Object.assign(
+    {
+      codigo: row.codigo == null ? null : String(row.codigo),
+      razao_social: row.razao_social || null,
+      fantasia: row.fantasia || null,
+      classificacao: row.classificacao || null,
+    },
+    documentoDoParceiro(row.documento, segredo),
+    {
+      municipio: row.municipio || null,
+      estado: row.estado || null,
+      cep: row.cep || null,
+      latitude: row.latitude || null,
+      longitude: row.longitude || null,
+      situacao: row.situacao || null,
+    },
+  );
+}
+
+/**
+ * Cursor de PLACA. Texto, e por isso com duas exigências:
+ *   - normalizado pela mesma regra do recurso (senão o cursor que o consumidor
+ *     devolve não casa com o que foi mandado);
+ *   - comparado byte a byte (COLLATE "C" na consulta), porque a ordenação
+ *     padrão do Postgres depende de locale e um `>` que discorde do ORDER BY
+ *     pula ou repete linha no meio da varredura.
+ */
+function lerCursorPlaca(valor) {
+  if (valor === undefined || valor === '') return { cursor: null };
+  const p = normalizarPlacaApi(valor);
+  if (!p) return { erro: 'cursor deve ser uma placa' };
+  return { cursor: p };
+}
+
+/**
+ * Cursor de CÓDIGO de parceiro. O código é texto no espelho, mas é NUMÉRICO
+ * (conferido: as 4.279 linhas são só dígitos, de 2 a 6 posições). Ordenar como
+ * texto poria "10" antes de "2" — e numa varredura por cursor isso não é
+ * cosmético: é parceiro que o consumidor nunca recebe. Por isso a consulta
+ * ordena e compara por `codigo::bigint`.
+ */
+function lerCursorCodigo(valor) {
+  if (valor === undefined || valor === '') return { cursor: null };
+  if (!/^\d+$/.test(String(valor))) return { erro: 'cursor deve ser um codigo de parceiro (inteiro)' };
+  return { cursor: String(valor) };
+}
+
 
 const LIMIT_PADRAO = 100;
 const LIMIT_MAX = 500;
@@ -246,6 +406,119 @@ function criarRotas(opts = {}) {
     return res.json(corpo);
   }));
 
+  /* --- frescor, igual para as três rotas ---------------------------------
+     `atualizado_em` é texto 'AAAA-MM-DD HH:MM:SS' nos três espelhos, lido
+     como UTC (mesma convenção desde a rota de motoristas). Vale o MAX do
+     conjunto: em parceiros o robô carimba o lote inteiro com a mesma hora;
+     em veículos o carimbo é por linha, e aí o MAX é "quando o espelho mudou
+     pela última vez". Nos dois casos responde à pergunta do consumidor —
+     "isto aqui é de quando?". Sem carimbo nenhum, frescor_ok = false: nunca
+     se afirma que está fresco por falta de prova. */
+  async function frescorDe(tabela, hoje) {
+    let atualizado_em = null;
+    try {
+      const f = await db.prepare(`SELECT max(atualizado_em) AS m FROM ${tabela}`).get();
+      atualizado_em = f && f.m ? String(f.m) : null;
+    } catch (_e) { /* frescor é informativo */ }
+    const frescor_ok = atualizado_em
+      ? (hoje.getTime() - Date.parse(atualizado_em.replace(' ', 'T') + 'Z')) <= frescorHoras * 3600000
+      : false;
+    return { atualizado_em, frescor_ok, frescor_limite_horas: frescorHoras };
+  }
+
+  // ---- GET /api/v1/veiculos ------------------------------------------------
+  r.get('/veiculos', exigirChave('veiculos'), wrap(async (req, res) => {
+    const l = lerLimit(req.query.limit);
+    if (l.erro) return res.status(400).json({ erro: 'limit_invalido', mensagem: l.erro });
+    const c = lerCursorPlaca(req.query.cursor);
+    if (c.erro) return res.status(400).json({ erro: 'cursor_invalido', mensagem: c.erro });
+
+    /* Snapshot por PLACA crescente. COLLATE "C" nos dois lados (no WHERE e no
+       ORDER BY) para a comparação do cursor e a ordenação serem a MESMA coisa.
+       Sem filtro de situação, pela mesma razão da rota de motoristas: a tela
+       mostra histórico, e um veículo que rodou em março e hoje está inativo
+       continua aparecendo. Quem recorta é o front. */
+    const linhas = await db
+      .prepare(
+        `SELECT placa, codigo_veiculo, tipo_veiculo, classe_veiculo, marca, modelo,
+                ano_fabricacao, ano_modelo, classificacao, proprietario, situacao, frota,
+                renavam, chassi, rntrc, licenca_antt, tipo_rastreador, rastreador,
+                tag_pedagio, valor_fipe, alienado, cronotacografo, status_viagens
+           FROM public.veiculos_wr
+          WHERE (?::text IS NULL OR placa COLLATE "C" > (?::text) COLLATE "C")
+          ORDER BY placa COLLATE "C"
+          LIMIT ?`,
+      )
+      .all(c.cursor, c.cursor, l.limit + 1);
+
+    const temMais = linhas.length > l.limit;
+    const pagina = temMais ? linhas.slice(0, l.limit) : linhas;
+    const hoje = agora();
+    const dados = pagina.map(mapearVeiculo);
+    const proximo_cursor = temMais ? dados[dados.length - 1].placa : null;
+
+    const corpo = {
+      dados,
+      proximo_cursor,
+      gerado_em: hoje.toISOString(),
+      frescor: await frescorDe('public.veiculos_wr', hoje),
+    };
+
+    await registrarAcesso({
+      cliente_id: req.cliente.id,
+      rota: '/api/v1/veiculos',
+      filtros: { cursor: c.cursor, limit: l.limit },
+      linhas: dados.length,
+      http_status: 200,
+    });
+
+    return res.json(corpo);
+  }));
+
+  // ---- GET /api/v1/parceiros -----------------------------------------------
+  r.get('/parceiros', exigirChave('parceiros'), wrap(async (req, res) => {
+    const l = lerLimit(req.query.limit);
+    if (l.erro) return res.status(400).json({ erro: 'limit_invalido', mensagem: l.erro });
+    const c = lerCursorCodigo(req.query.cursor);
+    if (c.erro) return res.status(400).json({ erro: 'cursor_invalido', mensagem: c.erro });
+
+    /* Snapshot por CÓDIGO crescente, comparado como NÚMERO (ver lerCursorCodigo).
+       Sem filtro de situação, mesma razão das outras duas. */
+    const linhas = await db
+      .prepare(
+        `SELECT codigo, razao_social, fantasia, classificacao, documento,
+                municipio, estado, cep, latitude, longitude, situacao
+           FROM public.parceiros_wr
+          WHERE (?::text IS NULL OR codigo::bigint > (?::text)::bigint)
+          ORDER BY codigo::bigint
+          LIMIT ?`,
+      )
+      .all(c.cursor, c.cursor, l.limit + 1);
+
+    const temMais = linhas.length > l.limit;
+    const pagina = temMais ? linhas.slice(0, l.limit) : linhas;
+    const hoje = agora();
+    const dados = pagina.map((row) => mapearParceiro(row, segredo));
+    const proximo_cursor = temMais ? dados[dados.length - 1].codigo : null;
+
+    const corpo = {
+      dados,
+      proximo_cursor,
+      gerado_em: hoje.toISOString(),
+      frescor: await frescorDe('public.parceiros_wr', hoje),
+    };
+
+    await registrarAcesso({
+      cliente_id: req.cliente.id,
+      rota: '/api/v1/parceiros',
+      filtros: { cursor: c.cursor, limit: l.limit },
+      linhas: dados.length,
+      http_status: 200,
+    });
+
+    return res.json(corpo);
+  }));
+
   return r;
 }
 
@@ -263,4 +536,6 @@ function montarSeAtiva(app, env = process.env) {
 module.exports = {
   criarRotas, montarSeAtiva, vinculoParaApi, situacaoCnh, mapearMotorista,
   lerLimit, lerCursor, hashChave,
+  normalizarPlacaApi, mapearVeiculo, documentoDoParceiro, mapearParceiro,
+  lerCursorPlaca, lerCursorCodigo,
 };
