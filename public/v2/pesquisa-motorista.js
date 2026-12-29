@@ -152,6 +152,7 @@
   const VINCULOS = [
     { id: 'agregado', rotulo: 'Agregado' },
     { id: 'terceiro', rotulo: 'Terceiro' },
+    { id: 'comodato', rotulo: 'Comodato' }, // veículo de terceiro cedido em comodato, operado pela Jomed (não é frota)
     { id: 'frota', rotulo: 'Frota' },
     { id: 'candidato', rotulo: 'Candidato' }, // "12 - MOTORISTA CANDIDATO EM AVALIAÇÃO" no Datapar
     { id: 'sem', rotulo: 'Sem vínculo' },
@@ -540,8 +541,6 @@
         + ' Sem integração não há dado: nenhum número é mostrado.') : `
 
 
-      ${mot && todas ? `<div class="alerta alerta--info">${ic('info')}<span>
-        Só a <b>BrasilRisk</b> tem integração hoje. As colunas das outras gerenciadoras mostram "—" até a integração existir.</span></div>` : ''}
 
       ${total ? '' : cadastro.length ? C.estado('filtro', 'Nenhum resultado com esses filtros',
         'Mude ou limpe os filtros (botão Filtros, no topo).') : mot ? C.estado('vazio', 'Nenhum motorista no cadastro',
