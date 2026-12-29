@@ -367,13 +367,22 @@
     const n = cadencia();
     return n ? 'próxima em até ' + n + ' min' : 'próxima atualização: sem horário definido';
   }
+  /* A data de "Atualizado há" depende da aba: no motorista vale a resposta mais
+     nova das gerenciadoras que têm dado de motorista (BrasilRisk + OpenTech); no
+     veículo, das que têm dado de placa (OpenTech hoje; BrasilRisk quando entrar). */
+  function frescorDoAlvo() {
+    const u = (atualizacao && atualizacao.ultimas) || {};
+    const ids = ehMotorista() ? ['brasilrisk', 'opentech'] : ['opentech'];
+    return ids.map((id) => u[id]).filter(Boolean).sort().pop() || atualizacao.pesquisa || null;
+  }
   function legendaFrescor() {
     if (!atualizacao) return '';
-    const quando = haQuantoTempo(atualizacao.pesquisa);
+    const fresco = frescorDoAlvo();
+    const quando = haQuantoTempo(fresco);
     const texto = (quando ? 'Atualizado ' + quando : 'Sem atualização registrada') + ' · ' + textoProxima();
     const n = cadencia();
     const ajuda = (quando
-      ? 'Resposta mais recente guardada da gerenciadora: ' + dataHora(atualizacao.pesquisa) + '.'
+      ? 'Resposta mais recente guardada da gerenciadora: ' + dataHora(fresco) + '.'
       : 'Nenhuma resposta de gerenciadora guardada ainda.')
       + (atualizacao.datapar ? ' Cadastro do Datapar (robô do WR): ' + dataHora(atualizacao.datapar) + '.' : '')
       + (n ? ' A carga roda de ' + n + ' em ' + n + ' minutos e atende primeiro os motoristas das solicitações novas, depois as pesquisas vencidas ou perto de vencer.'
@@ -491,7 +500,7 @@
         <div class="pcab__tit"><h2>Pesquisa GR</h2>
           <p class="mudo">Validade da pesquisa de cada ${esc(A.um)} ${esc(nomeVisao)}</p></div>
         <div class="pcab__acoes">
-          ${mot ? legendaFrescor() : ''}
+          ${legendaFrescor()}
           <button class="btn" id="pb-filtros" aria-haspopup="dialog">${ic('filter_list')}Filtros${ativosPM().length
             ? `<span class="selo num">${ativosPM().length}</span>` : ''}</button>
           <button class="btn" id="pb-exportar" ${semDadoNaVisao || !cadastro.length ? 'disabled' : ''}>${ic('download')}Exportar</button>
@@ -718,7 +727,7 @@
       const f = $('#pb-frescor', el);
       if (!f || !f.isConnected) { clearInterval(relogio); relogio = null; return; }
       const alvo = $('.pb-frescor-txt', f) || f;
-      const q = haQuantoTempo(atualizacao && atualizacao.pesquisa);
+      const q = haQuantoTempo(frescorDoAlvo());
       if (q) alvo.textContent = 'Atualizado ' + q + ' · ' + textoProxima();
     }, 60000);
     $$('[data-tirar]', el).forEach((b2) => b2.addEventListener('click', () => {
