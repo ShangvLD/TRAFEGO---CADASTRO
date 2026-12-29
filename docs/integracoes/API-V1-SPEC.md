@@ -1,4 +1,6 @@
-# API /api/v1 — especificação para o Painel JOMED (Bloco A)
+# API /api/v1 — especificação para o Painel JOMED
+
+> **29/12/2026:** acrescentadas as rotas de **veículos** e **parceiros** — ver [§11](#11-get-apiv1veiculos-e-get-apiv1parceiros-29122026). O corpo abaixo (§1 a §10) é o Bloco A de motoristas, inalterado.
 
 Data: 23/12/2026 · **Bloco A: código e documento, nada em produção.** A rota existe no código
 ([src/api-v1.js](../../src/api-v1.js)) mas **não vai ao ar** enquanto `API_V1_ATIVA !== 'true'`.
@@ -221,6 +223,167 @@ entram, como condição: a view `api_cadastro.v1_motoristas` **sem PII** + papel
 (do [F_06](../../sql/propostas/F_06_papel_api_clientes_acessos.sql) completo), e a rota passa a ler
 a view por esse papel, não a tabela-base pela conexão do app. Enquanto isso não entra, a barreira de
 PII é só a lista de permissão no Node — suficiente para a prova, não para cliente real.
+
+
+---
+
+# 11. `GET /api/v1/veiculos` e `GET /api/v1/parceiros` (29/12/2026)
+
+Mesmo envelope, mesma paginação por cursor, mesma tabela de erros, mesmos limites, mesma lista de
+permissão fechada. O que muda em cada uma está abaixo. Pedido do Victor de 29/12/2026; números
+reconferidos contra produção no mesmo dia (leitura de estrutura e contagens; **nenhuma linha de
+dado foi impressa**).
+
+Escopos novos: `veiculos` e `parceiros` (ou `*`). Uma chave só com `motoristas` leva **403** nestas.
+
+## 11.1 Veículos — `public.veiculos_wr` (painel `ag/108`)
+
+**17.944 linhas**, `placa` e `codigo_veiculo` únicos e sem nulo.
+
+### Chave de ligação: placa, sem hash
+
+Placa não é dado pessoal — não leva HMAC. O que precisa casar dos dois lados é a **normalização**:
+
+> **MAIÚSCULAS, só `A–Z` e `0–9`, sem hífen nem espaço.** `UFC-0A19` → `UFC0A19`.
+
+É regra escrita, não vetor de teste (não há segredo envolvido). Conferido em 29/12: as 17.944 placas
+do espelho **já** estão nesse formato. A normalização no código é cinto de segurança para o dia em
+que o robô mudar, não conserto de sujeira de hoje. O cursor também é normalizado: mandar
+`cursor=ufc-0a19` funciona igual a `cursor=UFC0A19`.
+
+### Paginação
+
+| Parâmetro | Padrão | Regra |
+|---|---|---|
+| `limit` | 100 | inteiro 1..500 |
+| `cursor` | — | **placa** da última linha da página anterior |
+
+**`COLLATE "C"` no `WHERE` e no `ORDER BY`.** Placa é texto, e a ordenação padrão do Postgres
+depende de locale. Se o `>` do cursor e o `ORDER BY` discordarem, a varredura pula linha — e como o
+consumidor apaga por ausência, ele apagaria veículo que existe. Comparação byte a byte resolve, e
+tem prova própria (§11.4).
+
+### Campos
+
+`placa` · `codigo_veiculo` · `tipo_veiculo` · `classe_veiculo` · `marca` · `modelo` ·
+`ano_fabricacao` · `ano_modelo` · `classificacao` (crua) · `vinculo` · `proprietario` · `situacao` ·
+`frota` · `renavam` · `chassi` · `rntrc` · `licenca_antt` · `tipo_rastreador` · `rastreador` ·
+`tec_redundante` · `tag_pedagio` · `valor_fipe` · `alienado` · `cronotacografo` — mais `atualizado_em`
+e `frescor` no envelope.
+
+**Não saem, e nem são pedidos ao banco:** `banco_alienado`, `seguradora`, `corretora`, `cobertura`,
+`vencimento_seguro`, `ruido`, `opacidade_gas`, `cidade_registro`, `estado_registro`, `cor`,
+`status_viagens`, `fonte`, `dia`, `importado_em`, `visto_em`.
+
+Todos os campos são **N (não-pessoal)**: é cadastro de veículo. `proprietario` é razão social ou o
+literal `PROPRIO` (frota da Jomed), nunca nome de pessoa física no espelho conferido.
+
+### `vinculo` — enum PRÓPRIO do veículo, diferente do de motorista
+
+O pedido dizia "o mesmo enum derivado da rota de motoristas, com `desligado` e `outro`".
+**Não serve, e é a única coisa que construí diferente do pedido.** A razão:
+
+- a classificação do veículo é `TIPO - VÍNCULO` (`CAVALO MECANICO - TERCEIRO`,
+  `SEMI-REBOQUE - PROPRIO`), não a classificação do motorista;
+- `desligado` não existe para veículo — o equivalente é `situacao = Baixada`, que já viaja;
+- aplicar a regra de motorista aqui jogaria **598 PRÓPRIOS, 116 LOCADOS e 63 COMODATOS** no balde
+  `outro` — e `outro`, no Painel, quer dizer "não é veículo de carga". Erro silencioso, do mesmo
+  tipo que o comentário da rota de motoristas já alerta.
+
+O enum usado é o **mesmo que a tela Pesquisa GR usa desde 29/12/2026** (decisão sua, no mesmo dia,
+commit `9abd77c`), pela mesma função `vinculoDoVeiculo`:
+
+| `vinculo` | Vem de | Leitura |
+|---|---|---|
+| `frota` | `PROPRIO`, `FROTA`, `LOCADO`, `INTERNO`, `MANOBRA`, `APOIO`, `ADM`, `DIRETORIA` | operado pela Jomed |
+| `agregado` | `AGREGADO` | |
+| `terceiro` | `TERCEIRO` | |
+| `comodato` | `COMODATO` | veículo de terceiro cedido e operado pela Jomed — **não é frota** |
+| `null` | classificação vazia | **8.793 linhas (49%)**: não classificado ≠ sem vínculo |
+
+A `classificacao` crua viaja junto, para o Painel poder conferir a derivação sem depender de nós.
+
+## 11.2 Parceiros — `public.parceiros_wr` (painel `ag/104`)
+
+**4.279 linhas**, `codigo` único e sem nulo.
+
+### Chave de ligação: `codigo`, sem hash
+
+O documento **não** serve de chave: 1.853 parceiros (43%) não têm nenhum.
+
+### Paginação
+
+| Parâmetro | Padrão | Regra |
+|---|---|---|
+| `limit` | 100 | inteiro 1..500 |
+| `cursor` | — | `codigo` da última linha da página anterior (inteiro) |
+
+**Ordena por `codigo::bigint`, não por texto.** O código é `text` no espelho, mas é numérico (as
+4.279 linhas são só dígitos, de 2 a 6 posições). Como texto, `"10"` vem antes de `"2"` — e numa
+varredura por cursor isso não é cosmético: é parceiro que nunca chega do outro lado. Prova em §11.4.
+
+### Campos
+
+`codigo` · `razao_social` · `fantasia` · `classificacao` · `documento_tipo` · `documento` ·
+`documento_hash` · `municipio` · `estado` · `cep` · `latitude` · `longitude` · `situacao` — mais
+`atualizado_em` e `frescor` no envelope.
+
+**Não saem, e nem são pedidos ao banco:** `telefone`, `endereco`, `numero`, `complemento`, `bairro`
+(contato e endereço completo, sem tela que use), `cod_grupo`, `descricao_grupo` (zero preenchidos),
+`cod_seg`, `descricao_seguro`, `fonte`, `dia`, `importado_em`, `visto_em`.
+
+### O documento, em três campos em vez de um
+
+A regra pedida é mantida: **CNPJ em claro; documento de 11 dígitos sai como hash**, com o mesmo
+HMAC e o mesmo segredo do `cpf_hash` (§5). O que mudei foi a **forma**: um campo só obrigaria o
+consumidor a adivinhar o que está lendo, e uma tela que imprima `documento` mostraria 64 caracteres
+de hexadecimal no lugar de um CNPJ.
+
+| Campo | Conteúdo |
+|---|---|
+| `documento_tipo` | `"cnpj"` · `"cpf"` · `null` |
+| `documento` | só CNPJ, 14 dígitos, em claro. `null` quando é CPF |
+| `documento_hash` | só CPF, HMAC-SHA256 igual ao `cpf_hash`. `null` quando é CNPJ |
+
+Documento que não tem 11 nem 14 dígitos sai com tipo `null` e **nenhum valor**: não se publica
+dígito solto nem se chuta o que ele é.
+
+**Medido em 29/12/2026: 2.426 CNPJ · 1.853 sem documento · ZERO CPF.** O caminho do CPF não dispara
+hoje — e é por isso que ele está no código e não na lembrança de alguém: no dia em que um autônomo
+for cadastrado, dispara sozinho.
+
+## 11.3 Frescor nestas duas
+
+`atualizado_em` é texto `AAAA-MM-DD HH:MM:SS` nos três espelhos, lido como UTC. Vale o `MAX` do
+conjunto, mas o carimbo **não funciona igual nos dois**, e vale saber:
+
+- **parceiros** — o robô carimba o lote inteiro com a mesma hora (as 4.279 linhas em
+  `2026-12-29 12:01:29` na conferência). `MAX` = quando o robô rodou.
+- **veículos** — o carimbo é por linha (de `2026-12-23` a `2026-12-29` na conferência). `MAX` =
+  quando o espelho **mudou** pela última vez, que não é exatamente quando o robô passou.
+
+Nos dois casos responde à pergunta do consumidor ("isto é de quando?"). Sem carimbo nenhum,
+`frescor_ok` é **false**: não se afirma frescor por falta de prova.
+
+## 11.4 Provas
+
+| Arquivo | O que prova | Precisa de |
+|---|---|---|
+| [bench/api-v1.test.js](../../bench/api-v1.test.js) · `npm run testar-api-v1` | **37** verificações: normalização da placa, os cinco vínculos, o documento nos cinco casos, lista de permissão nas três rotas (inclusive que a coluna cortada **nem é pedida ao banco**), envelope, frescor com e sem carimbo, cursor, 401/403/400, trilha sem dado | nada — `db` de mentira, sem rede |
+| [scripts/propostas/testar-api-v1-sql.js](../../scripts/propostas/testar-api-v1-sql.js) | **13** verificações: a varredura completa em `limit` 1, 3, 7 e 500 devolve todas as linhas **uma vez cada**, na ordem certa, nas duas rotas — é o que o `COLLATE "C"` e o `::bigint` compram | Postgres **local** descartável (recusa URL que não seja local) |
+
+Até 29/12/2026 a rota de motoristas só tinha arnês efêmero (citado na abertura deste documento).
+Agora as três têm prova versionada, que roda por comando.
+
+## 11.5 Estado
+
+**Nada foi ligado.** As duas rotas moram no mesmo router, atrás do mesmo `API_V1_ATIVA !== 'true'`,
+e nenhuma chave existe. Para irem ao ar precisam, além do Bloco B de motoristas, de **escopo
+`veiculos` e `parceiros`** na chave emitida.
+
+Sobre a ordem que você pediu — motoristas primeiro, depois veículos, depois parceiros: as duas rotas
+são código, não consumo. Elas não disputam nada com o Bloco B de motoristas; quando a chave sair,
+você decide com quais escopos ela nasce, e é isso que define o que o Painel passa a enxergar.
 
 ---
 

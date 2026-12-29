@@ -14,6 +14,7 @@
     "testar-webhook": "node src/testar-webhook.js",
     "testar-validacao": "node src/testar-validacao.js",
     "testar-carga": "node bench/carga.test.js",
+    "testar-api-v1": "node bench/api-v1.test.js",
     "importar": "node src/importar-csv.js",
     "exportar-turso": "node src/exportar-turso.js",
     "importar-supabase": "node src/importar-supabase.js",

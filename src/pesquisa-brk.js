@@ -1120,7 +1120,7 @@ function criar(opts = {}) {
 
 module.exports = {
   criar, classificar, precisaConsultar, interpretar, proprietariosPorCpf, veiculosDoForms, placaDoForms,
-  motoristasDoForms, vinculoDoDatapar,
+  motoristasDoForms, vinculoDoDatapar, vinculoDoVeiculo,
   cpfMascarado, cpfFormatado, mascararTexto, soData, diaSP, diasEntre,
   SITUACOES, SITUACAO, CODIGOS_CONCLUSIVOS, DIAS_AVISO,
 };
