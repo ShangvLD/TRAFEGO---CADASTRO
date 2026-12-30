@@ -56,8 +56,7 @@
      status: a situação continua nos chips, com rótulo. Mesma lista do
      protótipo (docs/v2/.../js/dados.js).                                   */
   const GERENCIADORAS = [
-    { id: 'opentech', nome: 'Opentech', curto: 'OT', cor: '#E8710A', integracao: 'teste',
-      txt: 'A integração está em teste: o acesso ao serviço da Opentech ainda está bloqueado e aguardamos a liberação deles.' },
+    { id: 'opentech', nome: 'Opentech', curto: 'OT', cor: '#E8710A', integracao: 'pronta' },
     { id: 'brasilrisk', nome: 'BrasilRisk', curto: 'BRK', cor: '#6B7280', integracao: 'pronta' },
     { id: 'apisul', nome: 'Apisul', curto: 'AP', cor: '#1D6FD8', integracao: 'nao' },
     { id: 'otnet', nome: 'Otnet', curto: 'ON', cor: '#0F9D7A', integracao: 'nao' },
@@ -259,8 +258,8 @@
   const minhasAtualizacoes = []; // instantes (ms) das minhas atualizações, para o teto
 
   /* ---- Quem tem dado -------------------------------------------------------- */
-  /** A gerenciadora tem dado para o que está na tela? Placa: nenhuma, por enquanto.
-      OpenTech está "em teste" mas já tem cache real por CPF: entra para os motoristas. */
+  /** A gerenciadora tem dado para o que está na tela?
+      OpenTech está integrada e tem cache real por CPF (motorista) e por placa (veículo). */
   const temDado = (g) => (g.id === 'opentech') // motorista por CPF E veículo por placa
     ? true
     // BrasilRisk: motorista sempre; veículo só quando já há pesquisa de placa guardada.
@@ -1292,8 +1291,10 @@
           <tbody>${gs.map((g) => {
             const r = registro(m, g);
             if (!r) {
-              return `<tr><td class="nw" style="--pg:${g.cor}"><i class="pb-pino" aria-hidden="true"></i><b>${esc(g.nome)}</b></td><td colspan="4" class="mudo">${esc(g.integracao === 'teste'
-                ? 'Integração em teste: ainda sem dado' : 'Sem integração: não há dado')}</td><td class="dir">—</td></tr>`;
+              const semDado = temDado(g) ? 'Sem consulta guardada ainda'
+                : g.integracao === 'teste' ? 'Integração em teste: ainda sem dado'
+                : 'Sem integração: não há dado';
+              return `<tr><td class="nw" style="--pg:${g.cor}"><i class="pb-pino" aria-hidden="true"></i><b>${esc(g.nome)}</b></td><td colspan="4" class="mudo">${esc(semDado)}</td><td class="dir">—</td></tr>`;
             }
             const v = textoValidade(r);
             const n = r.codigo_retorno != null ? Number(r.codigo_retorno) : null;
