@@ -251,6 +251,8 @@
   let busca = '';
   let proprietarioF = '';     // filtro "Proprietário" da aba lateral (trecho do nome)
   let ocupado = null;         // chave do motorista que está sendo atualizado
+  let ordColuna = null;       // coluna escolhida na grade ('nome' ou 'proprietario'), ou null = ordem padrão
+  let ordCresc = true;        // alfabética (A→Z) ou invertida (Z→A)
   // Com o Datapar a lista passa de 7 mil motoristas: a tabela desenha em
   // páginas de PASSO linhas ("Mostrar mais"). Mudou filtro, aba ou busca: volta ao início.
   const PASSO = 200;
@@ -457,10 +459,21 @@
       || semAcento(m.proprietario).includes(semAcento(b))
       || m.motoristas.some((x) => semAcento(x.nome).includes(semAcento(b)) || (bDig.length >= 3 && String(x.cpf || '').replace(/\D/g, '').includes(bDig)));
   }
-  /** Ordem da lista: mais grave primeiro; no veículo, depois a solicitação mais nova (a ordem do servidor). */
-  const ordem = (a, x) => gravidade(situacaoNaVisao(a)) - gravidade(situacaoNaVisao(x))
-    || validadeNaVisao(a) - validadeNaVisao(x)
-    || (ehMotorista() ? a.nome.localeCompare(x.nome, 'pt-BR') : a.pos - x.pos);
+  /** Ordem da lista: por padrão, mais grave primeiro (no veículo, depois a solicitação
+      mais nova); clicar em "Motorista"/"Proprietário" na grade troca para alfabética. */
+  function ordem(a, x) {
+    if (ordColuna === 'nome') {
+      const c = (ehMotorista() ? a.nome : a.placa).localeCompare(ehMotorista() ? x.nome : x.placa, 'pt-BR', { numeric: true });
+      return ordCresc ? c : -c;
+    }
+    if (ordColuna === 'proprietario') {
+      const c = propDe(a).localeCompare(propDe(x), 'pt-BR');
+      return ordCresc ? c : -c;
+    }
+    return gravidade(situacaoNaVisao(a)) - gravidade(situacaoNaVisao(x))
+      || validadeNaVisao(a) - validadeNaVisao(x)
+      || (ehMotorista() ? a.nome.localeCompare(x.nome, 'pt-BR') : a.pos - x.pos);
+  }
 
   /** Filtros ativos, na ordem em que aparecem como etiqueta (cada um com ×). */
   function ativosPM() {
@@ -539,7 +552,7 @@
       .filter(casaFiltro)
       .filter((m) => casaBusca(m, b, bDig))
       .sort(ordem);
-    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, filtro, busca].join('|');
+    const sig = [alvo, gerId, vinculo, JSON.stringify(wrF), proprietarioF, filtro, busca, ordColuna, ordCresc].join('|');
     if (sig !== assinatura) { assinatura = sig; limite = PASSO; }
     const visiveis = lista.slice(0, limite);
     const resta = lista.length - visiveis.length;
@@ -628,13 +641,19 @@
   /* ---- Uma gerenciadora: situação, validade, consulta e Atualizar --------- */
   function tabelaUma(lista, g) {
     return `<div class="grade-caixa"><table class="grade pb-grade">
-      <thead><tr><th><span>${esc(rotuloColuna())}</span></th><th><span>Proprietário</span></th><th><span>Situação</span></th>
+      <thead><tr>${thOrd('nome', rotuloColuna())}${thOrd('proprietario', 'Proprietário')}<th><span>Situação</span></th>
         <th><span>Validade</span></th><th class="grade-esconde-movel"><span>Última consulta</span></th>
         <th class="dir"><span>Ação</span></th></tr></thead>
       <tbody>${lista.map((m) => linhaUma(m, g)).join('')}</tbody></table></div>`;
   }
   /** Título da primeira coluna: Motorista, Cavalo ou Carreta. */
   const rotuloColuna = () => ({ motorista: 'Motorista', cavalo: 'Cavalo', carreta: 'Carreta' })[alvo];
+  /** Cabeçalho clicável (ordem alfabética, A→Z ou Z→A) para "Motorista"/"Proprietário". */
+  function thOrd(id, rotulo, attrs) {
+    const on = ordColuna === id;
+    return `<th ${attrs || ''} ${on ? `aria-sort="${ordCresc ? 'ascending' : 'descending'}"` : ''}>
+      <button data-ord="${id}">${esc(rotulo)}${ic(on ? (ordCresc ? 'arrow_up' : 'arrow_down') : 'swap_vert', 'ord')}</button></th>`;
+  }
   function celNome(m, extra) {
     if (!ehMotorista()) return celPlaca(m, extra);
     const o = O_POR_ID[origemDe(m)];
@@ -698,7 +717,7 @@
   function tabelaTodas(lista) {
     return `<div class="grade-caixa"><table class="grade pb-grade pb-grade--todas">
       <thead>
-        <tr><th rowspan="2" class="pb-fixa"><span>${esc(rotuloColuna())}</span></th><th rowspan="2" class="pb-prop"><span>Proprietário</span></th>
+        <tr>${thOrd('nome', rotuloColuna(), 'rowspan="2" class="pb-fixa"')}${thOrd('proprietario', 'Proprietário', 'rowspan="2" class="pb-prop"')}
           ${GERENCIADORAS.map((g) => `<th colspan="2" class="pb-ger-th" style="--pg:${g.cor}"><span><i class="pb-pino" aria-hidden="true"></i>${esc(g.nome)}
             ${rotuloIntegracao(g) ? `<small class="pb-semint">${esc(rotuloIntegracao(g))}</small>` : ''}</span></th>`).join('')}</tr>
         <tr>${GERENCIADORAS.map((g) => `<th class="pb-ini pb-sub" style="--pg:${g.cor}"><span>Situação</span></th><th class="pb-sub" style="--pg:${g.cor}"><span>Validade</span></th>`).join('')}</tr>
@@ -750,6 +769,11 @@
     if (ex) ex.addEventListener('click', () => exportar());
     const fs = $('#pb-sit', el);
     if (fs) fs.addEventListener('change', () => { filtro = fs.value || null; desenhar(el); });
+    $$('[data-ord]', el).forEach((b) => b.addEventListener('click', () => {
+      if (ordColuna === b.dataset.ord) ordCresc = !ordCresc;
+      else { ordColuna = b.dataset.ord; ordCresc = true; }
+      desenhar(el);
+    }));
     // Cards: clicar aplica (ou tira) o filtro daquele recorte.
     $$('[data-kpi]', el).forEach((c) => {
       const aplicar = () => {
