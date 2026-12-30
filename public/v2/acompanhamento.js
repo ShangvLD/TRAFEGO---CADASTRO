@@ -617,7 +617,9 @@
         <h3>Solicitações ${C.etq('4.7')}</h3>
         <div class="direita">
           <div class="busca"><label class="sr" for="b-tab">Buscar por motorista, CPF, placa ou proprietário</label>
-            ${ic('search')}<input id="b-tab" type="search" placeholder="Motorista, CPF, placa ou proprietário" value="${esc(F.motorista)}"></div>
+            ${ic('search')}<input id="b-tab" type="search" placeholder="Motorista, CPF, placa ou proprietário" value="${esc(F.motorista)}"
+              autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="b-tab-sug">
+            <div class="busca-res" id="b-tab-sug" role="listbox" aria-label="Sugestões de motorista" hidden></div></div>
           <div class="seg" role="group" aria-label="Densidade">
             <button data-dens="confortavel" aria-pressed="${document.documentElement.dataset.densidade !== 'compacta'}">${ic('density_large')}Confortável</button>
             <button data-dens="compacta" aria-pressed="${document.documentElement.dataset.densidade === 'compacta'}">${ic('density')}Compacta</button>
@@ -728,11 +730,62 @@
       C.PREF.gravar('densidade', b.dataset.dens); re();
     }));
     const bt = $('#b-tab');
+    const sug = $('#b-tab-sug');
     if (bt) {
       let t;
+      let marcado = -1;
+      const fecharSug = () => { if (sug) sug.hidden = true; bt.setAttribute('aria-expanded', 'false'); marcado = -1; };
+      const itensSug = () => sug ? [...sug.querySelectorAll('button[data-nome]')] : [];
+      const marcarSug = (n) => {
+        const its = itensSug();
+        if (!its.length) return;
+        marcado = (n + its.length) % its.length;
+        its.forEach((x, i) => x.setAttribute('aria-selected', i === marcado ? 'true' : 'false'));
+        its[marcado].scrollIntoView({ block: 'nearest' });
+      };
+      const pintarSug = () => {
+        if (!sug) return;
+        const termo = semAcento(bt.value.trim());
+        if (!termo) { fecharSug(); return; }
+        const porNome = new Map();
+        noPeriodo(base(), intervalo()).forEach((s) => {
+          if (s.condutor && semAcento(s.condutor).includes(termo)) porNome.set(s.condutor, (porNome.get(s.condutor) || 0) + 1);
+        });
+        const achados = [...porNome.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+        marcado = -1;
+        sug.innerHTML = achados.length
+          ? achados.map(([nome, n]) => `<button type="button" role="option" aria-selected="false" data-nome="${esc(nome)}">${ic('person')}<span>${esc(nome)}</span><span class="n">${n}</span></button>`).join('')
+          : '<p>Nenhum motorista encontrado neste período</p>';
+        sug.hidden = false;
+        bt.setAttribute('aria-expanded', 'true');
+      };
+      const escolherSug = (nome) => {
+        fecharSug();
+        F.motorista = nome; F.pagina = 1; re();
+        const n = $('#b-tab'); if (n) n.focus();
+      };
       bt.addEventListener('input', () => {
+        pintarSug();
         clearTimeout(t);
         t = setTimeout(() => { F.motorista = bt.value; F.pagina = 1; re(); const n = $('#b-tab'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 260);
+      });
+      bt.addEventListener('focus', () => { if (bt.value.trim()) pintarSug(); });
+      bt.addEventListener('blur', () => setTimeout(fecharSug, 150));
+      bt.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (!sug || sug.hidden) pintarSug(); marcarSug(marcado + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); marcarSug(marcado - 1); }
+        else if (e.key === 'Escape' && sug && !sug.hidden) { e.preventDefault(); fecharSug(); }
+        else if (e.key === 'Enter' && sug && !sug.hidden && marcado >= 0) {
+          e.preventDefault();
+          const its = itensSug();
+          if (its[marcado]) escolherSug(its[marcado].dataset.nome);
+        }
+      });
+      if (sug) sug.addEventListener('mousedown', (e) => {
+        const b = e.target.closest('button[data-nome]');
+        if (!b) return;
+        e.preventDefault();
+        escolherSug(b.dataset.nome);
       });
     }
     const va = $('[data-ver-abertas]');
